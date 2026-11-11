@@ -62,6 +62,66 @@ public class AdminUserQueryRepositoryTests
     }
 
     [Fact]
+    public void GetUsersAsync_ActivityWithSearchAndRole_TranslatesOnNpgsql()
+    {
+        using var db = CreateNpgsqlContext();
+        var repository = new AdminUserQueryRepository(db);
+        var query = repository.BuildUsersQuery("abc", "User", UserActivityFilter.Last7Days, DateTime.UtcNow);
+        var pageSql = query.OrderByDescending(user => user.CreatedAtUtc)
+            .ThenBy(user => user.Id)
+            .Skip(20).Take(20)
+            .Select(user => new AdminUserListItem(
+                user, user.RefreshTokens.Max(token => (DateTime?)token.CreatedAtUtc)))
+            .ToQueryString();
+
+        pageSql.Should().Contain("max(")
+            .And.Contain("strpos(")
+            .And.Contain("EXISTS")
+            .And.Contain("LIMIT");
+    }
+
+    [Theory]
+    [InlineData(null, 5, "missing")]
+    [InlineData(UserActivityFilter.Last24Hours, 1, "recent")]
+    [InlineData(UserActivityFilter.Last7Days, 2, "recent")]
+    [InlineData(UserActivityFilter.Last30Days, 3, "recent")]
+    [InlineData(UserActivityFilter.OlderThan30Days, 1, "old")]
+    [InlineData(UserActivityFilter.Unknown, 1, "missing")]
+    public async Task GetUsersAsync_FiltersBeforePagination(
+        UserActivityFilter? activity, int expectedCount, string expectedFirstUser)
+    {
+        await using var db = CreateContext();
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTime.UtcNow;
+        var recent = NewUser("recent", now.AddDays(-60));
+        AddTokenCreatedAgo(recent, TimeSpan.FromHours(12));
+        AddTokenCreatedAgo(recent, TimeSpan.FromDays(45));
+        recent.RevokeAllSessions();
+        var weekly = NewUser("weekly", now.AddDays(-61));
+        AddTokenCreatedAgo(weekly, TimeSpan.FromDays(3));
+        var monthly = NewUser("monthly", now.AddDays(-62));
+        AddTokenCreatedAgo(monthly, TimeSpan.FromDays(15));
+        var old = NewUser("old", now.AddDays(-63));
+        AddTokenCreatedAgo(old, TimeSpan.FromDays(45));
+        var missing = NewUser("missing", now.AddDays(-1));
+        var admin = User.Register("admin@example.com", "admin", "hash", Role.Create("Admin"));
+        AddTokenCreatedAgo(admin, TimeSpan.FromHours(1));
+        db.Users.AddRange(recent, weekly, monthly, old, missing, admin);
+        await db.SaveChangesAsync(ct);
+
+        var (items, count) = await new AdminUserQueryRepository(db)
+            .GetUsersAsync(1, 1, null, "User", activity, ct);
+
+        count.Should().Be(expectedCount);
+        var item = items.Should().ContainSingle().Subject;
+        item.User.Username.Value.Should().Be(expectedFirstUser);
+        if (expectedFirstUser == "missing")
+            item.LastActiveAtUtc.Should().BeNull();
+        if (expectedFirstUser == "recent")
+            item.LastActiveAtUtc.Should().Be(recent.RefreshTokens.Max(token => token.CreatedAtUtc));
+    }
+
+    [Fact]
     public async Task GetStatsAsync_SeparatesBlockedDeletedAndActive()
     {
         await using var db = CreateContext();

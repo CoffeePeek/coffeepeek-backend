@@ -2,11 +2,12 @@ namespace CoffeePeek.Account.Domain.Entities.UserAggregate;
 
 public interface IAdminUserQueryRepository
 {
-    Task<(IReadOnlyList<User> Items, int TotalCount)> GetUsersAsync(
+    Task<(IReadOnlyList<AdminUserListItem> Items, int TotalCount)> GetUsersAsync(
         int page,
         int pageSize,
         string? search,
         string? role,
+        UserActivityFilter? activity,
         CancellationToken ct = default);
 
     Task<AdminUserStats> GetStatsAsync(CancellationToken ct = default);

@@ -15,7 +15,7 @@ namespace CoffeePeek.AccountService.Controllers;
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 public class AdminUserQueriesController(IMessageBus bus) : ControllerBase
 {
-    /// <summary>Returns a paginated list of users with optional search and role filter.</summary>
+    /// <summary>Returns a paginated list of users with optional search, role and activity filters.</summary>
     [HttpGet]
     [ProducesResponseType<Response<GetAdminUsersResponse>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUsers(

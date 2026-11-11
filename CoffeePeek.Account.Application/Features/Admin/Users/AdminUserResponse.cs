@@ -10,4 +10,5 @@ public record AdminUserResponse(
     int CheckInCount,
     int AddedShopsCount,
     string[] Roles,
-    bool IsBlocked);
+    bool IsBlocked,
+    DateTime? LastActiveAtUtc);

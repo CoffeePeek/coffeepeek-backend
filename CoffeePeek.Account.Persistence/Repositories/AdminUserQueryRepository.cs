@@ -6,27 +6,32 @@ namespace CoffeePeek.Account.Persistence.Repositories;
 
 public class AdminUserQueryRepository(AccountDbContext dbContext) : IAdminUserQueryRepository
 {
-    public async Task<(IReadOnlyList<User> Items, int TotalCount)> GetUsersAsync(
+    public async Task<(IReadOnlyList<AdminUserListItem> Items, int TotalCount)> GetUsersAsync(
         int page,
         int pageSize,
         string? search,
         string? role,
+        UserActivityFilter? activity,
         CancellationToken ct = default)
     {
-        var query = BuildUsersQuery(search, role);
+        var query = BuildUsersQuery(search, role, activity, DateTime.UtcNow);
 
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-            .OrderByDescending(u => u.CreatedAtUtc)
+            .OrderByDescending(user => user.CreatedAtUtc)
+            .ThenBy(user => user.Id)
             .Skip((int)Math.Min((long)(page - 1) * pageSize, int.MaxValue))
             .Take(pageSize)
+            .Select(user => new AdminUserListItem(
+                user, user.RefreshTokens.Max(token => (DateTime?)token.CreatedAtUtc)))
             .ToListAsync(ct);
 
         return (items, totalCount);
     }
 
-    internal IQueryable<User> BuildUsersQuery(string? search, string? role)
+    internal IQueryable<User> BuildUsersQuery(
+        string? search, string? role, UserActivityFilter? activity = null, DateTime? nowUtc = null)
     {
         IQueryable<User> query = dbContext.Users;
 
@@ -53,7 +58,21 @@ public class AdminUserQueryRepository(AccountDbContext dbContext) : IAdminUserQu
             query = query.Where(u => u.Roles.Any(r => r.Name == role));
         }
 
-        return query;
+        // Include revoked and expired sessions because they still record a past login or refresh.
+        var now = nowUtc ?? DateTime.UtcNow;
+        var last24Hours = now.AddDays(-1);
+        var last7Days = now.AddDays(-7);
+        var last30Days = now.AddDays(-30);
+        return activity switch
+        {
+            UserActivityFilter.Last24Hours => query.Where(user => user.RefreshTokens.Any(token => token.CreatedAtUtc >= last24Hours)),
+            UserActivityFilter.Last7Days => query.Where(user => user.RefreshTokens.Any(token => token.CreatedAtUtc >= last7Days)),
+            UserActivityFilter.Last30Days => query.Where(user => user.RefreshTokens.Any(token => token.CreatedAtUtc >= last30Days)),
+            UserActivityFilter.OlderThan30Days => query.Where(user => user.RefreshTokens.Any()
+                && !user.RefreshTokens.Any(token => token.CreatedAtUtc >= last30Days)),
+            UserActivityFilter.Unknown => query.Where(user => !user.RefreshTokens.Any()),
+            _ => query
+        };
     }
 
     public async Task<AdminUserStats> GetStatsAsync(CancellationToken ct = default)
