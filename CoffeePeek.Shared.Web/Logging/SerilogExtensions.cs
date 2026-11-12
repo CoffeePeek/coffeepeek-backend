@@ -47,6 +47,11 @@ public static class SerilogExtensions
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("System", LogEventLevel.Warning)
             .MinimumLevel.Override("Yarp.ReverseProxy.Health", LogEventLevel.Error)
+            .Filter.ByExcluding(logEvent =>
+                logEvent.Level == LogEventLevel.Information &&
+                logEvent.Properties.TryGetValue("SourceContext", out var source) &&
+                source is ScalarValue { Value: string category } &&
+                OperationalLogNoise.IsRoutineInformation(category, OperationalLogFormatter.GetEventId(logEvent)))
             .WriteTo.Console(outputTemplate: ConsoleTemplate,
                 theme: builder.Environment.IsDevelopment() ? AnsiConsoleTheme.Code : ConsoleTheme.None)
             .WriteTo.File(new OperationalLogFormatter(service), archive.GetFilePattern(service),

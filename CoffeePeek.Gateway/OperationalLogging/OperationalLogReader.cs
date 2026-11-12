@@ -114,6 +114,9 @@ public sealed class OperationalLogReader(IConfiguration configuration, TimeProvi
             string.IsNullOrWhiteSpace(entry.Level) || entry.Category is null || entry.Message is null)
             return false;
         if (entry.TimestampUtc < from || entry.TimestampUtc > to) return false;
+        if (entry.Level.Equals("Information", StringComparison.OrdinalIgnoreCase) &&
+            OperationalLogNoise.IsRoutineInformation(entry.Category, entry.EventId))
+            return false;
         var fileService = FileName.Match(Path.GetFileName(path)).Groups["service"].Value;
         if (!entry.Service.Equals(fileService, StringComparison.OrdinalIgnoreCase)) return false;
         if (parameters.Service is not null && !entry.Service.Equals(parameters.Service, StringComparison.OrdinalIgnoreCase))

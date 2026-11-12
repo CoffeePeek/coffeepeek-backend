@@ -61,6 +61,36 @@ public sealed class OperationalLogsHttpTests
     }
 
     [Fact]
+    public async Task ListAndExportExcludeRoutineEntriesAlreadyInTheArchive()
+    {
+        await using var fixture = await Fixture.StartAsync();
+        var now = DateTimeOffset.UtcNow;
+        const string forwarder = "Yarp.ReverseProxy.Forwarder.HttpForwarder";
+        await fixture.WriteAsync("gateway", [
+            Entry("gateway", "Information", "Declared a queue", now) with
+            {
+                Category = "Wolverine.Runtime.WolverineRuntime", EventId = null
+            },
+            Entry("gateway", "Information", "Forwarding a request", now) with { Category = forwarder, EventId = 9 },
+            Entry("gateway", "Error", "Forwarding failed", now) with { Category = forwarder },
+            Entry("gateway", "Information", "Business event", now)
+        ]);
+
+        using var list = await fixture.AdminGetAsync("/api/admin/logs");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        using var body = JsonDocument.Parse(await list.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(2, body.RootElement.GetProperty("total").GetInt32());
+
+        using var export = await fixture.AdminGetAsync("/api/admin/logs/export?format=csv");
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+        var csv = await export.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("Declared a queue", csv);
+        Assert.DoesNotContain("Forwarding a request", csv);
+        Assert.Contains("Forwarding failed", csv);
+        Assert.Contains("Business event", csv);
+    }
+
+    [Fact]
     public async Task ExportIncludesReadableFieldsAndProtectsCsvCells()
     {
         await using var fixture = await Fixture.StartAsync();

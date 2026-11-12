@@ -1,5 +1,8 @@
 using System.Text.Json;
 using CoffeePeek.Shared.Web.Logging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Serilog;
 
 namespace CoffeePeek.Account.Infrastructure.Tests;
@@ -35,6 +38,42 @@ public sealed class OperationalLogArchiveTests
             Assert.Contains("[REDACTED]", entry.GetProperty("message").GetString());
             Assert.DoesNotContain("secret-value", File.ReadAllText(file));
             Assert.True(entry.GetProperty("timestampUtc").GetDateTimeOffset() <= DateTimeOffset.UtcNow);
+        }
+        finally
+        {
+            Directory.Delete(path, true);
+        }
+    }
+
+    [Fact]
+    public void ServiceLogger_KeepsApplicationEventsAndFrameworkFailures()
+    {
+        var path = NewTemporaryDirectory();
+        try
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Configuration["OperationalLogs:Path"] = path;
+            builder.AddSerilogLogging("gateway");
+            using (var host = builder.Build())
+            {
+                var loggers = host.Services.GetRequiredService<ILoggerFactory>();
+                var listener = loggers.CreateLogger("Wolverine.RabbitMQ.Internal.RabbitMqListener");
+                listener.LogInformation("Declared a queue");
+                listener.LogWarning("Lost connection to broker");
+                loggers.CreateLogger("Yarp.ReverseProxy.Forwarder.HttpForwarder")
+                    .LogInformation(new EventId(9, "Proxying"), "Forwarding a request");
+                var polly = loggers.CreateLogger("Polly");
+                polly.LogInformation(new EventId(3), "Successful first attempt");
+                polly.LogError(new EventId(3), "Failed resilience attempt");
+                loggers.CreateLogger("CoffeePeek.Gateway").LogInformation("Business event");
+            }
+
+            var file = Assert.Single(Directory.EnumerateFiles(path, "gateway-*.jsonl"));
+            var lines = File.ReadAllLines(file);
+            Assert.Collection(lines,
+                line => Assert.Contains("Lost connection to broker", line),
+                line => Assert.Contains("Failed resilience attempt", line),
+                line => Assert.Contains("Business event", line));
         }
         finally
         {

@@ -17,7 +17,7 @@ public sealed class OperationalLogFormatter(string service) : ITextFormatter
             service,
             logEvent.Level.ToString(),
             Bound(PropertyText(logEvent, "SourceContext") ?? "Application", 256),
-            EventId(logEvent),
+            GetEventId(logEvent),
             Bound(SensitiveDataRedactor.Redact(logEvent.RenderMessage(CultureInfo.InvariantCulture)), 8192),
             logEvent.Exception is null ? null : Bound(SensitiveDataRedactor.Redact(logEvent.Exception.ToString()), 32768),
             Bound(PropertyText(logEvent, "CorrelationId"), 128),
@@ -32,7 +32,7 @@ public sealed class OperationalLogFormatter(string service) : ITextFormatter
             ? SensitiveDataRedactor.Redact(Convert.ToString(scalar.Value, CultureInfo.InvariantCulture))
             : null;
 
-    private static int? EventId(LogEvent logEvent)
+    internal static int? GetEventId(LogEvent logEvent)
     {
         if (!logEvent.Properties.TryGetValue("EventId", out var value))
             return null;
