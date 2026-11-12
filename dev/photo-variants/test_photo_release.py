@@ -161,15 +161,19 @@ exec "$target" "$@"
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertNotIn(PRIVATE, result.stdout + result.stderr)
         events = self.events()
-        stop = next(i for i, line in enumerate(events) if "|compose stop gateway account shops moderation media" in line)
+        stops = [i for i, line in enumerate(events) if "|compose stop " in line]
+        self.assertEqual(
+            ["compose stop " + service for service in ("gateway", "shops", "moderation", "account", "media")],
+            [events[i].split("|", 1)[1] for i in stops],
+        )
         required = ("|login -u test-user --password-stdin", "|compose pull account shops moderation media gateway",
                     "|pull mcr.microsoft.com/dotnet/sdk:11.0", "|compose build minio-init", "|compose pull checkin-renderer")
         for action in required:
             matches = [i for i, line in enumerate(events) if action in line]
             self.assertEqual(1, len(matches), action)
-            self.assertLess(matches[0], stop)
+            self.assertLess(matches[0], stops[0])
         provision = next(i for i, line in enumerate(events) if "|compose run --rm --no-deps minio-init" in line)
-        self.assertGreater(provision, stop)
+        self.assertGreater(provision, stops[-1])
         self.assertEqual(self.original.replace(b"IMAGE_TAG=dev", ("IMAGE_TAG=" + TAG).encode()), (self.deploy / ".env").read_bytes())
         self.assertTrue(all(line.startswith("tag=" + TAG + "|") for line in events))
         # A later manual update has no override and must continue using the persisted immutable tag.
@@ -194,7 +198,7 @@ exec "$target" "$@"
         result = self.run_script("ci-deploy.sh")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         events = self.events()
-        stop = next(i for i, line in enumerate(events) if "|compose stop " in line)
+        stops = [i for i, line in enumerate(events) if "|compose stop " in line]
         tool = [i for i, line in enumerate(events) if "|dotnet tool restore" in line]
         tool_start = [i for i, line in enumerate(events) if "|dotnet ef --version" in line]
         restores = [i for i, line in enumerate(events) if "|dotnet restore " in line]
@@ -206,8 +210,8 @@ exec "$target" "$@"
         self.assertEqual(4, len(restores))
         self.assertEqual(4, len(builds))
         self.assertEqual(4, len(migrations))
-        self.assertTrue(all(i < stop for i in tool_start + restores + builds))
-        self.assertTrue(all(i > stop and "--no-build" in events[i] for i in migrations))
+        self.assertTrue(all(i < stops[0] for i in tool_start + restores + builds))
+        self.assertTrue(all(i > stops[-1] and "--no-build" in events[i] for i in migrations))
         self.assertTrue(all("--no-restore -m:1" in events[i] for i in builds))
         self.assertTrue(all("--disable-parallel" in events[i] for i in restores))
         for startup in ("Account", "Shops", "Moderation", "Media"):

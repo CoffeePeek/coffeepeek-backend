@@ -42,7 +42,9 @@ if [[ "${SKIP_MIGRATIONS:-}" != "1" ]]; then
   running_apps="$("${COMPOSE[@]}" ps -q gateway account shops moderation media)"
   if [[ -n "${running_apps}" ]]; then
     echo "==> Stopping application writers before schema updates..."
-    "${COMPOSE[@]}" stop gateway account shops moderation media
+    for service in gateway shops moderation account media; do
+      "${COMPOSE[@]}" stop "$service"
+    done
   fi
   echo "==> Applying EF Core migrations via Docker..."
   docker run --rm \

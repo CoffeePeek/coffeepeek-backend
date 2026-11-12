@@ -1,5 +1,7 @@
 using System.Text.Json;
 using CoffeePeek.Shared.Web.Logging;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -74,6 +76,49 @@ public sealed class OperationalLogArchiveTests
                 line => Assert.Contains("Lost connection to broker", line),
                 line => Assert.Contains("Failed resilience attempt", line),
                 line => Assert.Contains("Business event", line));
+        }
+        finally
+        {
+            Directory.Delete(path, true);
+        }
+    }
+
+    [Fact]
+    public async Task WebLogger_SkipsOnlyAbortedHttpInvocations()
+    {
+        var path = NewTemporaryDirectory();
+        try
+        {
+            var builder = WebApplication.CreateBuilder();
+            builder.Configuration["OperationalLogs:Path"] = path;
+            builder.AddSerilogLogging("shops");
+            await using (var app = builder.Build())
+            {
+                var logger = app.Services.GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedQuery");
+                var requests = app.Services.GetRequiredService<IHttpContextAccessor>();
+                try
+                {
+                    requests.HttpContext = new DefaultHttpContext { RequestAborted = new CancellationToken(true) };
+                    logger.LogError(new TaskCanceledException(), "Invocation of {Message} failed!", "client-disconnected");
+                    logger.LogError(new InvalidOperationException(), "Invocation of {Message} failed!", "real-failure");
+                    requests.HttpContext = new DefaultHttpContext();
+                    logger.LogError(new TaskCanceledException(), "Invocation of {Message} failed!", "internal-cancellation");
+                    requests.HttpContext = null;
+                    logger.LogError(new TaskCanceledException(), "Invocation of {Message} failed!", "background-cancellation");
+                }
+                finally
+                {
+                    requests.HttpContext = null;
+                }
+            }
+
+            var file = Assert.Single(Directory.EnumerateFiles(path, "shops-*.jsonl"));
+            var log = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
+            Assert.DoesNotContain("client-disconnected", log);
+            Assert.Contains("real-failure", log);
+            Assert.Contains("internal-cancellation", log);
+            Assert.Contains("background-cancellation", log);
         }
         finally
         {

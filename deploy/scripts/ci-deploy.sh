@@ -53,7 +53,11 @@ done
 
 if [[ "${SKIP_MIGRATIONS:-}" != "1" ]]; then
   echo "==> Stopping application writers for schema migrations..."
-  docker compose stop gateway account shops moderation media
+  # Stop ingress first, then let each Wolverine host release its inbox leases
+  # before the next host starts using connections to the same PostgreSQL server.
+  for service in gateway shops moderation account media; do
+    docker compose stop "$service"
+  done
   # On failure keep writers stopped; rerun ci-deploy.sh to finish and restart.
   echo "==> Applying EF Core migrations via Docker..."
   docker run --rm --pull=never \

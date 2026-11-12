@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -16,15 +17,16 @@ public static class SerilogExtensions
 
     public static WebApplicationBuilder AddSerilogLogging(this WebApplicationBuilder builder, string service)
     {
-        var logger = ConfigureLogger(builder, service).CreateLogger();
-        builder.Host.UseSerilog(logger, dispose: true);
+        builder.Services.AddHttpContextAccessor();
+        builder.Host.UseSerilog((_, services, logger) =>
+            ConfigureLogger(logger, builder, service, services.GetRequiredService<IHttpContextAccessor>()));
         RegisterRetention(builder.Services, builder.Configuration["OperationalLogs:Path"], service);
         return builder;
     }
 
     public static HostApplicationBuilder AddSerilogLogging(this HostApplicationBuilder builder, string service)
     {
-        var logger = ConfigureLogger(builder, service).CreateLogger();
+        var logger = ConfigureLogger(new LoggerConfiguration(), builder, service).CreateLogger();
         builder.Services.AddLogging(logging =>
         {
             logging.ClearProviders();
@@ -34,12 +36,13 @@ public static class SerilogExtensions
         return builder;
     }
 
-    private static LoggerConfiguration ConfigureLogger(IHostApplicationBuilder builder, string service)
+    private static LoggerConfiguration ConfigureLogger(LoggerConfiguration logger, IHostApplicationBuilder builder,
+        string service, IHttpContextAccessor? requests = null)
     {
         var archive = new OperationalLogArchive(builder.Configuration["OperationalLogs:Path"]);
         Directory.CreateDirectory(archive.DirectoryPath);
 
-        return new LoggerConfiguration()
+        return logger
             .ReadFrom.Configuration(builder.Configuration)
             .Enrich.FromLogContext()
             .Enrich.With<SensitiveDataRedactingEnricher>()
@@ -52,6 +55,11 @@ public static class SerilogExtensions
                 logEvent.Properties.TryGetValue("SourceContext", out var source) &&
                 source is ScalarValue { Value: string category } &&
                 OperationalLogNoise.IsRoutineInformation(category, OperationalLogFormatter.GetEventId(logEvent)))
+            .Filter.ByExcluding(logEvent =>
+                logEvent.Level == LogEventLevel.Error &&
+                logEvent.Exception is OperationCanceledException &&
+                logEvent.MessageTemplate.Text == "Invocation of {Message} failed!" &&
+                requests?.HttpContext?.RequestAborted.IsCancellationRequested == true)
             .WriteTo.Console(outputTemplate: ConsoleTemplate,
                 theme: builder.Environment.IsDevelopment() ? AnsiConsoleTheme.Code : ConsoleTheme.None)
             .WriteTo.File(new OperationalLogFormatter(service), archive.GetFilePattern(service),
