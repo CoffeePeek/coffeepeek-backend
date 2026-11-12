@@ -40,7 +40,9 @@ public sealed partial class ModerationRoaster
     public void UpdateContact(string? instagramLink, string? siteLink)
     {
         EnsureEditable();
-        Contact = ModerationRoasterContact.Create(instagramLink, siteLink);
+        Contact = instagramLink is null && siteLink is null
+            ? null
+            : ModerationRoasterContact.Create(instagramLink, siteLink);
     }
 
     public void AddPhoto(string fileName, string contentType, string storageKey, long length)

@@ -300,6 +300,10 @@ deploy/scripts/update.sh              # subsequent updates
 `deploy/scripts/ensure-secrets.sh` (run by both scripts) generates missing secrets such as `GATEWAY_AUTH_SECRET` and
 `ACCOUNT_DELETION_TOKEN_PEPPER` without overwriting existing values. Containers run as a non-root user.
 
+Each web service has a separate Docker volume for its ASP.NET Core Data Protection keys.
+The deployment scripts generate `DATA_PROTECTION_CERTIFICATE` in `deploy/.env` to encrypt the keys.
+Keep `deploy/.env` private. Back up the certificate separately from the key volumes and retain both for restores.
+
 Client IPs follow Caddy → Gateway → AccountService. The dedicated `proxy` network gives Caddy and
 Gateway fixed addresses; network-specific aliases keep both hops on that network. Each .NET host
 accepts one `X-Forwarded-For` hop only from its configured `ForwardedHeaders__KnownProxies__0`.

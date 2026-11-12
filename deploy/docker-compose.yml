@@ -19,9 +19,10 @@ x-app-healthcheck: &app-healthcheck
 
 x-dotnet-common: &dotnet-common
   ASPNETCORE_ENVIRONMENT: Production
-  ASPNETCORE_URLS: http://+:8080
   ASPNETCORE_HTTP_PORTS: "8080"
   DOTNET_RUNNING_IN_CONTAINER: "true"
+  DataProtection__KeyDirectory: /app/data-protection
+  DataProtection__Certificate: ${DATA_PROTECTION_CERTIFICATE:-}
 
 x-rabbitmq-env: &rabbitmq-env
   RabbitMqOptions__HostName: rabbitmq
@@ -214,6 +215,7 @@ services:
     image: ${DOCKER_IMAGE_PREFIX}/coffeepeek.accountservice:${IMAGE_TAG}
     volumes:
       - operational_logs:/app/logs
+      - account_data_protection:/app/data-protection
       - type: bind
         source: ${FIREBASE_CREDENTIALS_DIR:-/etc/coffeepeek/firebase}
         target: /run/coffeepeek-firebase
@@ -279,6 +281,7 @@ services:
       - "127.0.0.1:${COFFEE_IMPORT_SHOPS_PORT:-5243}:8080"
     volumes:
       - operational_logs:/app/logs
+      - shops_data_protection:/app/data-protection
       # ASP.NET's standard Production JSON provider binds the source/brand GUID map.
       # Keep the reviewed mapping outside the checkout, which CI rsync replaces.
       - type: bind
@@ -323,6 +326,7 @@ services:
     logging: *default-logging
     volumes:
       - operational_logs:/app/logs
+      - moderation_data_protection:/app/data-protection
     depends_on:
       postgres:
         condition: service_healthy
@@ -360,6 +364,7 @@ services:
     logging: *default-logging
     volumes:
       - operational_logs:/app/logs
+      - media_data_protection:/app/data-protection
     ports:
       - "127.0.0.1:${COFFEE_IMPORT_MEDIA_PORT:-5025}:8080"
     depends_on:
@@ -410,6 +415,7 @@ services:
     logging: *default-logging
     volumes:
       - operational_logs:/app/logs
+      - gateway_data_protection:/app/data-protection
     depends_on:
       account:
         condition: service_healthy
@@ -477,6 +483,11 @@ networks:
 
 volumes:
   operational_logs:
+  account_data_protection:
+  shops_data_protection:
+  moderation_data_protection:
+  media_data_protection:
+  gateway_data_protection:
   postgres_data:
   redis_data:
   rabbitmq_data:

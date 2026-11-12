@@ -20,10 +20,12 @@ public class QueryUserRepository(AccountDbContext dbContext) : IQueryUserReposit
     
     public Task<User?> GetByProvider(string provider, string providerId, CancellationToken ct)
     {
+        // OAuth login needs roles and sessions from the same snapshot.
         return _repository
             .Include(x => x.Credentials)
             .Include(x => x.Roles)
             .Include(x => x.RefreshTokens)
+            .AsSingleQuery()
             .FirstOrDefaultAsync(x => x.Credentials.OAuthProvider == provider && x.Credentials.ProviderId == providerId, cancellationToken: ct);
     }
 

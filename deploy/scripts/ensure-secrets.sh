@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Persist newly required secrets in deploy/.env without overwriting existing values.
 set -euo pipefail
+set +x
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$(cd "${SCRIPT_DIR}/.." && pwd)/.env"
@@ -58,6 +59,25 @@ if [[ -z "${gateway_secret}" ]]; then
 fi
 
 upsert_if_empty GATEWAY_AUTH_SECRET "${gateway_secret}"
+
+# Keep the certificate in the server's private .env, separate from the Docker volumes
+# that hold the encrypted key rings. Reuse it on every update.
+if [[ -z "${DATA_PROTECTION_CERTIFICATE:-}" ]]; then
+  command -v openssl >/dev/null 2>&1 || { echo "openssl is required to generate the Data Protection certificate" >&2; exit 1; }
+  data_protection_certificate="$(
+    umask 077
+    cert_dir="$(mktemp -d)" || exit 1
+    trap 'rm -f "${cert_dir}/cert.pem" "${cert_dir}/key.pem"; rmdir "${cert_dir}"' EXIT
+    openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj /CN=CoffeePeek-DataProtection \
+      -keyout "${cert_dir}/key.pem" -out "${cert_dir}/cert.pem" >/dev/null 2>&1 ||
+      { echo "Could not generate the Data Protection certificate" >&2; exit 1; }
+    openssl pkcs12 -export -inkey "${cert_dir}/key.pem" -in "${cert_dir}/cert.pem" -passout pass: |
+      openssl base64 -A
+  )"
+  [[ -n "${data_protection_certificate}" ]] || { echo "Could not generate the Data Protection certificate" >&2; exit 1; }
+  upsert_if_empty DATA_PROTECTION_CERTIFICATE "${data_protection_certificate}"
+  echo "==> Generated Data Protection certificate"
+fi
 
 # GET photo requests use a dedicated read-only MinIO identity. Preserve it across upgrades.
 photo_reader_user="${MINIO_CHECKIN_READ_USER:-coffeepeek-checkin-reader}"

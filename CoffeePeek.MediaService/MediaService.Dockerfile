@@ -1,10 +1,9 @@
 ﻿FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 # Used by Docker readiness checks; install before switching to the app user.
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
-RUN mkdir -p /app/logs && chown -R $APP_UID:$APP_UID /app/logs
+RUN mkdir -p /app/logs /app/data-protection && chown -R $APP_UID:$APP_UID /app/logs /app/data-protection
 USER $APP_UID
 WORKDIR /app
-ENV ASPNETCORE_URLS=http://+:8080
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 

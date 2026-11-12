@@ -22,6 +22,7 @@ builder.WebHost.ConfigureKestrel(options =>
 
 builder.AddServiceDefaults();
 builder.Services.AddServiceDiscovery();
+builder.AddServiceDataProtection("gateway");
 builder.AddSerilogLogging("gateway");
 builder.ConfigureEnvironment();
 

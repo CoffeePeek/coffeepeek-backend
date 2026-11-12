@@ -13,6 +13,7 @@ public class ShopMenuRepository(ShopsDbContext dbContext) : IShopMenuRepository
         dbContext.ShopMenus
             .Include(m => m.Items)
             .Include(m => m.Photos)
+            .AsSingleQuery()
             .FirstOrDefaultAsync(m => m.CoffeeShopId == shopId, ct);
 
     public async Task<ShopMenu> ApplyManualItemsAsync(

@@ -75,7 +75,7 @@ public class Roaster : Entity<Guid>, IPublicSlugOwner
 
     public void SetContact(RoasterContact? contact)
     {
-        Contact = contact;
+        Contact = contact is { InstagramLink: null, SiteLink: null } ? null : contact;
     }
 
     public void ReplacePhotos(IEnumerable<RoasterPhoto> photos)

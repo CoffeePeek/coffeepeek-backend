@@ -11,8 +11,7 @@ public class ContainerListenAddressTests
     {
         var dockerfile = File.ReadAllText(Path.Combine(FindRepoRoot(), "CoffeePeek.ShopsService", "ShopsService.Dockerfile"));
 
-        dockerfile.Should().Contain("ASPNETCORE_URLS=http://+:8080");
-        dockerfile.Should().NotContain("http://[::]:8080");
+        dockerfile.Should().NotContain("ASPNETCORE_URLS=");
         dockerfile.Should().Contain("ASPNETCORE_HTTP_PORTS=8080");
     }
 
@@ -21,7 +20,7 @@ public class ContainerListenAddressTests
     {
         var compose = File.ReadAllText(Path.Combine(FindRepoRoot(), "deploy", "docker-compose.yml"));
 
-        compose.Should().Contain("ASPNETCORE_URLS: http://+:8080");
+        compose.Should().NotContain("ASPNETCORE_URLS:");
         compose.Should().Contain("ASPNETCORE_HTTP_PORTS: \"8080\"");
         compose.Should().Contain("http://shops:8080");
     }

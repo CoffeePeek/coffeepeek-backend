@@ -55,6 +55,7 @@ public static class SerilogExtensions
                 logEvent.Properties.TryGetValue("SourceContext", out var source) &&
                 source is ScalarValue { Value: string category } &&
                 OperationalLogNoise.IsRoutineInformation(category, OperationalLogFormatter.GetEventId(logEvent)))
+            .Filter.ByExcluding(logEvent => OperationalLogNoise.IsExpectedOptionalContactWarning(service, logEvent))
             .Filter.ByExcluding(logEvent =>
                 logEvent.Level == LogEventLevel.Error &&
                 logEvent.Exception is OperationCanceledException &&

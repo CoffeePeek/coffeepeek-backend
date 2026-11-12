@@ -84,6 +84,36 @@ public sealed class OperationalLogArchiveTests
     }
 
     [Fact]
+    public void ServiceLogger_OmitsOnlyKnownOptionalContactModelWarnings()
+    {
+        var path = NewTemporaryDirectory();
+        try
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Configuration["OperationalLogs:Path"] = path;
+            builder.AddSerilogLogging("moderation");
+            using (var host = builder.Build())
+            {
+                var model = host.Services.GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("Microsoft.EntityFrameworkCore.Model.Validation");
+                model.LogWarning(new EventId(20606), "Optional dependent {entityType}", "ModerationShopContact");
+                model.LogWarning(new EventId(20606), "Optional dependent {entityType}", "ModerationRoasterContact");
+                model.LogWarning(new EventId(20606), "Optional dependent {entityType}", "NewOptionalEntity");
+                model.LogWarning(new EventId(20607), "Unexpected save warning for {entityType}", "ModerationShopContact");
+            }
+
+            var file = Assert.Single(Directory.EnumerateFiles(path, "moderation-*.jsonl"));
+            Assert.Collection(File.ReadAllLines(file),
+                line => Assert.Contains("NewOptionalEntity", line),
+                line => Assert.Contains("Unexpected save warning", line));
+        }
+        finally
+        {
+            Directory.Delete(path, true);
+        }
+    }
+
+    [Fact]
     public async Task WebLogger_SkipsOnlyAbortedHttpInvocations()
     {
         var path = NewTemporaryDirectory();

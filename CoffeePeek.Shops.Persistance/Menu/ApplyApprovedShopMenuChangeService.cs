@@ -69,6 +69,7 @@ public sealed class ApplyApprovedShopMenuChangeService(ShopsDbContext db,
         var menu = await db.ShopMenus
             .Include(x => x.Items)
             .Include(x => x.Photos)
+            .AsSingleQuery()
             .FirstOrDefaultAsync(x => x.CoffeeShopId == message.ShopId, ct);
         var currentRevision = menu?.InputRevision ?? 0L;
         if (change.ExpectedInputRevision is { } expected && expected != currentRevision)

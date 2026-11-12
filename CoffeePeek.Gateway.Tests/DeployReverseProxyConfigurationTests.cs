@@ -20,7 +20,7 @@ public class DeployReverseProxyConfigurationTests
     {
         var compose = File.ReadAllText(GetDeployPath("docker-compose.yml"));
 
-        compose.Should().Contain("ASPNETCORE_URLS: http://+:8080");
+        compose.Should().NotContain("ASPNETCORE_URLS:");
         compose.Should().Contain("ASPNETCORE_HTTP_PORTS: \"8080\"");
         compose.Should().Contain("ReverseProxy__Clusters__shops-cluster__Destinations__destination1__Address: http://shops:8080");
         compose.Should().Contain("AdminStatsOptions__ShopsServiceUrl: http://shops:8080");
@@ -85,10 +85,9 @@ public class DeployReverseProxyConfigurationTests
     {
         var dockerfile = File.ReadAllText(GetRepoPath(projectDirectory, dockerfileName));
 
-        dockerfile.Should().Contain("ASPNETCORE_URLS=http://+:8080");
+        dockerfile.Should().NotContain("ASPNETCORE_URLS=");
         dockerfile.Should().Contain("ASPNETCORE_HTTP_PORTS=8080");
         dockerfile.Should().Contain("EXPOSE 8080");
-        Regex.IsMatch(dockerfile, @"ASPNETCORE_URLS=http://\+:80(?!\d)").Should().BeFalse();
         Regex.IsMatch(dockerfile, @"EXPOSE 80(?!\d)").Should().BeFalse();
     }
 

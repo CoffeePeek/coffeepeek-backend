@@ -9,6 +9,7 @@ using CoffeePeek.Account.Infrastructure.Consumers;
 using CoffeePeek.Account.Persistence;
 using CoffeePeek.Account.Persistence.Configuration;
 using CoffeePeek.Shared.Persistence.Extensions;
+using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Logging;
 using CoffePeek.ServiceDefaults;
 using Serilog;
@@ -20,6 +21,7 @@ public static class InfrastructureExtensions
 {
     public static WebApplicationBuilder AddApplication(this WebApplicationBuilder builder)
     {
+        builder.AddServiceDataProtection("account");
         builder.AddSerilogLogging("account");
         builder.AddServiceDefaults();
         builder.WebHost

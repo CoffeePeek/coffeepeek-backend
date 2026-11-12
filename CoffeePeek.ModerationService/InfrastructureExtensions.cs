@@ -6,6 +6,7 @@ using CoffeePeek.Moderation.Infrastructure.Consumers;
 using CoffeePeek.Moderation.Infrastructure.Notifications;
 using CoffeePeek.Shared.Persistence.Extensions;
 using CoffeePeek.Shared.Kernel.Geocoding;
+using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Logging;
 using CoffeeShop.Moderation.Persistence;
 using CoffeeShop.Moderation.Persistence.Configuration;
@@ -18,6 +19,7 @@ public static class InfrastructureExtensions
 {
     public static WebApplicationBuilder AddApplication(this WebApplicationBuilder builder)
     {
+        builder.AddServiceDataProtection("moderation");
         builder.AddSerilogLogging("moderation");
         builder.AddServiceDefaults();
         builder.WebHost

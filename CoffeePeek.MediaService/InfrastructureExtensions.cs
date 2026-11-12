@@ -12,6 +12,7 @@ using CoffeePeek.Shared.Persistence.Data;
 using CoffeePeek.Shared.Persistence.Extensions;
 using CoffeePeek.Shared.Web;
 using CoffeePeek.Shared.Web.Handlers;
+using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Logging;
 using System.Text.Json.Serialization;
 using CoffePeek.ServiceDefaults;
@@ -27,6 +28,7 @@ public static class InfrastructureExtensions
     public static WebApplicationBuilder AddApplication(this WebApplicationBuilder builder)
     {
         // OpenTelemetry owns HTTP tracing; its filters/suppression protect signed storage/renderer URLs.
+        builder.AddServiceDataProtection("media");
         builder.AddSerilogLogging("media");
         builder.ConfigureOpenTelemetry();
         var services = builder.Services;

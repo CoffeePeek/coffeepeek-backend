@@ -148,7 +148,9 @@ public sealed partial class ModerationShop
     public void UpdateContacts(string? phone, string? instagram, string? email, string? site)
     {
         EnsureEditable();
-        Contact = ModerationShopContact.Create(phone, instagramLink: instagram, email, site);
+        Contact = phone is null && instagram is null && email is null && site is null
+            ? null
+            : ModerationShopContact.Create(phone, instagramLink: instagram, email, site);
     }
 
     public void UpdateSchedules(IEnumerable<(DayOfWeek DayOfWeek, List<(TimeSpan OpenTime, TimeSpan CloseTime)> Intervals)> schedules)

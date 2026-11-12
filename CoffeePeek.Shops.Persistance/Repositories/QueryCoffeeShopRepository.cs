@@ -104,6 +104,7 @@ public class QueryCoffeeShopRepository(ShopsDbContext dbContext) : IQueryCoffeeS
         decimal minLat, decimal maxLat, decimal minLon, decimal maxLon,
         CancellationToken ct = default) =>
         _repository
+            .AsSingleQuery()
             .Where(s => shopIds.Contains(s.Id)
                         || (s.Location.Latitude >= minLat && s.Location.Latitude <= maxLat
                             && s.Location.Longitude >= minLon && s.Location.Longitude <= maxLon))

@@ -41,12 +41,12 @@ internal static class PublicAddressWriter
         (entry.State == EntityState.Added || (entry.State == EntityState.Modified &&
             entry.Property(nameof(CoffeeZone.Status)).IsModified));
 
-    public static string ShopStem(CoffeeShop shop) => string.IsNullOrWhiteSpace(shop.Location?.Address)
-        ? shop.Name : $"{shop.Name} {shop.Location.Address}";
+    public static string ShopStem(string name, string? address) =>
+        string.IsNullOrWhiteSpace(address) ? name : $"{name} {address}";
 
     public static string Stem(IPublicSlugOwner owner) => owner switch
     {
-        CoffeeShop s => ShopStem(s), Roaster s => s.Name, City s => s.Name, CoffeeZone s => s.Name,
+        CoffeeShop s => ShopStem(s.Name, s.Location?.Address), Roaster s => s.Name, City s => s.Name, CoffeeZone s => s.Name,
         CoffeeProduct s => s.Name, CoffeeBean s => s.Name, Equipment s => s.Name, BrewMethod s => s.Name, ShopTag s => s.Slug,
         _ => throw new InvalidOperationException("Unknown public slug owner.")
     };

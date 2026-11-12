@@ -12,5 +12,6 @@ public class QueryShopMenuRepository(ShopsDbContext dbContext) : IQueryShopMenuR
             .Include(m => m.Items)
             .ThenInclude(i => i.DrinkDefinition)
             .Include(m => m.Photos)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(m => m.CoffeeShopId == shopId, ct);
 }

@@ -2,6 +2,7 @@ using CoffeePeek.Shops.Application;
 using CoffeePeek.Shops.Infrastructure;
 using CoffeePeek.Shops.Persistance;
 using CoffeePeek.Shared.Persistence.Extensions;
+using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Logging;
 using CoffeePeek.Shops.Application.Features.CoffeeShop.GetCoffeeShop;
 using CoffeePeek.Shops.Infrastructure.Consumers;
@@ -19,6 +20,7 @@ public static class InfrastructureExtensions
 {
     public static WebApplicationBuilder AddApplication(this WebApplicationBuilder builder)
     {
+        builder.AddServiceDataProtection("shops");
         builder.AddSerilogLogging("shops");
         builder.AddServiceDefaults();
         builder.Services.AddOpenTelemetry()
