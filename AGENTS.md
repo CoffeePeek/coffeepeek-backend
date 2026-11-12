@@ -1,6 +1,6 @@
 # CoffeePeek agent guide
 
-CoffeePeek is a backend-only .NET 10 microservices platform. Five ASP.NET Core services run behind a YARP gateway; there is no frontend in this repository. Work with the application over HTTP through the gateway.
+CoffeePeek is a backend-only .NET 11 microservices platform using C# 15. Five ASP.NET Core services run behind a YARP gateway; there is no frontend in this repository. Work with the application over HTTP through the gateway.
 
 ## Architecture and repository layout
 

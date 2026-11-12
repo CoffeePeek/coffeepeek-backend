@@ -253,14 +253,9 @@ public sealed class ShopsFaultRecoveryLiveTests(ShopsLiveDatabase shops, MediaLi
         var root = NewRoot();
         try
         {
-            Guid[] baselineEnvelopes;
-            await using (var baseline = shops.Context(false))
-                baselineEnvelopes = await baseline.Database.SqlQueryRaw<Guid>("""
-                    SELECT id AS "Value" FROM wolverine.wolverine_incoming_envelopes WHERE status <> 'Handled'
-                    UNION SELECT id AS "Value" FROM wolverine.wolverine_outgoing_envelopes
-                    """).ToArrayAsync(ct);
             await using var first = new ShopsFaultProcess("ocr", root, shops.ConnectionString, job.Id, checkpoint);
             await ShopsFaultControl.WaitMarkerAsync(root, "ocr-ready", ct, first.Process);
+            var baselineEnvelopes = await PendingEnvelopeIdsAsync(ct);
             File.WriteAllText(ShopsFaultControl.Marker(root, "execute"), "execute");
             await ShopsFaultControl.WaitMarkerAsync(root, checkpoint, ct, first.Process);
             await using (var db = shops.Context(false))
@@ -282,12 +277,7 @@ public sealed class ShopsFaultRecoveryLiveTests(ShopsLiveDatabase shops, MediaLi
                 var privateIds = File.ReadAllLines(ShopsFaultControl.Marker(root, "private-envelopes"))
                     .Select(Guid.Parse).Except(baselineEnvelopes).ToArray();
                 Assert.NotEmpty(privateIds);
-                await using var outside = shops.Context(false);
-                var visible = await outside.Database.SqlQueryRaw<Guid>("""
-                    SELECT id AS "Value" FROM wolverine.wolverine_incoming_envelopes WHERE status <> 'Handled'
-                    UNION SELECT id AS "Value" FROM wolverine.wolverine_outgoing_envelopes
-                    """).ToArrayAsync(ct);
-                Assert.Empty(privateIds.Intersect(visible));
+                Assert.Empty(privateIds.Intersect(await PendingEnvelopeIdsAsync(ct)));
             }
             await first.DisposeAsync();
             File.Delete(ShopsFaultControl.Marker(root, "ocr-ready"));

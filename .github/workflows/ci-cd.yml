@@ -87,22 +87,23 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
           cache: true
           cache-dependency-path: |
             **/*.csproj
+            Directory.Build.props
             Directory.Packages.props
             global.json
             CoffeePeek.Backend.ci.slnf
 
       - name: Restore backend solution
-        run: dotnet restore "CoffeePeek.Backend.ci.slnf" -p:AllowMissingPrunePackageData=true
+        run: dotnet restore "CoffeePeek.Backend.ci.slnf"
 
       - name: Build backend solution
-        run: dotnet build "CoffeePeek.Backend.ci.slnf" --configuration Release --no-restore -m -p:AllowMissingPrunePackageData=true
+        run: dotnet build "CoffeePeek.Backend.ci.slnf" --configuration Release --no-restore -m
 
       - name: Run tests
-        run: dotnet test "CoffeePeek.Backend.ci.slnf" --configuration Release --no-build -m -p:AllowMissingPrunePackageData=true --verbosity normal
+        run: dotnet test "CoffeePeek.Backend.ci.slnf" --configuration Release --no-build -m --verbosity normal
 
       - name: Start MinIO for Shops fault recovery tests
         run: |
@@ -176,7 +177,7 @@ jobs:
           dotnet test CoffeePeek.MediaService.Tests/CoffeePeek.MediaService.Tests.csproj --configuration Release --no-build \
             --filter 'FullyQualifiedName~CheckInPhotoStorageLiveTests|FullyQualifiedName~PhotoVariantQueueLiveTests|FullyQualifiedName~PhotoVariantPipelineLiveTests|FullyQualifiedName~PhotoVariantOutboxLiveTests|FullyQualifiedName~OwnershipEvidenceBindingLiveTests' --verbosity normal
           mkdir -p .test-results/media-backfill
-          dotnet CoffeePeek.MediaService.Tests/bin/Release/net10.0/CoffeePeek.MediaService.Tests.dll \
+          dotnet CoffeePeek.MediaService.Tests/bin/Release/net11.0/CoffeePeek.MediaService.Tests.dll \
             -class 'CoffeePeek.MediaService.Tests.PhotoBackfillRunLiveTests' \
             -failSkips -noAutoReporters -trx .test-results/media-backfill/runs.trx
           python3 - .test-results/media-backfill/runs.trx <<'PY'
@@ -193,7 +194,7 @@ jobs:
               raise SystemExit('Media backfill: required PostgreSQL tests did not all pass')
           print(f'Media backfill: {total} required PostgreSQL tests passed')
           PY
-          dotnet CoffeePeek.MediaService.Tests/bin/Release/net10.0/CoffeePeek.MediaService.Tests.dll \
+          dotnet CoffeePeek.MediaService.Tests/bin/Release/net11.0/CoffeePeek.MediaService.Tests.dll \
             -class 'CoffeePeek.MediaService.Tests.CollectionCoverMigrationLiveTests' \
             -failSkips -noAutoReporters -trx .test-results/media-backfill/collection-covers.trx
           python3 - .test-results/media-backfill/collection-covers.trx <<'PY'
@@ -217,7 +218,7 @@ jobs:
             -d '[{"name":"shops-redis","listen":"0.0.0.0:26379","upstream":"redis:6379"},{"name":"shops-rabbit","listen":"0.0.0.0:25672","upstream":"rabbitmq:5672"},{"name":"shops-postgres","listen":"0.0.0.0:15432","upstream":"postgres:5432"}]'
           export PGPASSFILE="$pgpass_file"
           mkdir -p .test-results/shops-live
-          assembly='CoffeePeek.Shops.Infrastructure.Tests/bin/Release/net10.0/CoffeePeek.Shops.Infrastructure.Tests.dll'
+          assembly='CoffeePeek.Shops.Infrastructure.Tests/bin/Release/net11.0/CoffeePeek.Shops.Infrastructure.Tests.dll'
           for class in \
             CheckInPhotoAccessLiveTests \
             CheckInPhotoVariantProjectionLiveTests \
@@ -329,7 +330,7 @@ jobs:
           COFFEEPEEK_LIVE_PG_ALLOW_SUPERUSER=1 \
           PGPASSFILE="$pgpass_file" \
             dotnet test CoffeePeek.Account.Infrastructure.Tests/CoffeePeek.Account.Infrastructure.Tests.csproj \
-              --configuration Release --no-build -p:AllowMissingPrunePackageData=true \
+              --configuration Release --no-build \
               --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~PushNotificationsLiveTests' \
               --verbosity normal
 

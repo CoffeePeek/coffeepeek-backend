@@ -140,8 +140,8 @@ live PG guards, что в [fault gate](shops-fault-gate.md). COFFEEPEEK_PERF_RES
 artifact directory; иначе создаётся cp-performance-* во временном каталоге.
 
 ```text
-dotnet CoffeePeek.Shops.Infrastructure.Tests/bin/Release/net10.0/CoffeePeek.Shops.Infrastructure.Tests.dll -class CoffeePeek.Shops.Infrastructure.Tests.LivePostgres.ShopsReadPerformanceLiveTests -failSkips -noAutoReporters
-dotnet CoffeePeek.Shops.Infrastructure.Tests/bin/Release/net10.0/CoffeePeek.Shops.Infrastructure.Tests.dll -class CoffeePeek.Shops.Infrastructure.Tests.LivePostgres.ShopsWritePerformanceLiveTests -failSkips -noAutoReporters
+dotnet CoffeePeek.Shops.Infrastructure.Tests/bin/Release/net11.0/CoffeePeek.Shops.Infrastructure.Tests.dll -class CoffeePeek.Shops.Infrastructure.Tests.LivePostgres.ShopsReadPerformanceLiveTests -failSkips -noAutoReporters
+dotnet CoffeePeek.Shops.Infrastructure.Tests/bin/Release/net11.0/CoffeePeek.Shops.Infrastructure.Tests.dll -class CoffeePeek.Shops.Infrastructure.Tests.LivePostgres.ShopsWritePerformanceLiveTests -failSkips -noAutoReporters
 ```
 
 read-experiment.json и write-experiment.json находятся в shops-read-performance artifact;

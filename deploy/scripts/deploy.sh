@@ -55,7 +55,7 @@ if [[ "${SKIP_MIGRATIONS:-}" != "1" ]]; then
     -e PG_PORT=5432 \
     -e ASPNETCORE_ENVIRONMENT=Production \
     -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
-    mcr.microsoft.com/dotnet/sdk:10.0 \
+    mcr.microsoft.com/dotnet/sdk:11.0 \
     bash deploy/scripts/apply-migrations.sh
   bash "${REPO_ROOT}/dev/backfill-profile-roaster-counts.sh"
 fi

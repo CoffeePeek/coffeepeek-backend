@@ -178,14 +178,9 @@ internal sealed class DiscoveryMapReader(ShopsDbContext context)
     private static bool IsMember(
         MapPoint point,
         CoffeeZone zone,
-        IReadOnlyDictionary<(Guid ZoneId, Guid ShopId), CoffeeZoneMembershipOverride> overrides)
-    {
-        if (overrides.TryGetValue((zone.Id, point.Id), out var membershipOverride))
-            return CoffeeZoneMembershipEvaluator.IsMember(
-                point.CityId, point.Latitude, point.Longitude, zone, membershipOverride.Kind);
-        return CoffeeZoneMembershipEvaluator.IsMember(
-            point.CityId, point.Latitude, point.Longitude, zone, null);
-    }
+        IReadOnlyDictionary<(Guid ZoneId, Guid ShopId), CoffeeZoneMembershipOverride> overrides) =>
+        CoffeeZoneMembershipEvaluator.IsMember(
+            point.CityId, point.Latitude, point.Longitude, zone, overrides[zone.Id, point.Id]?.Kind);
 
     private static bool CircleIntersectsBounds(CoffeeZone zone, GetShopsInBoundsQuery query)
     {

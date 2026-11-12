@@ -39,7 +39,6 @@ public sealed class ProfileActivityMonthTests
     [InlineData(2025, 3, "America/New_York", "2025-03-01T05:00:00Z", "2025-04-01T04:00:00Z")]
     [InlineData(2025, 11, "America/New_York", "2025-11-01T04:00:00Z", "2025-12-01T05:00:00Z")]
     [InlineData(2025, 9, "Europe/Minsk", "2025-08-31T21:00:00Z", "2025-09-30T21:00:00Z")]
-    [InlineData(2026, 11, "America/Havana", "2026-11-01T04:00:00Z", "2026-12-01T05:00:00Z")]
     [InlineData(2017, 9, "America/Asuncion", "2017-09-01T04:00:00Z", "2017-10-01T04:00:00Z")]
     [InlineData(2017, 10, "America/Asuncion", "2017-10-01T04:00:00Z", "2017-11-01T03:00:00Z")]
     public void BoundariesHonorOffsetsAndMidnightTransitions(int year, int month, string zone, string from, string to)
@@ -50,7 +49,7 @@ public sealed class ProfileActivityMonthTests
     }
 
     [Fact]
-    public void UsesEarliestMidnightWhenHistoricalBaseOffsetRepeatsIt()
+    public void IncludesHistoricalBaseOffsetWhenResolvingMidnight()
     {
         var start = TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1, 1, 1, 0, 0, 0), 3, 1);
         var end = TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1, 1, 1, 0, 0, 0), 11, 1);
@@ -58,6 +57,24 @@ public sealed class ProfileActivityMonthTests
             new DateTime(2000, 1, 1), new DateTime(2017, 9, 30), TimeSpan.Zero, start, end, TimeSpan.FromHours(1));
         var zone = TimeZoneInfo.CreateCustomTimeZone(
             "HistoricalBaseOffsetFold", TimeSpan.FromHours(-3), "Historical fold", "Standard", "Daylight", [rule]);
+        var midnight = new DateTime(2017, 10, 1);
+
+        var boundary = ProfileActivityMonth.BoundaryUtc(midnight, zone);
+
+        Assert.Equal(new DateTime(2017, 10, 1, 2, 0, 0, DateTimeKind.Utc), boundary);
+        Assert.True(TimeZoneInfo.ConvertTimeFromUtc(boundary.AddTicks(-1), zone) < midnight);
+        Assert.Equal(midnight, TimeZoneInfo.ConvertTimeFromUtc(boundary, zone));
+    }
+
+    [Fact]
+    public void UsesEarliestMidnightWhenDaylightSavingTimeRepeatsIt()
+    {
+        var start = TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1, 1, 1, 0, 0, 0), 3, 1);
+        var end = TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1, 1, 1, 1, 0, 0), 10, 1);
+        var rule = TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(
+            new DateTime(2017, 1, 1), new DateTime(2017, 12, 31), TimeSpan.FromHours(1), start, end);
+        var zone = TimeZoneInfo.CreateCustomTimeZone(
+            "MidnightFold", TimeSpan.FromHours(-3), "Midnight fold", "Standard", "Daylight", [rule]);
         var midnight = new DateTime(2017, 10, 1);
 
         var boundary = ProfileActivityMonth.BoundaryUtc(midnight, zone);

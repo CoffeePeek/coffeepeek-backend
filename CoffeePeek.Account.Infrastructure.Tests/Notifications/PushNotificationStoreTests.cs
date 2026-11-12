@@ -31,7 +31,7 @@ public sealed class PushNotificationStoreTests
         for (var i = 0; i < 2; i++)
         {
             var dispatch = Assert.IsType<PushDispatch>(await store.ClaimAsync(Ct));
-            await store.CompleteAsync(dispatch, PushSendResult.Accepted, Ct);
+            await store.CompleteAsync(dispatch, new PushSendResult.Accepted(), Ct);
         }
         Assert.Null(await store.ClaimAsync(Ct));
         Assert.All(await db.PushDeliveries.ToArrayAsync(Ct), x => Assert.Equal("Accepted", x.Outcome));
@@ -76,7 +76,7 @@ public sealed class PushNotificationStoreTests
         var dispatch = Assert.IsType<PushDispatch>(await store.ClaimAsync(Ct));
         Assert.Equal("refreshed-token", dispatch.Token);
         await store.RegisterDeviceAsync(user.Id, installation, "latest-token", Ct);
-        await store.CompleteAsync(dispatch, PushSendResult.Unregistered, Ct);
+        await store.CompleteAsync(dispatch, new PushSendResult.Unregistered(), Ct);
         Assert.Equal("latest-token", (await db.PushDevices.SingleAsync(Ct)).Token);
     }
 
@@ -162,9 +162,9 @@ public sealed class PushNotificationStoreTests
         (await db.PushDeliveries.SingleAsync(Ct)).LeaseUntilUtc = DateTime.UtcNow.AddMinutes(-1);
         await db.SaveChangesAsync(Ct);
         var second = Assert.IsType<PushDispatch>(await store.ClaimAsync(Ct));
-        await store.CompleteAsync(first, PushSendResult.Accepted, Ct);
+        await store.CompleteAsync(first, new PushSendResult.Accepted(), Ct);
         Assert.Null((await db.PushDeliveries.SingleAsync(Ct)).FinishedAtUtc);
-        await store.CompleteAsync(second, new("Retry", TimeSpan.FromHours(2)), Ct);
+        await store.CompleteAsync(second, new PushSendResult.Retry(TimeSpan.FromHours(2)), Ct);
         Assert.True((await db.PushDeliveries.SingleAsync(Ct)).NextAttemptAtUtc > DateTime.UtcNow.AddMinutes(119));
     }
 

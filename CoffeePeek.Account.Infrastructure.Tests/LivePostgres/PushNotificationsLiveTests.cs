@@ -82,7 +82,7 @@ public sealed class PushNotificationsLiveTests : IClassFixture<AccountLiveDataba
             var store = new PushNotificationStore(db, TimeProvider.System);
             Assert.Equal(1, await db.PushDevices.CountAsync(Ct));
             Assert.Equal(1, await db.PushNotifications.CountAsync(Ct));
-            await store.CompleteAsync(dispatch, PushSendResult.Accepted, Ct);
+            await store.CompleteAsync(dispatch, new PushSendResult.Accepted(), Ct);
             Assert.Equal("Accepted", (await db.PushDeliveries.SingleAsync(Ct)).Outcome);
             await store.SetPreferencesAsync(user, new(Inactivity: true), Ct);
             var preferences = await db.NotificationPreferences.SingleAsync(Ct);

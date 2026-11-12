@@ -2,7 +2,7 @@
 
 CoffeePeek is a platform for discovering specialty coffee shops: search and map, check-ins, owner
 tools, and a moderation pipeline for user suggestions and bulk imports (OSM, files).
-This repository is the **backend only** — a set of .NET 10 microservices behind a YARP gateway.
+This repository is the **backend only** — a set of .NET 11 microservices behind a YARP gateway.
 
 ## Contents
 1. [Architecture](#architecture)
@@ -41,7 +41,7 @@ replies with `ModerationShopApproveCompleteResponse`; Account updates the submit
 
 | Concern | Technology |
 |---|---|
-| Runtime | .NET 10, C# 14 |
+| Runtime | .NET 11, C# 15 |
 | CQRS / messaging | Wolverine 6 + RabbitMQ, PostgreSQL outbox/inbox |
 | Data | EF Core 10 + Npgsql, PostgreSQL 17 |
 | Caching | Redis (StackExchange.Redis) |
@@ -80,7 +80,7 @@ The folder-name typos `CoffePeek.*`, `Shops.Persistance` and `CoffeeShop.Moderat
 ## Getting Started
 
 ### Prerequisites
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - Docker Engine or Docker Desktop
 - Rider, Visual Studio or VS Code with C# Dev Kit
 
@@ -90,6 +90,13 @@ cd CoffeePeek-NET
 dotnet restore CoffeePeek.slnx
 dotnet tool restore                 # repository-pinned dotnet-ef for migrations
 dotnet build CoffeePeek.slnx
+```
+
+CoffeePeek builds with .NET 11 Runtime Async (preview) by default. To compare with the
+compiler-generated async state machines, build and test with `EnableRuntimeAsync=false`.
+
+```bash
+dotnet test CoffeePeek.Backend.ci.slnf -c Release --artifacts-path artifacts -p:EnableRuntimeAsync=false
 ```
 
 ### Option 1 — Dev infrastructure and services on the host (recommended)
@@ -196,6 +203,8 @@ public static class UpdateModerationCoffeeShopStatusHandler
 Each service owns its database and migration history. Apply pending migrations before starting services;
 `dev/migrate-and-seed.sh` handles local databases and deployment scripts handle production. Service startup
 does not apply them. Preserve historical EF migrations and model snapshots for fresh installs and upgrades.
+
+The persistence stack and `dotnet-ef` use EF Core 10 while the Npgsql provider for EF Core 11 is in prerelease.
 
 ```bash
 make mig-acc n=MigrationName     # add migration — Account

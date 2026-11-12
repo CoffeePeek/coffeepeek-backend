@@ -182,7 +182,7 @@ public sealed class ParseMenuOcrJobRequestedEventHandlerTests
                 var menu = await db.ShopMenus.SingleAsync(ct);
                 menu.ApplyManualItem(Guid.NewGuid(), MenuItemAvailability.Present, 5m, Guid.NewGuid());
                 await db.SaveChangesAsync(ct);
-                return new MenuVisionParseResult(true, null,
+                return new MenuVisionParsed(
                     [new VisionDrinkLine("Cappuccino", 8m, 0.9)]);
             });
         var apply = services.GetRequiredService<Mock<IApplyShopMenuService>>();
@@ -234,7 +234,7 @@ public sealed class ParseMenuOcrJobRequestedEventHandlerTests
         var parser = new Mock<IMenuVisionParser>();
         parser.Setup(p => p.ParseAsync(It.IsAny<IReadOnlyList<MenuVisionPhoto>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MenuVisionParseResult(true, null,
+            .ReturnsAsync((MenuVisionParseResult)new MenuVisionParsed(
                 [new VisionDrinkLine("Cappuccino", 8m, 0.9)]));
         return parser;
     }

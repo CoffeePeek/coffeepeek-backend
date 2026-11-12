@@ -27,13 +27,13 @@ public sealed class OpenAiMenuVisionParser(
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
         {
             logger.LogError("Menu parse skipped: OpenAI API key is not configured (model {Model})", settings.Model);
-            return new MenuVisionParseResult(false, "OpenAI API key is not configured.", []);
+            return new MenuVisionFailure("OpenAI API key is not configured.");
         }
 
         if (photos.Count == 0)
         {
             logger.LogWarning("Menu parse skipped: no menu photos supplied");
-            return new MenuVisionParseResult(false, "No menu photos supplied.", []);
+            return new MenuVisionFailure("No menu photos supplied.");
         }
 
         var content = new List<object>
@@ -85,7 +85,7 @@ public sealed class OpenAiMenuVisionParser(
                     (int)response.StatusCode,
                     settings.Model,
                     Trim(body));
-                return new MenuVisionParseResult(false, FormatHttpError((int)response.StatusCode, body), []);
+                return new MenuVisionFailure(FormatHttpError((int)response.StatusCode, body));
             }
 
             var completion = await response.Content.ReadFromJsonAsync<OpenAiChatResponse>(JsonOptions, ct);
@@ -96,14 +96,14 @@ public sealed class OpenAiMenuVisionParser(
                     "OpenAI menu parse refused for model {Model}: {Refusal}",
                     settings.Model,
                     Trim(message.Refusal));
-                return new MenuVisionParseResult(false, $"OpenAI refused the menu photo: {Trim(message.Refusal)}", []);
+                return new MenuVisionFailure($"OpenAI refused the menu photo: {Trim(message.Refusal)}");
             }
 
             var text = message?.Content;
             if (string.IsNullOrWhiteSpace(text))
             {
                 logger.LogError("OpenAI menu parse returned an empty response for model {Model}", settings.Model);
-                return new MenuVisionParseResult(false, "OpenAI returned an empty response.", []);
+                return new MenuVisionFailure("OpenAI returned an empty response.");
             }
 
             ParsedMenuJson? parsed;
@@ -114,7 +114,7 @@ public sealed class OpenAiMenuVisionParser(
             catch (JsonException ex)
             {
                 logger.LogError(ex, "OpenAI menu parse JSON was invalid for model {Model}", settings.Model);
-                return new MenuVisionParseResult(false, $"OpenAI JSON was invalid: {ex.Message}", []);
+                return new MenuVisionFailure($"OpenAI JSON was invalid: {ex.Message}");
             }
 
             var drinks = (parsed?.Drinks ?? [])
@@ -128,7 +128,7 @@ public sealed class OpenAiMenuVisionParser(
                 drinks.Length,
                 photos.Count);
 
-            return new MenuVisionParseResult(true, null, drinks);
+            return new MenuVisionParsed(drinks);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -141,15 +141,12 @@ public sealed class OpenAiMenuVisionParser(
                 "OpenAI menu parse timed out for model {Model} after {TimeoutSeconds}s",
                 settings.Model,
                 settings.TimeoutSeconds);
-            return new MenuVisionParseResult(
-                false,
-                $"OpenAI request timed out after {settings.TimeoutSeconds}s.",
-                []);
+            return new MenuVisionFailure($"OpenAI request timed out after {settings.TimeoutSeconds}s.");
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "OpenAI menu parse threw for model {Model}", settings.Model);
-            return new MenuVisionParseResult(false, $"OpenAI request failed ({ex.GetType().Name}).", []);
+            return new MenuVisionFailure($"OpenAI request failed ({ex.GetType().Name}).");
         }
     }
 

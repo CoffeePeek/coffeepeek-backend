@@ -64,7 +64,7 @@ public sealed class CoffeeZoneQueries(ShopsDbContext context) : ICoffeeZoneQueri
         var members = new List<CoffeeZoneMemberDto>();
         foreach (var shop in shops.Where(s => s.CityId == zone.CityId))
         {
-            overridesByPair.TryGetValue((zone.Id, shop.Id), out var membershipOverride);
+            var membershipOverride = overridesByPair[zone.Id, shop.Id];
             var distance = CoffeeZoneMembershipEvaluator.DistanceMeters(shop.Latitude, shop.Longitude, zone);
             var automatic = zone.Contains(shop.Latitude, shop.Longitude);
             var isMember = CoffeeZoneMembershipEvaluator.IsMember(
@@ -133,7 +133,7 @@ public sealed class CoffeeZoneQueries(ShopsDbContext context) : ICoffeeZoneQueri
         return zones
             .Where(zone =>
             {
-                if (overrides.TryGetValue((zone.Id, shop.Id), out var membershipOverride))
+                if (overrides[zone.Id, shop.Id] is { } membershipOverride)
                     return membershipOverride.Kind != CoffeeZoneMembershipOverrideKind.Exclude;
                 return CoffeeZoneMembershipEvaluator.IsMember(
                     shop.CityId, shop.Latitude, shop.Longitude, zone, null);

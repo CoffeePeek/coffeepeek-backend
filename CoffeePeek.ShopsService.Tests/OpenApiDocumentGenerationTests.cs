@@ -61,6 +61,7 @@ public class OpenApiDocumentGenerationTests
             documentResponse.StatusCode.Should().Be(HttpStatusCode.OK,
                 "the real Shops OpenAPI document must generate successfully; body: {0}", body);
             using var document = JsonDocument.Parse(body);
+            document.RootElement.GetProperty("openapi").GetString().Should().StartWith("3.2.");
             var paths = document.RootElement.GetProperty("paths");
             var timeline = paths.GetProperty("/api/v1/feed").GetProperty("get");
             timeline.GetProperty("parameters").EnumerateArray().Select(x => x.GetProperty("name").GetString())
@@ -72,7 +73,10 @@ public class OpenApiDocumentGenerationTests
             var timelineItems = ResolveSchema(document.RootElement, timelinePage["items"]);
             SchemaProperties(document.RootElement, timelineItems.GetProperty("items")).Keys
                 .Should().Contain(new[] { "publishedAtUtc", "checkIn" });
-            paths.TryGetProperty("/api/admin/check-in-reports", out _).Should().BeTrue();
+            var reports = paths.GetProperty("/api/admin/check-in-reports").GetProperty("get");
+            reports.GetProperty("security").EnumerateArray()
+                .SelectMany(requirement => requirement.EnumerateObject()).Select(scheme => scheme.Name)
+                .Should().Contain("Bearer");
             foreach (var route in new[] { "/api/Catalogs/roasters", "/api/v1/roasters/search", "/api/v1/roasters/facets", "/api/v1/discovery/search" })
                 paths.TryGetProperty(route, out _).Should().BeFalse();
             var picker = paths.GetProperty("/api/CoffeeShops").GetProperty("get");

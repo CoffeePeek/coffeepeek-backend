@@ -1,7 +1,17 @@
 namespace CoffeePeek.Account.Application.Features.Notifications;
 
-public sealed record PushSendResult(string Outcome, TimeSpan? RetryAfter = null)
+public closed record class PushSendResult
 {
-    public static readonly PushSendResult Accepted = new("Accepted");
-    public static readonly PushSendResult Unregistered = new("Unregistered");
+    public sealed record Accepted : PushSendResult;
+    public sealed record Unregistered : PushSendResult;
+    public sealed record Rejected : PushSendResult;
+    public sealed record Retry(TimeSpan After) : PushSendResult;
+
+    public string Outcome => this switch
+    {
+        Accepted => "Accepted",
+        Unregistered => "Unregistered",
+        Rejected => "Rejected",
+        Retry => "Retry",
+    };
 }

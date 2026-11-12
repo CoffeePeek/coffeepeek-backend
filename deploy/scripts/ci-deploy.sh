@@ -26,7 +26,7 @@ bash "${SCRIPT_DIR}/check-coffee-import.sh"
 bash "${SCRIPT_DIR}/prepare-images.sh"
 if [[ "${SKIP_MIGRATIONS:-}" != "1" ]]; then
   # Resolve once: preparation and applying use the exact same local SDK even if its registry tag moves.
-  migration_sdk_image="$(docker image inspect --format '{{.Id}}' mcr.microsoft.com/dotnet/sdk:10.0)"
+  migration_sdk_image="$(docker image inspect --format '{{.Id}}' mcr.microsoft.com/dotnet/sdk:11.0)"
   if [[ ! "${migration_sdk_image}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "Migration SDK image is unavailable." >&2
     exit 1

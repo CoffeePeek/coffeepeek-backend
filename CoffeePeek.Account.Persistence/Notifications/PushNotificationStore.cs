@@ -196,15 +196,15 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
         row.Outcome = result.Outcome;
         row.LeaseUntilUtc = null;
         row.Revision = Guid.NewGuid();
-        if (result.RetryAfter is { } delay && row.Attempts < 8)
+        if (result is PushSendResult.Retry(var delay) && row.Attempts < 8)
             row.NextAttemptAtUtc = Now.Add(delay > TimeSpan.FromMinutes(Math.Min(60, Math.Pow(2, row.Attempts)))
                 ? delay : TimeSpan.FromMinutes(Math.Min(60, Math.Pow(2, row.Attempts))));
         else
         {
             row.FinishedAtUtc = Now;
-            if (result.RetryAfter is not null) row.Outcome = "Exhausted";
+            if (result is PushSendResult.Retry) row.Outcome = "Exhausted";
         }
-        if (result.Outcome == "Unregistered")
+        if (result is PushSendResult.Unregistered)
         {
             var device = await db.PushDevices.SingleOrDefaultAsync(x => x.Id == row.DeviceId
                 && x.Revision == row.DeviceRevision && x.Token == dispatch.Token, ct);
