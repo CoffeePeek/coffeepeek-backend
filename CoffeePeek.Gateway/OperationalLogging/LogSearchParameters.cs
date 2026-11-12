@@ -11,7 +11,8 @@ public sealed record LogSearchParameters(
     DateTimeOffset? To,
     bool Ascending,
     int Page,
-    int PageSize)
+    int PageSize,
+    string? Resolution)
 {
     private static readonly HashSet<string> Services =
         ["gateway", "account", "shops", "moderation", "media"];
@@ -31,7 +32,8 @@ public sealed record LogSearchParameters(
             !Single(query, "to", out var toText) ||
             !Single(query, "sort", out var sort) ||
             !Single(query, "page", out var pageText) ||
-            !Single(query, "pageSize", out var pageSizeText))
+            !Single(query, "pageSize", out var pageSizeText) ||
+            !Single(query, "resolution", out var resolution))
         {
             error = "Each filter may be supplied only once.";
             return false;
@@ -50,6 +52,13 @@ public sealed record LogSearchParameters(
         if (level is not null && !Levels.Contains(level.Trim()))
         {
             error = "Level must be Information, Warning, Error, or Fatal.";
+            return false;
+        }
+
+        resolution = resolution?.Trim().ToLowerInvariant();
+        if (resolution is not (null or "open" or "resolved"))
+        {
+            error = "Resolution must be open or resolved.";
             return false;
         }
 
@@ -87,7 +96,7 @@ public sealed record LogSearchParameters(
         }
 
         parameters = new LogSearchParameters(service, level?.Trim(), text, from, to,
-            sort?.Equals("asc", StringComparison.OrdinalIgnoreCase) == true, page, pageSize);
+            sort?.Equals("asc", StringComparison.OrdinalIgnoreCase) == true, page, pageSize, resolution);
         return true;
     }
 

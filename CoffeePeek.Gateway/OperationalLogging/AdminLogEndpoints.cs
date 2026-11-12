@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Auth.Constants;
+using CoffeePeek.Shared.Web.Logging;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CoffeePeek.Gateway.OperationalLogging;
 
@@ -9,7 +12,10 @@ public static class AdminLogEndpoints
 {
     public static IServiceCollection AddAdminLogs(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton(new OperationalLogReader(configuration, TimeProvider.System));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton(new OperationalLogArchive(configuration["OperationalLogs:Path"]));
+        services.AddSingleton<LogResolutionStore>();
+        services.AddSingleton<OperationalLogReader>();
         return services;
     }
 
@@ -21,7 +27,35 @@ public static class AdminLogEndpoints
 
         group.MapGet("", ListAsync).WithName("GetAdminLogs");
         group.MapGet("/export", ExportAsync).WithName("ExportAdminLogs");
+        group.MapPut("/resolution", SetResolutionAsync).WithName("SetAdminLogResolution");
         return endpoints;
+    }
+
+    private static async Task<IResult> SetResolutionAsync(HttpContext context, LogResolutionRequest request,
+        OperationalLogReader reader, LogResolutionStore store, CancellationToken ct)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (context.User.GetUserId() is not { } adminId || adminId == Guid.Empty)
+            return Results.Forbid();
+
+        if (request.Ids is not { Length: >= 1 and <= 200 } || request.Resolved is not { } resolved ||
+            !request.Ids.All(LogEntryId.IsValid))
+            return Results.BadRequest(new
+            {
+                errorCode = "INVALID_LOG_RESOLUTION",
+                message = "Provide 1 to 200 log IDs and the desired resolution state."
+            });
+
+        var ids = request.Ids.Select(id => id!).Distinct(StringComparer.Ordinal).ToArray();
+        if (!await reader.ContainsErrorsAsync(ids, ct))
+            return Results.NotFound(new
+            {
+                errorCode = "LOG_ERROR_NOT_FOUND",
+                message = "One or more error entries are no longer available. Refresh the list and try again."
+            });
+
+        await store.SetAsync(ids, resolved, adminId, ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> ListAsync(HttpContext context, OperationalLogReader reader,
@@ -69,7 +103,8 @@ public static class AdminLogEndpoints
 
     private static byte[] Csv(IReadOnlyList<LogEntry> entries)
     {
-        var builder = new StringBuilder("timestampUtc,service,level,category,eventId,message,exception,correlationId,traceId\r\n");
+        var builder = new StringBuilder(
+            "timestampUtc,service,level,category,eventId,message,exception,correlationId,traceId,id,resolvedAtUtc,resolvedBy\r\n");
         foreach (var entry in entries)
         {
             string?[] values =
@@ -77,7 +112,9 @@ public static class AdminLogEndpoints
                 entry.TimestampUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
                 entry.Service, entry.Level, entry.Category,
                 entry.EventId?.ToString(CultureInfo.InvariantCulture), entry.Message,
-                entry.Exception, entry.CorrelationId, entry.TraceId
+                entry.Exception, entry.CorrelationId, entry.TraceId, entry.Id,
+                entry.Resolution?.ResolvedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+                entry.Resolution?.ResolvedBy.ToString()
             ];
             builder.AppendJoin(',', values.Select(Cell)).Append("\r\n");
         }
