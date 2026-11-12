@@ -18,7 +18,7 @@ public static class InfrastructureExtensions
 {
     public static WebApplicationBuilder AddApplication(this WebApplicationBuilder builder)
     {
-        builder.AddSerilogLogging();
+        builder.AddSerilogLogging("moderation");
         builder.AddServiceDefaults();
         builder.WebHost
             .ConfigureWebhost();

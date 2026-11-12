@@ -1,5 +1,4 @@
-﻿using CoffeePeek.AccountService.Extensions;
-using CoffeePeek.AccountService.Realtime;
+﻿using CoffeePeek.AccountService.Realtime;
 using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Application.Features.Notifications;
 using CoffeePeek.Account.Infrastructure.Notifications;
@@ -9,7 +8,6 @@ using CoffeePeek.Shared.Auth.Extensions;
 using CoffeePeek.Shared.Web;
 using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Handlers;
-using CoffeePeek.Shared.Web.Sentry;
 
 namespace CoffeePeek.AccountService;
 
@@ -48,8 +46,6 @@ public static class DependencyInjection
     public static IWebHostBuilder ConfigureWebhost(this IWebHostBuilder builder)
     {
         builder.ConfigureEnvironment();
-        builder.UseCoffeePeekSentry(options =>
-            options.SetBeforeSend(SentryExtensions.FilterExpectedClientErrors));
         return builder;
     }
 }

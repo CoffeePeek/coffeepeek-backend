@@ -19,7 +19,7 @@ public static class InfrastructureExtensions
 {
     public static WebApplicationBuilder AddApplication(this WebApplicationBuilder builder)
     {
-        builder.AddSerilogLogging();
+        builder.AddSerilogLogging("shops");
         builder.AddServiceDefaults();
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics => metrics.AddMeter(ShopsTelemetry.InstrumentationName, "Wolverine*"))

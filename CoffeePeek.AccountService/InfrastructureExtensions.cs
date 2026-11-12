@@ -20,7 +20,7 @@ public static class InfrastructureExtensions
 {
     public static WebApplicationBuilder AddApplication(this WebApplicationBuilder builder)
     {
-        builder.AddSerilogLogging();
+        builder.AddSerilogLogging("account");
         builder.AddServiceDefaults();
         builder.WebHost
             .ConfigureWebhost();

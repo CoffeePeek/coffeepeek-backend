@@ -1,6 +1,7 @@
 ﻿FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 # Used by Docker readiness checks; install before switching to the app user.
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /app/logs && chown -R $APP_UID:$APP_UID /app/logs
 USER $APP_UID
 WORKDIR /app
 

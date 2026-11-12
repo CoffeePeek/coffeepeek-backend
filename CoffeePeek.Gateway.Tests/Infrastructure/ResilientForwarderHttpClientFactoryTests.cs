@@ -46,7 +46,7 @@ public sealed class ResilientForwarderHttpClientFactoryTests
     [Fact]
     public async Task PutRequest_WhenConnectFailsWithResourceTemporarilyUnavailable_RetriesAndReturnsResponse()
     {
-        // Reproduces Sentry issue 143086407: PUT /api/tokens failing with
+        // Covers PUT /api/tokens failing with
         // SocketError.TryAgain ("Resource temporarily unavailable") while the Gateway
         // was connecting to account:8080 during a backend container restart.
         var transport = new StubTransport(failuresBeforeSuccess: 2, SocketError.TryAgain);

@@ -1,19 +1,18 @@
 using System.Diagnostics;
 using CoffeePeek.Gateway.Extensions;
 using CoffeePeek.Shared.Web.Logging;
-using CoffeePeek.Shared.Web.Sentry;
 using Yarp.ReverseProxy.Model;
 
 namespace CoffeePeek.Gateway.Middleware;
 
 /// <summary>
-/// Middleware that logs every proxied request with:
+/// Middleware that logs actionable proxy failures with:
 /// - Correlation ID
-/// - HTTP method and path
+/// - HTTP method and matched route
 /// - Matched YARP route ID and cluster ID
 /// - Response status code
 /// - Elapsed time in milliseconds
-/// Also emits Sentry metrics for popular-request tracking.
+/// Records only server failures and actionable access/rate-limit responses.
 /// </summary>
 public class GatewayRequestLoggingMiddleware(RequestDelegate next, ILogger<GatewayRequestLoggingMiddleware> logger)
 {
@@ -45,31 +44,19 @@ public class GatewayRequestLoggingMiddleware(RequestDelegate next, ILogger<Gatew
 
         var statusCode = context.Response.StatusCode;
         var method = context.Request.Method;
-        var path = context.Request.Path;
         var elapsed = stopwatch.ElapsedMilliseconds;
-
-        var metricRoute = routeId != "n/a"
-            ? routeId
-            : SentryRequestMetrics.NormalizePath(path.Value ?? "/");
-        SentryRequestMetrics.Record(context, elapsed, metricRoute);
 
         if (statusCode >= 500)
         {
             logger.LogError(
-                "Gateway [{CorrelationId}] {Method} {Path} → {StatusCode} ({Elapsed}ms) | route={RouteId} cluster={ClusterId}",
-                correlationId, method, path, statusCode, elapsed, routeId, clusterId);
+                "Gateway [{CorrelationId}] {Method} route={RouteId} cluster={ClusterId} → {StatusCode} ({Elapsed}ms)",
+                correlationId, method, routeId, clusterId, statusCode, elapsed);
         }
-        else if (statusCode >= 400 && statusCode != StatusCodes.Status401Unauthorized)
+        else if (statusCode is StatusCodes.Status403Forbidden or StatusCodes.Status429TooManyRequests)
         {
             logger.LogWarning(
-                "Gateway [{CorrelationId}] {Method} {Path} → {StatusCode} ({Elapsed}ms) | route={RouteId} cluster={ClusterId}",
-                correlationId, method, path, statusCode, elapsed, routeId, clusterId);
-        }
-        else
-        {
-            logger.LogInformation(
-                "Gateway [{CorrelationId}] {Method} {Path} → {StatusCode} ({Elapsed}ms) | route={RouteId} cluster={ClusterId}",
-                correlationId, method, path, statusCode, elapsed, routeId, clusterId);
+                "Gateway [{CorrelationId}] {Method} route={RouteId} cluster={ClusterId} → {StatusCode} ({Elapsed}ms)",
+                correlationId, method, routeId, clusterId, statusCode, elapsed);
         }
     }
 }

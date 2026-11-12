@@ -211,6 +211,7 @@ services:
     healthcheck: *app-healthcheck
     image: ${DOCKER_IMAGE_PREFIX}/coffeepeek.accountservice:${IMAGE_TAG}
     volumes:
+      - operational_logs:/app/logs
       - type: bind
         source: ${FIREBASE_CREDENTIALS_DIR:-/etc/coffeepeek/firebase}
         target: /run/coffeepeek-firebase
@@ -231,6 +232,7 @@ services:
         condition: service_completed_successfully
     environment:
       <<: [*dotnet-common, *rabbitmq-env, *redis-env, *jwt-env, *media-public-env, *gateway-auth-env, *aspire-service-discovery]
+      OperationalLogs__Path: /app/logs
       PostgresCpOptions__ConnectionString: Host=postgres;Port=5432;Database=cpaccountdb;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};SslMode=Disable;GSS Encryption Mode=Disable
       PublicAddresses__Enabled: "${ACCOUNT_PUBLIC_ADDRESSES_ENABLED:-false}"
       ForwardedHeaders__KnownProxies__0: ${PROXY_NETWORK_PREFIX:-172.30.42}.3
@@ -259,7 +261,6 @@ services:
       WebClientUrl: ${WEB_CLIENT_URL}
       AdminStatsOptions__ShopsServiceUrl: http://shops:8080
       AdminStatsOptions__ModerationServiceUrl: http://moderation:8080
-      Sentry__Dsn: ${SENTRY_DSN_ACCOUNT:-}
     mem_limit: 1024m
     memswap_limit: 1024m
 
@@ -275,6 +276,7 @@ services:
     ports:
       - "127.0.0.1:${COFFEE_IMPORT_SHOPS_PORT:-5243}:8080"
     volumes:
+      - operational_logs:/app/logs
       # ASP.NET's standard Production JSON provider binds the source/brand GUID map.
       # Keep the reviewed mapping outside the checkout, which CI rsync replaces.
       - type: bind
@@ -294,6 +296,7 @@ services:
         condition: service_healthy
     environment:
       CheckInPhotoDeliveryOptions__ServeVariants: ${CHECKIN_VARIANTS_SERVE_ENABLED:-false}
+      OperationalLogs__Path: /app/logs
       CheckInPhotoDeliveryOptions__AdvertiseVariants: ${CHECKIN_VARIANTS_ADVERTISE_ENABLED:-false}
       <<: [*dotnet-common, *rabbitmq-env, *redis-env, *media-public-env, *gateway-auth-env, *aspire-service-discovery]
       PostgresCpOptions__ConnectionString: Host=postgres;Port=5432;Database=cpshopsdb;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};SslMode=Disable;GSS Encryption Mode=Disable
@@ -305,7 +308,6 @@ services:
       OpenAiOptions__BaseUrl: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OpenAiOptions__ProxyUrl: ${OPENAI_PROXY_URL:-}
       OpenAiOptions__TimeoutSeconds: ${OPENAI_TIMEOUT_SECONDS:-90}
-      Sentry__Dsn: ${SENTRY_DSN_SHOPS:-}
     mem_limit: 1024m
     memswap_limit: 1024m
 
@@ -317,6 +319,8 @@ services:
       dockerfile: CoffeePeek.ModerationService/ModerationService.Dockerfile
     restart: unless-stopped
     logging: *default-logging
+    volumes:
+      - operational_logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -326,6 +330,7 @@ services:
         condition: service_completed_successfully
     environment:
       <<: [*dotnet-common, *rabbitmq-env, *media-public-env, *gateway-auth-env, *aspire-service-discovery]
+      OperationalLogs__Path: /app/logs
       PostgresCpOptions__ConnectionString: Host=postgres;Port=5432;Database=cpmoderationdb;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};SslMode=Disable;GSS Encryption Mode=Disable
       MinIOOptions__Endpoint: http://minio:9000
       MinIOOptions__AccessKey: ${MINIO_ROOT_USER}
@@ -339,7 +344,6 @@ services:
       TelegramModeration__ModeratorUserId: ${TELEGRAM_MODERATION_MODERATOR_USER_ID:-f2d527fc-8135-42c5-a76b-da1f3e82bda0}
       TelegramModeration__ApiBaseUrl: https://${DOMAIN}
       TelegramModeration__AdminBaseUrl: https://platform-admin.coffeepeek.by
-      Sentry__Dsn: ${SENTRY_DSN_MODERATION:-}
     mem_limit: 1536m
     memswap_limit: 1536m
 
@@ -352,6 +356,8 @@ services:
       dockerfile: CoffeePeek.MediaService/MediaService.Dockerfile
     restart: unless-stopped
     logging: *default-logging
+    volumes:
+      - operational_logs:/app/logs
     ports:
       - "127.0.0.1:${COFFEE_IMPORT_MEDIA_PORT:-5025}:8080"
     depends_on:
@@ -363,6 +369,7 @@ services:
         condition: service_completed_successfully
     environment:
       PhotoVariantOptions__ReadEnabled: ${CHECKIN_VARIANTS_READ_ENABLED:-false}
+      OperationalLogs__Path: /app/logs
       PhotoVariantOptions__ReadAccessKey: ${MINIO_CHECKIN_VARIANT_READ_USER}
       PhotoVariantOptions__ReadSecretKey: ${MINIO_CHECKIN_VARIANT_READ_PASSWORD}
       PhotoVariantOptions__Enabled: ${CHECKIN_VARIANTS_ENABLED:-false}
@@ -383,7 +390,6 @@ services:
       CheckInPhotoReadOptions__SecretKey: ${MINIO_CHECKIN_READ_PASSWORD}
       MinIOOptions__ShopBucketName: coffeepeek.shops
       MinIOOptions__UserBucketName: coffeepeek.avatars
-      Sentry__Dsn: ${SENTRY_DSN_MEDIA:-}
     mem_limit: 512m
     memswap_limit: 512m
 
@@ -400,6 +406,8 @@ services:
       dockerfile: CoffeePeek.Gateway/Gateway.Dockerfile
     restart: unless-stopped
     logging: *default-logging
+    volumes:
+      - operational_logs:/app/logs
     depends_on:
       account:
         condition: service_healthy
@@ -415,6 +423,7 @@ services:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
     environment:
       <<: [*dotnet-common, *jwt-env, *redis-env, *gateway-auth-env]
+      OperationalLogs__Path: /app/logs
       ForwardedHeaders__KnownProxies__0: ${PROXY_NETWORK_PREFIX:-172.30.42}.2
       ReverseProxy__Clusters__account-cluster__Destinations__destination1__Address: http://account-proxy:8080
       ReverseProxy__Clusters__shops-cluster__Destinations__destination1__Address: http://shops:8080
@@ -423,7 +432,6 @@ services:
       AppReleaseAutomation__Token: ${APP_RELEASE_AUTOMATION_TOKEN:-}
       AppReleaseAutomation__ActorUserId: 52a6ea58-11c7-4a9f-b7d9-77bf842169d5
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
-      Sentry__Dsn: ${SENTRY_DSN_GATEWAY:-}
     mem_limit: 1024m
     memswap_limit: 1024m
 
@@ -466,6 +474,7 @@ networks:
           ip_range: ${PROXY_NETWORK_PREFIX:-172.30.42}.128/25
 
 volumes:
+  operational_logs:
   postgres_data:
   redis_data:
   rabbitmq_data:

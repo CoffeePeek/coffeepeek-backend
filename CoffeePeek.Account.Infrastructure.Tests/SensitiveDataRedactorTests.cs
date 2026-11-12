@@ -38,6 +38,22 @@ public class SensitiveDataRedactorTests
     }
 
     [Fact]
+    public void Redact_RemovesSignedStorageUrlCredentials()
+    {
+        const string url = "https://storage.test/photo?id=public&X-Amz-Credential=private-key&X-Amz-Signature=private-signature&X-Amz-Security-Token=private-session";
+
+        var redacted = SensitiveDataRedactor.Redact(url);
+
+        redacted.Should().Contain("id=public");
+        redacted.Should().Contain("X-Amz-Credential=[REDACTED]");
+        redacted.Should().Contain("X-Amz-Signature=[REDACTED]");
+        redacted.Should().Contain("X-Amz-Security-Token=[REDACTED]");
+        redacted.Should().NotContain("private-key");
+        redacted.Should().NotContain("private-signature");
+        redacted.Should().NotContain("private-session");
+    }
+
+    [Fact]
     public void Redact_RemovesEntireStringifiedAuthCommandWithSecretAssignment()
     {
         const string password = "secret, with } record delimiters";

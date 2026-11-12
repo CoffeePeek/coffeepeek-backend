@@ -47,7 +47,7 @@ replies with `ModerationShopApproveCompleteResponse`; Account updates the submit
 | Caching | Redis (StackExchange.Redis) |
 | Gateway | YARP, ASP.NET Core rate limiting, Scalar |
 | Local orchestration | .NET Aspire 13 |
-| Observability | Serilog, OpenTelemetry, Sentry |
+| Observability | Serilog operational logs, OpenTelemetry |
 | Storage | MinIO |
 | External APIs | Google Sign-In, Resend (email), OpenAI (menu vision), Yandex Geocoder, Google Places, OSM Overpass |
 | Tests | xUnit v3, FluentAssertions, Moq |
@@ -156,7 +156,7 @@ its scripts also supply the connection strings and other required settings.
   Moderation resolves the current city through Shops and rejects results if either the city or street has changed.
   Previously saved incorrect coordinates are not automatically backfilled by this change.
 - Optional integrations: `OpenAiOptions` (menu parsing), `GooglePlaces`
-  (import status checks), `Sentry:Dsn`. See `deploy/.env.example` for the full production variable list.
+  (import status checks). See `deploy/.env.example` for the full production variable list.
 - Install local secret checks once per checkout: `python dev/security/scan_secrets.py install --hooks`.
   They check staged changes before commit and history before push. CI runs the same scanner and blocks
   image publishing on new findings. See [secret handling and the completed exposure review](docs/security/secrets.md).
@@ -271,6 +271,10 @@ Main route groups through the gateway:
 | `/download/*`, `/api/v1/app-downloads`, `/api/v1/app-version` | App download links, update policy |
 
 Every service exposes `/health`. Gateway, Account, Shops and Moderation also expose `/alive`; Media does not.
+
+Operational logs from all five services are retained for seven days outside the source checkout (in a shared
+Docker volume in production). Admins can filter and export them through `GET /api/admin/logs` and
+`GET /api/admin/logs/export`; see [the operational log API](docs/api/admin-operational-logs.md).
 
 ## Deployment
 

@@ -1,9 +1,9 @@
 using CoffeePeek.Gateway.Extensions;
+using CoffeePeek.Gateway.OperationalLogging;
 using CoffeePeek.Gateway.Middleware;
 using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Handlers;
 using CoffeePeek.Shared.Web.Logging;
-using CoffeePeek.Shared.Web.Sentry;
 using CoffeePeek.Shared.Persistence.Extensions;
 using CoffePeek.ServiceDefaults;
 
@@ -22,9 +22,8 @@ builder.WebHost.ConfigureKestrel(options =>
 
 builder.AddServiceDefaults();
 builder.Services.AddServiceDiscovery();
-builder.AddSerilogLogging();
+builder.AddSerilogLogging("gateway");
 builder.ConfigureEnvironment();
-builder.WebHost.UseCoffeePeekSentry(options => options.SetBeforeSend(SentryExtensions.FilterExpectedProxyDisconnects));
 
 // ── API Documentation ─────────────────────────────────────────────────────────
 builder.Services.AddGatewayOpenApi();
@@ -40,6 +39,7 @@ builder.Services.AddGatewayAuth(builder.Environment, builder.Configuration);
 builder.Services.AddUserRevocationStore();
 builder.Services.AddCorsModule(builder.Environment);
 builder.Services.AddGatewayRateLimiting();
+builder.Services.AddAdminLogs(builder.Configuration);
 
 // ── Cross-cutting ─────────────────────────────────────────────────────────────
 builder.Services.AddResponseCaching();
@@ -85,6 +85,7 @@ app.MapGet("/health/gateway", () => Results.Ok(new
     .WithName("GatewayHealthCheck")
     .WithTags("Health");
 
+app.MapAdminLogs();
 app.MapReverseProxy();
 
 app.Run();

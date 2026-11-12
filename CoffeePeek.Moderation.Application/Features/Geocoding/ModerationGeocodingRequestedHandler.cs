@@ -32,7 +32,7 @@ public static class ModerationGeocodingRequestedHandler
 
         if (cityId is null)
         {
-            logger.LogInformation("Skipping stale geocoding request for {Kind} {EntityId}", request.Kind, request.EntityId);
+            logger.LogDebug("Skipping stale geocoding request for {Kind} {EntityId}", request.Kind, request.EntityId);
             return;
         }
 
@@ -64,7 +64,7 @@ public static class ModerationGeocodingRequestedHandler
         };
 
         if (!updated)
-            logger.LogInformation("Geocoding result for {Kind} {EntityId} was stale and was not applied",
+            logger.LogDebug("Geocoding result for {Kind} {EntityId} was stale and was not applied",
                 request.Kind, request.EntityId);
     }
 }

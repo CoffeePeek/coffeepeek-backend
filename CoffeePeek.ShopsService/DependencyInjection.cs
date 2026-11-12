@@ -3,7 +3,6 @@ using CoffeePeek.Shared.Auth.Extensions;
 using CoffeePeek.Shared.Web;
 using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Handlers;
-using CoffeePeek.Shared.Web.Sentry;
 using CoffeePeek.ShopsService.Handlers;
 using Microsoft.AspNetCore.Mvc.Controllers;
 
@@ -70,7 +69,6 @@ public static class DependencyInjection
     public static IWebHostBuilder ConfigureWebhost(this IWebHostBuilder builder)
     {
         builder.ConfigureEnvironment();
-        builder.UseCoffeePeekSentry();
 
         return builder;
     }

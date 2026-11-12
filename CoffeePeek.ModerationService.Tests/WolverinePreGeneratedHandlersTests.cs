@@ -21,7 +21,6 @@ public class WolverinePreGeneratedHandlersTests
         });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Sentry:Dsn"] = "",
             ["PostgresCpOptions:ConnectionString"] = "Host=127.0.0.1;Port=1;Database=codegen_test;Username=test;Password=test;Timeout=1",
             ["RabbitMqOptions:HostName"] = "127.0.0.1",
             ["RabbitMqOptions:Port"] = "1",
@@ -47,8 +46,6 @@ public class WolverinePreGeneratedHandlersTests
         builder.AddApplication();
 
         await using var app = builder.Build();
-        Assert.True(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Sentry.AspNetCore.SentryAspNetCoreOptions>>()
-            .Value.DisableSentryHttpMessageHandler);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
         try

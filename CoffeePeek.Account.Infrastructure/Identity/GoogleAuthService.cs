@@ -17,7 +17,7 @@ public class GoogleAuthService(
     {
         if (string.IsNullOrWhiteSpace(idToken))
         {
-            logger.LogWarning("Google ID token is null or empty");
+            logger.LogDebug("Google ID token is null or empty");
             return null;
         }
 
@@ -39,13 +39,13 @@ public class GoogleAuthService(
             var payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
             cancellationToken.ThrowIfCancellationRequested();
 
-            logger.LogInformation("Google ID token validated successfully for user: {Email}", payload.Email);
+            logger.LogDebug("Google ID token validated successfully");
             
             return payload;
         }
         catch (InvalidJwtException ex)
         {
-            logger.LogWarning(ex, "Invalid Google ID token: {Message}", ex.Message);
+            logger.LogDebug(ex, "Invalid Google ID token");
             return null;
         }
         catch (Exception ex)

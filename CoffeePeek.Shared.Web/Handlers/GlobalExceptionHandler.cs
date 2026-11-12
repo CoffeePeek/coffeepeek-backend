@@ -20,19 +20,11 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IWeb
         var traceId = httpContext.TraceIdentifier;
         var statusCode = GetStatusCode(exception);
 
-        if (statusCode < StatusCodes.Status500InternalServerError)
+        if (statusCode >= StatusCodes.Status500InternalServerError)
         {
-            logger.LogWarning(
-                exception,
-                "Client error ({StatusCode}): {Message}. TraceId: {TraceId}",
-                statusCode, exception.Message, traceId);
-        }
-        else
-        {
-            logger.LogError(
-                exception,
-                "Exception occurred: {Message}. TraceId: {TraceId}",
-                exception.Message, traceId);
+            logger.LogError(exception, "Request failed with {StatusCode}. TraceId: {TraceId}",
+                statusCode, traceId);
+            httpContext.Items["CoffeePeek.ExceptionLogged"] = true;
         }
         var errorCode = GetErrorCode(exception);
         var fieldErrors = (exception as ValidationException)?.Errors;
