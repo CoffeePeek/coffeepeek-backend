@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Sockets;
 using CoffeePeek.Gateway.Extensions;
 using CoffeePeek.Shared.Web.Logging;
 using Yarp.ReverseProxy.Model;
@@ -48,9 +49,13 @@ public class GatewayRequestLoggingMiddleware(RequestDelegate next, ILogger<Gatew
 
         if (statusCode >= 500)
         {
+            var forwardingFailure = context.GetForwarderErrorFeature();
+            var exception = forwardingFailure?.Exception?.GetBaseException();
             logger.LogError(
-                "Gateway [{CorrelationId}] {Method} route={RouteId} cluster={ClusterId} → {StatusCode} ({Elapsed}ms)",
-                correlationId, method, routeId, clusterId, statusCode, elapsed);
+                "Gateway [{CorrelationId}] {Method} route={RouteId} cluster={ClusterId} → {StatusCode} ({Elapsed}ms), " +
+                "forwarder={ForwarderError} cause={FailureType} socket={SocketError}",
+                correlationId, method, routeId, clusterId, statusCode, elapsed,
+                forwardingFailure?.Error, exception?.GetType().Name, (exception as SocketException)?.SocketErrorCode);
         }
         else if (statusCode is StatusCodes.Status403Forbidden or StatusCodes.Status429TooManyRequests)
         {

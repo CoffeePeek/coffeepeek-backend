@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shared.Web.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -106,6 +107,41 @@ public sealed class OperationalLogArchiveTests
             Assert.Collection(File.ReadAllLines(file),
                 line => Assert.Contains("NewOptionalEntity", line),
                 line => Assert.Contains("Unexpected save warning", line));
+        }
+        finally
+        {
+            Directory.Delete(path, true);
+        }
+    }
+
+    [Fact]
+    public void AccountLogger_OmitsExpectedAuthDenialsButKeepsUnexpectedFailures()
+    {
+        var path = NewTemporaryDirectory();
+        try
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Configuration["OperationalLogs:Path"] = path;
+            builder.AddSerilogLogging("account");
+            using (var host = builder.Build())
+            {
+                var loggers = host.Services.GetRequiredService<ILoggerFactory>();
+                var login = loggers.CreateLogger("CoffeePeek.Account.Application.Features.Auth.Login.LoginUserCommand");
+                var refresh = loggers.CreateLogger("CoffeePeek.Account.Application.Features.Auth.RefreshToken.RefreshTokenCommand");
+                const string invocation = "Invocation of {Message} failed!";
+                login.LogError(new UnauthorizedException("Email is not confirmed"), invocation, "login");
+                login.LogError(new UnauthorizedException("Invalid credentials"), invocation, "password");
+                refresh.LogError(new UnauthorizedException("Invalid refresh token"), invocation, "refresh");
+                refresh.LogError(new InvalidOperationException("storage offline"), invocation, "refresh");
+                refresh.LogError(new UnauthorizedException("unexpected token error"), invocation, "refresh");
+                refresh.LogWarning("Token reuse detected");
+            }
+
+            var file = Assert.Single(Directory.EnumerateFiles(path, "account-*.jsonl"));
+            Assert.Collection(File.ReadAllLines(file),
+                line => Assert.Contains("storage offline", line),
+                line => Assert.Contains("unexpected token error", line),
+                line => Assert.Contains("Token reuse detected", line));
         }
         finally
         {

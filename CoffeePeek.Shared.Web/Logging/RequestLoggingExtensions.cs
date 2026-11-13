@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Serilog;
 using Serilog.Events;
 
@@ -16,7 +17,9 @@ public static class RequestLoggingExtensions
         {
             // RequestPath can carry opaque identifiers or signed URLs. The archive stores
             // the rendered message, so do not put raw paths in the request summary.
-            options.MessageTemplate = "HTTP {RequestMethod} responded {StatusCode} in {Elapsed:0.0000} ms";
+            options.MessageTemplate = "HTTP {RequestMethod} {RouteTemplate} responded {StatusCode} in {Elapsed:0.0000} ms";
+            options.EnrichDiagnosticContext = (diagnostic, context) =>
+                diagnostic.Set("RouteTemplate", (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unmatched");
             options.GetLevel = (httpContext, _, ex) =>
             {
                 if (httpContext.Items.ContainsKey("CoffeePeek.ExceptionLogged"))

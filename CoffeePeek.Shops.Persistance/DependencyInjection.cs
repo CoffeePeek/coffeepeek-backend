@@ -18,6 +18,8 @@ using CoffeePeek.Shops.Persistance.Repositories;
 using CoffeePeek.Shops.Application.PublicAddresses;
 using CoffeePeek.Shops.Persistance.PublicAddresses;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -35,7 +37,7 @@ public static class DependencyInjection
         {
             builder.AddNpgsqlDbContext<ShopsDbContext>(
                 connectionName: AppResources.ShopsDb,
-                configureDbContextOptions: opt => opt.AddInterceptors(new CheckInAuditInterceptor()),
+                configureDbContextOptions: ConfigureShopsDatabase,
                 configureSettings: settings => { settings.DisableRetry = true; }
             );
         }
@@ -45,7 +47,7 @@ public static class DependencyInjection
 
             services.AddDatabase<ShopsDbContext>(
                 connectionString,
-                opt => opt.AddInterceptors(new CheckInAuditInterceptor())
+                ConfigureShopsDatabase
             );
         }
 
@@ -63,4 +65,8 @@ public static class DependencyInjection
 
         return services;
     }
+
+    internal static void ConfigureShopsDatabase(DbContextOptionsBuilder options) =>
+        options.AddInterceptors(new CheckInAuditInterceptor(), new ShopTransactionFailureLogger())
+            .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.TransactionError));
 }

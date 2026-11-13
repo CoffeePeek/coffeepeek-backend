@@ -397,8 +397,9 @@ services:
       CheckInPhotoReadOptions__SecretKey: ${MINIO_CHECKIN_READ_PASSWORD}
       MinIOOptions__ShopBucketName: coffeepeek.shops
       MinIOOptions__UserBucketName: coffeepeek.avatars
-    mem_limit: 512m
-    memswap_limit: 512m
+    # Media has hit the former 512 MiB container limit during production traffic.
+    mem_limit: 1g
+    memswap_limit: 1g
 
   gateway:
     networks:

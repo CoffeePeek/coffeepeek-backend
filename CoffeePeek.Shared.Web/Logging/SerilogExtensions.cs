@@ -56,6 +56,7 @@ public static class SerilogExtensions
                 source is ScalarValue { Value: string category } &&
                 OperationalLogNoise.IsRoutineInformation(category, OperationalLogFormatter.GetEventId(logEvent)))
             .Filter.ByExcluding(logEvent => OperationalLogNoise.IsExpectedOptionalContactWarning(service, logEvent))
+            .Filter.ByExcluding(logEvent => OperationalLogNoise.IsExpectedAccountAuthenticationDenial(service, logEvent))
             .Filter.ByExcluding(logEvent =>
                 logEvent.Level == LogEventLevel.Error &&
                 logEvent.Exception is OperationCanceledException &&
