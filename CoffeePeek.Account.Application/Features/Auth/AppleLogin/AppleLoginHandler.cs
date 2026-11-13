@@ -42,6 +42,8 @@ public static class AppleLoginHandler
         }
 
         user.EnsureCanAuthenticate();
+        if (request.AnalyticsEnabled is { } enabled && user.AnalyticsPreferenceUpdatedAtUtc is null)
+            user.SetAnalyticsEnabled(enabled, DateTime.UtcNow);
         var accessToken = tokens.GenerateAccessToken(user);
         var refreshToken = tokens.GenerateRefreshToken();
         user.AddSession(refreshToken, TimeSpan.FromDays(options.Value.RefreshTokenLifetimeDays), request.DeviceName, request.IpAddress);

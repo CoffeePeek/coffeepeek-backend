@@ -46,6 +46,8 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IUnitOfWork, UnitOfWork<AccountDbContext>>();
+        services.AddScoped<CoffeePeek.Account.Application.Features.Analytics.IAnalyticsPreferenceStore,
+            CoffeePeek.Account.Persistence.Analytics.AnalyticsPreferenceStore>();
         
         // 2. Repository Implementations
         services.AddScoped<IUserRepository, UserRepository>();

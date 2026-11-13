@@ -1,4 +1,4 @@
-﻿using CoffeePeek.Account.Application.Common;
+using CoffeePeek.Account.Application.Common;
 using CoffeePeek.Account.Domain.Entities.RoleAggregate;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Domain.Services;
@@ -39,6 +39,8 @@ public static class RegisterUserHandler
             passwordHash,
             defaultRole);
 
+        if (request.AnalyticsEnabled is { } analyticsEnabled)
+            user.SetAnalyticsEnabled(analyticsEnabled, DateTime.UtcNow);
         userRepository.Add(user, ct);
         emailExistenceFilter.Add(request.Email);
 

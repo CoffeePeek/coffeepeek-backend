@@ -38,10 +38,21 @@ public sealed class AppleLoginHandlerTests
         tokens.Setup(x => x.GenerateRefreshToken()).Returns("refresh");
     }
 
-    private Task<Response<AppleLoginResponse>> Handle() => AppleLoginHandler.Handle(
-        new AppleLoginCommand(challengeId, "token", "iPhone", "127.0.0.1"), challenges.Object, apple.Object,
+    private Task<Response<AppleLoginResponse>> Handle(bool? analyticsEnabled = null) => AppleLoginHandler.Handle(
+        new AppleLoginCommand(challengeId, "token", "iPhone", "127.0.0.1", analyticsEnabled), challenges.Object, apple.Object,
         users.Object, external.Object, tokens.Object, Options.Create(new JWTOptions { RefreshTokenLifetimeDays = 7, AccessTokenLifetimeMinutes = 15 }),
         uow.Object, CancellationToken.None);
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    public async Task AnalyticsChoiceInitializesUnsetAccountsButPreservesExplicitRefusal(bool declinedBefore, bool selected, bool expected)
+    {
+        if (declinedBefore) user.SetAnalyticsEnabled(false, DateTime.UtcNow.AddDays(-1));
+        Assert.True((await Handle(selected)).IsSuccess);
+        Assert.Equal(expected, user.AnalyticsEnabled);
+    }
 
     [Fact]
     public async Task VerifiedAppleAccount_CreatesCoffeePeekSession()
