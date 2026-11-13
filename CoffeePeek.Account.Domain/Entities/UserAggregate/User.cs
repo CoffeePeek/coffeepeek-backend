@@ -41,6 +41,14 @@ public class User : AggregateRoot<Guid>, IPublicSlugOwner
     public PhotoMetadata? PhotoMetadata { get; private set; }
     public bool IsSoftDelete { get; private set; }
     public bool IsBlocked { get; private set; }
+    public bool AnalyticsEnabled { get; private set; } = true;
+    public DateTime? AnalyticsPreferenceUpdatedAtUtc { get; private set; }
+
+    public void SetAnalyticsEnabled(bool enabled, DateTime changedAtUtc)
+    {
+        AnalyticsEnabled = enabled;
+        AnalyticsPreferenceUpdatedAtUtc = changedAtUtc;
+    }
 
     private readonly List<RefreshToken> _refreshTokens = [];
     public ICollection<RefreshToken> RefreshTokens => _refreshTokens;

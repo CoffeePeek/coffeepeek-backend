@@ -13,6 +13,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.PublicAuthorId).HasDefaultValueSql("gen_random_uuid()");
         builder.HasIndex(u => u.PublicAuthorId).IsUnique();
 
+        builder.Property(u => u.AnalyticsEnabled).HasDefaultValue(true).ValueGeneratedNever();
+        builder.Property(u => u.AnalyticsPreferenceUpdatedAtUtc).IsConcurrencyToken();
+
         builder.Property(u => u.About)
             .HasMaxLength(600);
 

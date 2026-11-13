@@ -35,6 +35,19 @@ public class RegisterUserHandlerTests
         _hasherMock.Setup(h => h.HashPassword(It.IsAny<string>())).Returns("hashed_password");
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task RegistrationPersistsDefaultOrExplicitAnalyticsChoice(bool? selected, bool enabled)
+    {
+        var command = CreateCommand() with { AnalyticsEnabled = selected };
+        await RegisterUserHandler.Handle(command, _queryRepoMock.Object, _roleRepoMock.Object,
+            _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        _queryRepoMock.Verify(r => r.Add(It.Is<DomainUser>(u =>
+            u.AnalyticsEnabled == enabled && u.AnalyticsPreferenceUpdatedAtUtc.HasValue == selected.HasValue), _ct), Times.Once);
+    }
+
     [Fact]
     public async Task Handle_WithValidData_ReturnsSuccessAndEvent()
     {

@@ -44,6 +44,23 @@ public class GoogleLoginHandlerTests
             _unitOfWorkMock.Object,
             _ct);
 
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    public async Task AnalyticsChoiceInitializesUnsetAccountsButPreservesExplicitRefusal(bool declinedBefore, bool selected, bool expected)
+    {
+        var user = DomainUser.CreateExternal("user@gmail.com", "GoogleProvider", "subject");
+        if (declinedBefore) user.SetAnalyticsEnabled(false, DateTime.UtcNow.AddDays(-1));
+        _googleAuthMock.Setup(s => s.ValidateIdTokenAsync("token", _ct)).ReturnsAsync(
+            new GoogleJsonWebSignature.Payload { Email = "user@gmail.com", EmailVerified = true, Subject = "subject" });
+        _externalAuthMock.Setup(s => s.GetOrCreate("user@gmail.com", "GoogleProvider", "subject", _ct)).ReturnsAsync(user);
+        _tokenServiceMock.Setup(s => s.GenerateAccessToken(user)).Returns("access");
+        _tokenServiceMock.Setup(s => s.GenerateRefreshToken()).Returns("refresh");
+        Assert.True((await Handle(new GoogleLoginCommand("token", AnalyticsEnabled: selected))).IsSuccess);
+        Assert.Equal(expected, user.AnalyticsEnabled);
+    }
+
     [Fact]
     public async Task Handle_WhenPayloadIsNull_ReturnsInvalidTokenWithoutGetOrCreate()
     {

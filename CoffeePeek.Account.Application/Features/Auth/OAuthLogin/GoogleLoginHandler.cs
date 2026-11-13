@@ -33,6 +33,8 @@ public static class GoogleLoginHandler
             ct);
 
         user.EnsureCanAuthenticate();
+        if (request.AnalyticsEnabled is { } enabled && user.AnalyticsPreferenceUpdatedAtUtc is null)
+            user.SetAnalyticsEnabled(enabled, DateTime.UtcNow);
 
         var accessToken = tokenService.GenerateAccessToken(user);
         var refreshToken = tokenService.GenerateRefreshToken();
