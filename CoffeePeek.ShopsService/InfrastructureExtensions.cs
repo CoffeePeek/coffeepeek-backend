@@ -2,6 +2,7 @@ using CoffeePeek.Shops.Application;
 using CoffeePeek.Shops.Infrastructure;
 using CoffeePeek.Shops.Persistance;
 using CoffeePeek.Shared.Persistence.Extensions;
+using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Logging;
 using CoffeePeek.Shops.Application.Features.CoffeeShop.GetCoffeeShop;
 using CoffeePeek.Shops.Infrastructure.Consumers;
@@ -19,7 +20,8 @@ public static class InfrastructureExtensions
 {
     public static WebApplicationBuilder AddApplication(this WebApplicationBuilder builder)
     {
-        builder.AddSerilogLogging();
+        builder.AddServiceDataProtection("shops");
+        builder.AddSerilogLogging("shops");
         builder.AddServiceDefaults();
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics => metrics.AddMeter(ShopsTelemetry.InstrumentationName, "Wolverine*"))
@@ -38,11 +40,15 @@ public static class InfrastructureExtensions
                 typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeProductWriter),
                 typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeImportWriter),
                 typeof(CoffeePeek.Shops.Application.Features.Discovery.IDiscoveryFavoritesStore),
+                typeof(CoffeePeek.Shops.Application.Features.Discovery.IFavoriteCollectionsStore),
+                typeof(CoffeePeek.Shops.Application.Features.Discovery.ISavedCollectionsStore),
+                typeof(CoffeePeek.Shops.Application.Features.Shelf.IShelfProfileStore),
                 typeof(CoffeePeek.Shops.Application.Features.Discovery.IDiscoveryClassificationStore),
                 typeof(CoffeePeek.Shops.Application.Features.Feed.ICheckInFeedReader),
                 typeof(CoffeePeek.Shops.Application.PublicAddresses.IPublicCheckInProjector),
                 typeof(CoffeePeek.Shops.Application.PublicAddresses.IPublicAddressService),
-                typeof(CoffeePeek.Shops.Application.Abstractions.IProfileAddressLookup)]);
+                typeof(CoffeePeek.Shops.Application.Abstractions.IProfileAddressLookup),
+                typeof(CoffeePeek.Shared.Kernel.Geocoding.IAddressGeocoder)]);
         
         builder.Services
             .AddApplication()

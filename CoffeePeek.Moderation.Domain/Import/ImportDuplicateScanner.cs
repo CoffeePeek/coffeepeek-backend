@@ -20,6 +20,7 @@ public static class ImportDuplicateScanner
             .ToList();
 
         var suggestions = new List<ShopImportDuplicateSuggestion>();
+        candidatesByLatitude:
         for (var i = 0; i < eligible.Count; i++)
         {
             var left = eligible[i];
@@ -27,7 +28,7 @@ public static class ImportDuplicateScanner
             {
                 var right = eligible[j];
                 if (right.Latitude - left.Latitude > LatitudeWindow)
-                    break;
+                    continue candidatesByLatitude;
                 if (Math.Abs(left.Longitude - right.Longitude) > LongitudeWindow)
                     continue;
 

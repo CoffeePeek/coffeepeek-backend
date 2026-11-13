@@ -1,6 +1,6 @@
 # CoffeePeek agent guide
 
-CoffeePeek is a backend-only .NET 10 microservices platform. Five ASP.NET Core services run behind a YARP gateway; there is no frontend in this repository. Work with the application over HTTP through the gateway.
+CoffeePeek is a backend-only .NET 11 microservices platform using C# 15. Five ASP.NET Core services run behind a YARP gateway; there is no frontend in this repository. Work with the application over HTTP through the gateway.
 
 ## Architecture and repository layout
 
@@ -68,7 +68,8 @@ Aspire is an alternative development host in `CoffePeek.AppHost`. Its current Ap
 Configuration details that matter when starting services or applying migrations:
 
 - In Development, EF reads `ConnectionStrings__<dbname>` (names in `CoffeePeek.Shared.Kernel/AppResources.cs`), while Wolverine's outbox and design-time EF factories use `PostgresCpOptions__ConnectionString`. Both must target the same service database. The helper scripts set them.
-- `MediaPublicUrlOptions__PublicEndpoint` must be a valid HTTP(S) URL. Media also requires `Sentry__Dsn`; an empty value disables Sentry.
+- `MediaPublicUrlOptions__PublicEndpoint` must be a valid HTTP(S) URL.
+- `OperationalLogs__Path` must be an absolute directory shared by Gateway and the services. Production uses the `operational_logs` Docker volume; local defaults stay outside the checkout. Logs expire after seven days and Gateway serves them only through Admin-authorized endpoints.
 - Account issues JWTs and Gateway validates them, so their `JWTOptions__SecretKey` values must match and be at least 32 characters. The shared `GatewayAuth__SecretKey` must also match across gateway and services.
 - Registration needs a `User` role row, which migrations alone do not seed. `dev/migrate-and-seed.sh` adds it. Local login needs confirmed email; the smoke script performs confirmation using the stored token because Resend is not configured locally.
 - Media exposes `/health` but not `/alive`. The other service hosts and Gateway use service defaults for both endpoints.

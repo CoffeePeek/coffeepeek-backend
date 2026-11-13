@@ -16,19 +16,21 @@ public class TableOwnershipTests
             [
                 "Shops", "Cities", "CoffeeZones", "CoffeeZoneMembershipOverrides",
                 "ShopSchedule", "ShopScheduleInterval", "ShopPhotos", "AppliedShopChangeRequests",
+                "BusinessOwnershipClaims", "BusinessOwnershipChanges",
                 "BrewMethods", "CoffeeBeans", "EquipmentCategories", "Equipments",
                 "ShopTags", "CoffeeShopTags", "CoffeeShopBrewMethods", "CoffeeShopCoffeeBeans",
                 "CoffeeShopEquipments", "CoffeeShopRoasters"
             ],
             ["Menus"] = ["CoffeeDrinkDefinitions", "ShopMenus", "ShopMenuItems", "ShopMenuPhotos", "MenuOcrJobs"],
-            ["Community"] = ["CanonicalCheckIns", "CheckInPhotos", "CheckInPhotoVariantManifests", "CheckInHelpfulVotes", "ReviewReports"],
+            ["Community"] = ["CheckIns", "CheckInPhotos", "CheckInPhotoVariantManifests", "CheckInHelpfulVotes", "ReviewReports"],
             ["CoffeeCatalog"] =
             [
                 "Roasters", "RoasterPhotos", "RoasterTags", "RoasterTagAssignments",
                 "CoffeeProducts", "CoffeeProductCountries", "CoffeeProductSources",
                 "CoffeeProductPhotos", "CoffeeVariants", "CoffeeImportRuns", "CoffeeFilterValues", "Countries"
             ],
-            ["Discovery"] = ["DiscoveryFavorites"],
+            ["Discovery"] = ["DiscoveryFavorites", "FavoriteCollections", "FavoriteCollectionItems", "SavedCollections", "SavedCollectionItems", "SavedCollectionPreferences", "SavedCollectionCoverUses"],
+            ["Shelf"] = ["ShelfBags", "ShelfProfilePreferences"],
             ["AppDistribution"] =
                 ["AndroidReleases", "AppDistributionSettings", "AppDistributionAuditLogs", "AppDownloadRedirectEvents"]
         };

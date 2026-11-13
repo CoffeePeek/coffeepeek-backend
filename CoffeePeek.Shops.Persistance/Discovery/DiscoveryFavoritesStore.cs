@@ -19,30 +19,16 @@ public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressSer
     public async Task<DiscoveryFavoriteItem[]> ListAsync(Guid userId, CancellationToken ct)
     {
         var favorites = await db.DiscoveryFavorites.AsNoTracking().Where(f => f.UserId == userId).ToArrayAsync(ct);
-        var shopIds = favorites.Where(f => f.Kind == "coffee_shop").Select(f => f.EntityId).ToArray();
-        var roasterIds = favorites.Where(f => f.Kind == "roaster").Select(f => f.EntityId).ToArray();
-        var drinkIds = favorites.Where(f => f.Kind == "drink").Select(f => f.EntityId).ToArray();
-        var shops = await db.Shops.AsNoTracking().Where(s => shopIds.Contains(s.Id) && s.Status == CoffeeShopStatus.Active && !s.IsHidden && s.PublicSlug != null)
-            .Select(s => new { s.Id, s.Name, Slug = s.PublicSlug!, Revision = s.SlugRevision,
-                PhotoKey = s.ShopPhotos.OrderBy(p => p.SortIndex).ThenBy(p => p.Id).Select(p => p.StorageKey).FirstOrDefault() })
-            .ToDictionaryAsync(s => s.Id, ct);
-        var roasters = await db.Roasters.AsNoTracking().Where(r => roasterIds.Contains(r.Id) && r.PublicSlug != null)
-            .Select(r => new { r.Id, r.Name, Slug = r.PublicSlug!, Revision = r.SlugRevision,
-                PhotoKey = r.Photos.OrderBy(p => p.SortIndex).ThenBy(p => p.Id).Select(p => p.StorageKey).FirstOrDefault() })
-            .ToDictionaryAsync(r => r.Id, ct);
-        var drinks = await db.CoffeeDrinkDefinitions.AsNoTracking().Where(d => drinkIds.Contains(d.Id) && d.IsActive)
-            .Select(d => new { d.Id, d.Slug, d.NameRu }).ToDictionaryAsync(d => d.Id, ct);
-        return favorites.OrderByDescending(f => f.CreatedAtUtc).ThenBy(f => f.Kind).ThenBy(f => f.EntityId)
-            .Select(f => f.Kind == "coffee_shop" && shops.TryGetValue(f.EntityId, out var shop)
-                ? new DiscoveryFavoriteItem { Kind = f.Kind, CreatedAtUtc = f.CreatedAtUtc, Name = shop.Name, CoverPhoto = Photo(shop.PhotoKey),
-                    Address = new() { Slug = shop.Slug, Revision = shop.Revision, CanonicalPath = $"/coffee-shops/{shop.Slug}" } }
-                : f.Kind == "roaster" && roasters.TryGetValue(f.EntityId, out var roaster)
-                    ? new DiscoveryFavoriteItem { Kind = f.Kind, CreatedAtUtc = f.CreatedAtUtc, Name = roaster.Name, CoverPhoto = Photo(roaster.PhotoKey),
-                        Address = new() { Slug = roaster.Slug, Revision = roaster.Revision, CanonicalPath = $"/roasters/{roaster.Slug}" } }
-                    : f.Kind == "drink" && drinks.TryGetValue(f.EntityId, out var drink)
-                        ? new DiscoveryFavoriteItem { Kind = f.Kind, CreatedAtUtc = f.CreatedAtUtc, Name = drink.NameRu,
-                            Drink = new() { Slug = drink.Slug } }
-                        : null).Where(f => f is not null).Select(f => f!).ToArray();
+        var members = await (from c in db.SavedCollections.AsNoTracking()
+            join i in db.Set<SavedCollectionItem>().AsNoTracking() on c.Id equals i.CollectionId
+            where c.OwnerId == userId && c.RevokedAtUtc == null
+            select new { i.Kind, i.EntityId, c.CreatedAtUtc }).ToArrayAsync(ct);
+        var keys = favorites.Select(f => (f.Kind, f.EntityId)).ToHashSet();
+        var added = members.GroupBy(i => (i.Kind, i.EntityId)).Where(g => !keys.Contains(g.Key))
+            .Select(g => new DiscoveryFavorite(userId, g.Key.Kind, g.Key.EntityId, g.Min(i => i.CreatedAtUtc)));
+        var ordered = favorites.Concat(added).OrderByDescending(f => f.CreatedAtUtc)
+            .ThenBy(f => f.Kind).ThenBy(f => f.EntityId).ToArray();
+        return await DiscoveryFavoriteCards.ReadAsync(db, ordered, media, ct);
     }
 
     public async Task SetAsync(Guid userId, string kind, string slug, bool favorite, CancellationToken ct)
@@ -71,6 +57,32 @@ public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressSer
             _ => id != Guid.Empty
         };
         if (!exists) throw new DiscoveryException("Public entity not found.", 404, "NOT_FOUND");
+        // Wolverine already owns the request transaction. Raw store callers own one here so
+        // the default-list advisory lock and favorite/collection writes share the same commit.
+        await using var ownedTransaction = db.Database.IsNpgsql() && db.Database.CurrentTransaction == null
+            ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (kind != "drink")
+        {
+            if (favorite)
+            {
+                var collection = await SavedCollectionDefault.EnsureAsync(db, userId, ct);
+                if (collection.Visibility == "private" && !collection.Items.Any(i => i.Kind == kind && i.EntityId == id))
+                    collection.ReplaceItems(collection.Items.OrderBy(i => i.Position)
+                        .Select(i => new DiscoveryFavorite(userId, i.Kind, i.EntityId))
+                        .Append(new DiscoveryFavorite(userId, kind, id)));
+            }
+            else
+            {
+                await SavedCollectionDefault.LockAsync(db, userId, ct);
+                var collections = await db.SavedCollections.Include(c => c.Items)
+                    .Where(c => c.OwnerId == userId && c.RevokedAtUtc == null &&
+                        c.Items.Any(i => i.Kind == kind && i.EntityId == id)).ToArrayAsync(ct);
+                foreach (var collection in collections)
+                    collection.ReplaceItems(collection.Items.OrderBy(i => i.Position)
+                        .Where(i => i.Kind != kind || i.EntityId != id)
+                        .Select(i => new DiscoveryFavorite(userId, i.Kind, i.EntityId)));
+            }
+        }
         var row = await db.DiscoveryFavorites.FindAsync([userId, kind, id], ct);
         if (favorite && row is null) db.DiscoveryFavorites.Add(new DiscoveryFavorite(userId, kind, id));
         if (!favorite && row is not null) db.DiscoveryFavorites.Remove(row);
@@ -87,15 +99,7 @@ public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressSer
             // A concurrent idempotent PUT has already inserted the same user's favorite.
             foreach (var entry in ex.Entries) entry.State = EntityState.Detached;
         }
+        if (ownedTransaction != null) await ownedTransaction.CommitAsync(ct);
     }
 
-    private Photo? Photo(string? key)
-    {
-        if (string.IsNullOrEmpty(key) || media is null) return null;
-        var options = media.Value;
-        var url = MediaStorageUrlBuilder.BuildPublicUrl(options.PublicEndpoint, options.ShopBucketName, key);
-        if (url is null) return null;
-        return new() { FullUrl = url, Urls = CoffeePeek.Contract.Dtos.PhotoUrlsDto.Create(
-            options.PublicEndpoint, options.ImageProxyEndpoint, options.ShopBucketName, key) };
-    }
 }

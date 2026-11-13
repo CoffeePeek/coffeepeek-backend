@@ -40,10 +40,10 @@ public sealed class PushNotificationWorker(IServiceScopeFactory scopes, IOptions
                 {
                     // Credentials, HTTP responses and tokens must never enter logs or error trackers.
                     logger.LogWarning("Push delivery {DeliveryId} will be retried", dispatch.DeliveryId);
-                    result = new("Retry", TimeSpan.FromMinutes(5));
+                    result = new PushSendResult.Retry(TimeSpan.FromMinutes(5));
                 }
                 await store.CompleteAsync(dispatch, result, stoppingToken);
-                if (result.Outcome != "Accepted")
+                if (result is not PushSendResult.Accepted)
                     logger.LogWarning("Push delivery {DeliveryId}: {Outcome}", dispatch.DeliveryId, result.Outcome);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }

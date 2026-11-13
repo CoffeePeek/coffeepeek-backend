@@ -285,6 +285,12 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<double?>("DeviceLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("DeviceLongitude")
+                        .HasColumnType("double precision");
+
                     b.Property<decimal?>("DoseGrams")
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
@@ -315,6 +321,30 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0);
 
+                    b.Property<DateTime?>("LeaderboardCreditedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LeaderboardGeoStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("MissingLocation");
+
+                    b.Property<bool?>("LeaderboardOverride")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("LeaderboardVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
+                    b.Property<double?>("LocationAccuracyMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTime?>("LocationCapturedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("ModerationDecisionSequence")
                         .HasColumnType("bigint");
 
@@ -337,9 +367,22 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<string>("RejectionReason")
                         .HasColumnType("text");
 
+                    b.Property<string>("RoasterNameSnapshot")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
                     b.Property<Guid>("RowVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShelfBagId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShelfBagPhotoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("ShopDistanceMeters")
+                        .HasColumnType("double precision");
 
                     b.Property<Guid?>("ShopId")
                         .HasColumnType("uuid");
@@ -359,6 +402,12 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasDefaultValue("");
+
+                    b.Property<double?>("VerifiedShopLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("VerifiedShopLongitude")
+                        .HasColumnType("double precision");
 
                     b.Property<int>("Visibility")
                         .ValueGeneratedOnAdd()
@@ -380,6 +429,9 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .IsDescending()
                         .HasFilter("\"DeletedAtUtc\" IS NULL AND \"Visibility\" = 1 AND \"ModerationState\" = 2 AND \"ApprovedRevision\" = \"ContentRevision\" AND \"FirstPublishedAtUtc\" IS NOT NULL");
 
+                    b.HasIndex("UserId", "ShelfBagId")
+                        .HasFilter("\"ShelfBagId\" IS NOT NULL");
+
                     b.HasIndex("UserId", "ShopId");
 
                     b.HasIndex("UserId", "Kind", "CoffeeProductId");
@@ -390,15 +442,17 @@ namespace CoffeePeek.Shops.Persistance.Migrations
 
                     b.HasIndex("UserId", "ShopId", "VisitedAt", "CreatedAtUtc", "Id");
 
-                    b.ToTable("CanonicalCheckIns", null, t =>
+                    b.ToTable("CheckIns", null, t =>
                         {
-                            t.HasCheckConstraint("CK_CanonicalCheckIns_CompleteContent", "\"Note\" IS NOT NULL AND length(btrim(\"Note\")) <= 1000 AND ((\"Rating_Place\" IS NULL AND \"Rating_Service\" IS NULL AND \"Rating_Coffee\" IS NULL AND \"Rating_AverageRating\" IS NULL) OR (\"Rating_Place\" IS NOT NULL AND \"Rating_Service\" IS NOT NULL AND \"Rating_Coffee\" IS NOT NULL AND \"Rating_AverageRating\" IS NOT NULL AND \"Rating_Place\" BETWEEN 1 AND 5 AND \"Rating_Service\" BETWEEN 1 AND 5 AND \"Rating_Coffee\" BETWEEN 1 AND 5))");
+                            t.HasCheckConstraint("CK_CheckIns_CompleteContent", "\"Note\" IS NOT NULL AND length(btrim(\"Note\")) <= 1000 AND ((\"Rating_Place\" IS NULL AND \"Rating_Service\" IS NULL AND \"Rating_Coffee\" IS NULL AND \"Rating_AverageRating\" IS NULL) OR (\"Rating_Place\" IS NOT NULL AND \"Rating_Service\" IS NOT NULL AND \"Rating_Coffee\" IS NOT NULL AND \"Rating_AverageRating\" IS NOT NULL AND \"Rating_Place\" BETWEEN 1 AND 5 AND \"Rating_Service\" BETWEEN 1 AND 5 AND \"Rating_Coffee\" BETWEEN 1 AND 5))");
 
-                            t.HasCheckConstraint("CK_CanonicalCheckIns_HomeDetails", "(\"BrewMethodCode\" IS NULL OR length(\"BrewMethodCode\") BETWEEN 1 AND 100) AND (\"CoffeeProductId\" IS NULL OR \"BeanNameSnapshot\" IS NOT NULL AND length(btrim(\"BeanNameSnapshot\")) > 0) AND (\"DoseGrams\" IS NULL OR \"DoseGrams\" > 0 AND \"DoseGrams\" <= 10000) AND (\"BrewDurationSeconds\" IS NULL OR \"BrewDurationSeconds\" BETWEEN 1 AND 604800) AND (\"TasteScore\" IS NULL OR \"TasteScore\" BETWEEN 1 AND 5)");
+                            t.HasCheckConstraint("CK_CheckIns_HomeBeanSource", "\"Kind\" = 1 OR (\"ShelfBagId\" IS NULL AND \"RoasterNameSnapshot\" IS NULL)");
 
-                            t.HasCheckConstraint("CK_CanonicalCheckIns_KindShape", "(\"Kind\" = 0 AND \"ShopId\" IS NOT NULL AND \"PreparedOn\" IS NULL AND \"BrewMethodCode\" IS NULL AND \"CoffeeProductId\" IS NULL AND \"BeanNameSnapshot\" IS NULL AND \"DoseGrams\" IS NULL AND \"BrewDurationSeconds\" IS NULL AND \"TasteScore\" IS NULL) OR (\"Kind\" = 1 AND \"ShopId\" IS NULL AND \"PreparedOn\" IS NOT NULL AND \"Rating_Place\" IS NULL AND \"Rating_Service\" IS NULL AND \"Rating_Coffee\" IS NULL AND \"Rating_AverageRating\" IS NULL)");
+                            t.HasCheckConstraint("CK_CheckIns_HomeDetails", "(\"BrewMethodCode\" IS NULL OR length(\"BrewMethodCode\") BETWEEN 1 AND 100) AND (\"CoffeeProductId\" IS NULL OR \"BeanNameSnapshot\" IS NOT NULL AND length(btrim(\"BeanNameSnapshot\")) > 0) AND (\"DoseGrams\" IS NULL OR \"DoseGrams\" > 0 AND \"DoseGrams\" <= 10000) AND (\"BrewDurationSeconds\" IS NULL OR \"BrewDurationSeconds\" BETWEEN 1 AND 604800) AND (\"TasteScore\" IS NULL OR \"TasteScore\" BETWEEN 1 AND 5)");
 
-                            t.HasCheckConstraint("CK_CanonicalCheckIns_Visibility", "\"Visibility\" IN (0, 1)");
+                            t.HasCheckConstraint("CK_CheckIns_KindShape", "(\"Kind\" = 0 AND \"ShopId\" IS NOT NULL AND \"PreparedOn\" IS NULL AND \"BrewMethodCode\" IS NULL AND \"CoffeeProductId\" IS NULL AND \"BeanNameSnapshot\" IS NULL AND \"DoseGrams\" IS NULL AND \"BrewDurationSeconds\" IS NULL AND \"TasteScore\" IS NULL) OR (\"Kind\" = 1 AND \"ShopId\" IS NULL AND \"PreparedOn\" IS NOT NULL AND \"Rating_Place\" IS NULL AND \"Rating_Service\" IS NULL AND \"Rating_Coffee\" IS NULL AND \"Rating_AverageRating\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_CheckIns_Visibility", "\"Visibility\" IN (0, 1)");
                         });
                 });
 
@@ -1611,6 +1665,11 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<bool>("IsHidden")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsNew")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<Guid?>("ModerationId")
                         .HasColumnType("uuid");
 
@@ -1803,6 +1862,15 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ProfileRevision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
                     b.Property<string>("PublicSlug")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -1821,6 +1889,8 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.HasIndex("ModerationId")
                         .IsUnique()
                         .HasFilter("\"ModerationId\" IS NOT NULL");
+
+                    b.HasIndex("OwnerUserId");
 
                     b.HasIndex("PublicSlug")
                         .IsUnique()
@@ -2000,6 +2070,187 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         {
                             t.HasCheckConstraint("CK_DiscoveryFavorites_Kind", "\"Kind\" IN ('coffee_shop', 'roaster', 'drink')");
                         });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.FavoriteCollection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "CreatedAtUtc");
+
+                    b.ToTable("FavoriteCollections", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.FavoriteCollectionItem", b =>
+                {
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("CollectionId", "Position");
+
+                    b.HasIndex("CollectionId", "Kind", "EntityId")
+                        .IsUnique();
+
+                    b.ToTable("FavoriteCollectionItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FavoriteCollectionItems_Kind", "\"Kind\" IN ('coffee_shop', 'roaster')");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CoverContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("CoverPhotoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CoverStorageKey")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("IsDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("private");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\" = true AND \"RevokedAtUtc\" IS NULL");
+
+                    b.HasIndex("OwnerId", "CreatedAtUtc");
+
+                    b.ToTable("SavedCollections", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SavedCollections_Visibility", "\"Visibility\" IN ('public', 'private')");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionCoverUse", b =>
+                {
+                    b.Property<Guid>("PhotoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("PhotoId");
+
+                    b.HasIndex("CollectionId");
+
+                    b.ToTable("SavedCollectionCoverUses", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionItem", b =>
+                {
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("CollectionId", "Kind", "EntityId");
+
+                    b.HasIndex("CollectionId", "Position");
+
+                    b.ToTable("SavedCollectionItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SavedCollectionItems_Kind", "\"Kind\" IN ('coffee_shop', 'roaster')");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionPreference", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CollectionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("OwnerId");
+
+                    b.HasIndex("CollectionId");
+
+                    b.ToTable("SavedCollectionPreferences", (string)null);
                 });
 
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.MenuAggregate.CoffeeDrinkDefinition", b =>
@@ -2275,6 +2526,139 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.ToTable("ShopMenuPhotos", (string)null);
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.OwnershipAggregate.BusinessOwnershipChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BusinessType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ClaimId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("NewOwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PreviousOwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClaimId")
+                        .IsUnique()
+                        .HasFilter("\"ClaimId\" IS NOT NULL");
+
+                    b.HasIndex("BusinessType", "BusinessId", "CreatedAtUtc", "Id");
+
+                    b.ToTable("BusinessOwnershipChanges", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BusinessOwnershipChanges_Owners", "\"PreviousOwnerUserId\" IS DISTINCT FROM \"NewOwnerUserId\"");
+
+                            t.HasCheckConstraint("CK_BusinessOwnershipChanges_Type", "\"BusinessType\" IN (0, 1)");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.OwnershipAggregate.BusinessOwnershipClaim", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicantUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BusinessNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("BusinessSlugSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("BusinessType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Contact")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.PrimitiveCollection<Guid[]>("EvidencePhotoIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValueSql("ARRAY[]::uuid[]");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicantUserId", "CreatedAtUtc", "Id");
+
+                    b.HasIndex("BusinessType", "BusinessId", "ApplicantUserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BusinessOwnershipClaims_PendingApplicant")
+                        .HasFilter("\"Status\" = 0");
+
+                    b.HasIndex("Status", "CreatedAtUtc", "Id");
+
+                    b.ToTable("BusinessOwnershipClaims", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BusinessOwnershipClaims_Content", "length(btrim(\"Contact\")) BETWEEN 1 AND 320 AND length(btrim(\"Evidence\")) BETWEEN 1 AND 4000");
+
+                            t.HasCheckConstraint("CK_BusinessOwnershipClaims_Decision", "(\"Status\" = 0 AND \"ReviewedByUserId\" IS NULL AND \"ReviewedAtUtc\" IS NULL AND \"DecisionReason\" IS NULL) OR (\"Status\" IN (1, 2) AND \"ReviewedByUserId\" IS NOT NULL AND \"ReviewedAtUtc\" IS NOT NULL AND (\"Status\" = 1 OR (\"DecisionReason\" IS NOT NULL AND length(btrim(\"DecisionReason\")) > 0)))");
+
+                            t.HasCheckConstraint("CK_BusinessOwnershipClaims_Type", "\"BusinessType\" IN (0, 1)");
+                        });
+                });
+
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.ReviewAggregate.ReviewReport", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2439,6 +2823,113 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.HasIndex("TagId");
 
                     b.ToTable("RoasterTagAssignments", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.ShelfAggregate.ShelfBag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AddedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool?>("BuyAgain")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("CoffeeProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("FinishedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Grind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<string>("PhotoContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("PhotoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PhotoStorageKey")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int?>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RoastPurpose")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("RoastedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("RoasterName")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("WeightGrams")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PhotoId")
+                        .IsUnique()
+                        .HasFilter("\"PhotoId\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "Status", "Position");
+
+                    b.HasIndex("UserId", "Status", "FinishedAtUtc", "Id");
+
+                    b.ToTable("ShelfBags", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ShelfBags_Grind", "\"Grind\" IS NULL OR \"Grind\" IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_ShelfBags_Photo", "(\"PhotoId\" IS NULL) = (\"PhotoStorageKey\" IS NULL) AND (\"PhotoId\" IS NULL) = (\"PhotoContentType\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_ShelfBags_PhotoOrBean", "\"PhotoId\" IS NOT NULL OR \"Name\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ShelfBags_Rating", "\"Rating\" IS NULL OR \"Rating\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_ShelfBags_RoastPurpose", "\"RoastPurpose\" IS NULL OR \"RoastPurpose\" IN (0, 1)");
+
+                            t.HasCheckConstraint("CK_ShelfBags_StatusPosition", "(\"Status\" = 0 AND \"Position\" IS NOT NULL AND \"Position\" >= 0 AND \"FinishedAtUtc\" IS NULL) OR (\"Status\" = 1 AND \"Position\" IS NULL AND \"FinishedAtUtc\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ShelfBags_Weight", "\"WeightGrams\" IS NULL OR \"WeightGrams\" BETWEEN 1 AND 10000");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.ShelfAggregate.ShelfProfilePreference", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsVisible")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.HasKey("OwnerId");
+
+                    b.ToTable("ShelfProfilePreferences", (string)null);
                 });
 
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate.ShopTag", b =>
@@ -2702,7 +3193,7 @@ namespace CoffeePeek.Shops.Persistance.Migrations
 
                             b1.HasKey("CheckInId");
 
-                            b1.ToTable("CanonicalCheckIns");
+                            b1.ToTable("CheckIns");
 
                             b1.WithOwner()
                                 .HasForeignKey("CheckInId");
@@ -3090,6 +3581,41 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.FavoriteCollectionItem", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.FavoriteCollection", null)
+                        .WithMany("Items")
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionCoverUse", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollection", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionItem", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollection", null)
+                        .WithMany("Items")
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionPreference", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollection", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.MenuAggregate.MenuOcrJob", b =>
                 {
                     b.HasOne("CoffeePeek.Shops.Domain.Aggregates.MenuAggregate.ShopMenu", null)
@@ -3255,6 +3781,16 @@ namespace CoffeePeek.Shops.Persistance.Migrations
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.Roaster", b =>
                 {
                     b.Navigation("Photos");
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.FavoriteCollection", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollection", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.MenuAggregate.ShopMenu", b =>

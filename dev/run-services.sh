@@ -35,14 +35,14 @@ pg() { echo "Host=localhost;Port=5432;Database=$1;Username=coffeepeek;Password=c
 
 if [[ "$BUILD" == "1" ]]; then
   echo "Building services (Debug)..."
-  dotnet build CoffeePeek.Backend.ci.slnf -c Debug -m -p:AllowMissingPrunePackageData=true >/dev/null
+  dotnet build CoffeePeek.Backend.ci.slnf -c Debug -m >/dev/null
 fi
 
 # Run the built DLLs directly (not `dotnet run`) so the tracked PID is the actual
 # app process and can be stopped reliably (dotnet run does not forward signals).
 start() {
   local name="$1" proj="$2"; shift 2
-  local dll="$ROOT/$proj/bin/Debug/net10.0/$proj.dll"
+  local dll="$ROOT/$proj/bin/Debug/net11.0/$proj.dll"
   if [[ ! -f "$dll" ]]; then echo "Missing $dll — run without --no-build first." >&2; exit 1; fi
   echo "Starting $name ..."
   ( cd "$ROOT/$proj" && env "$@" nohup dotnet "$dll" \

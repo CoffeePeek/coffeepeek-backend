@@ -1,18 +1,22 @@
+using System.Net.Sockets;
 using CoffeePeek.Gateway.Middleware;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Yarp.ReverseProxy.Forwarder;
 
 namespace CoffeePeek.Gateway.Tests.Middleware;
 
 public class GatewayRequestLoggingMiddlewareTests
 {
     [Theory]
-    [InlineData(StatusCodes.Status200OK, LogLevel.Information)]
-    [InlineData(StatusCodes.Status401Unauthorized, LogLevel.Information)]
-    [InlineData(StatusCodes.Status400BadRequest, LogLevel.Warning)]
+    [InlineData(StatusCodes.Status200OK, null)]
+    [InlineData(StatusCodes.Status401Unauthorized, null)]
+    [InlineData(StatusCodes.Status400BadRequest, null)]
+    [InlineData(StatusCodes.Status403Forbidden, LogLevel.Warning)]
+    [InlineData(StatusCodes.Status429TooManyRequests, LogLevel.Warning)]
     [InlineData(StatusCodes.Status500InternalServerError, LogLevel.Error)]
-    public async Task InvokeAsync_LogsResponseAtExpectedLevel(int statusCode, LogLevel expectedLevel)
+    public async Task InvokeAsync_LogsOnlyActionableResponses(int statusCode, LogLevel? expectedLevel)
     {
         var logger = new RecordingLogger();
         var middleware = new GatewayRequestLoggingMiddleware(context =>
@@ -26,19 +30,55 @@ public class GatewayRequestLoggingMiddlewareTests
 
         await middleware.InvokeAsync(context);
 
-        logger.Levels.Should().ContainSingle().Which.Should().Be(expectedLevel);
+        if (expectedLevel is { } level)
+            logger.Levels.Should().ContainSingle().Which.Should().Be(level);
+        else
+            logger.Levels.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task InvokeAsync_RecordsForwardingCauseWithoutLoggingTheRequestUrl()
+    {
+        var logger = new RecordingLogger();
+        var middleware = new GatewayRequestLoggingMiddleware(context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status502BadGateway;
+            context.Features.Set<IForwarderErrorFeature>(new ForwarderFailure());
+            return Task.CompletedTask;
+        }, logger);
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Path = "/api/v1/check-ins/private-id";
+        context.Request.QueryString = new QueryString("?token=private-token");
+
+        await middleware.InvokeAsync(context);
+
+        logger.Messages.Should().ContainSingle().Which.Should().Contain("forwarder=Request")
+            .And.Contain("SocketException").And.Contain("ConnectionRefused").And.NotContain("private-");
+    }
+
+    private sealed class ForwarderFailure : IForwarderErrorFeature
+    {
+        public ForwarderError Error => ForwarderError.Request;
+        public Exception Exception { get; } = new HttpRequestException("private-details",
+            new SocketException((int)SocketError.ConnectionRefused));
     }
 
     private sealed class RecordingLogger : ILogger<GatewayRequestLoggingMiddleware>
     {
         public List<LogLevel> Levels { get; } = [];
+        public List<string> Messages { get; } = [];
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => NullScope.Instance;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) => Levels.Add(logLevel);
+            Func<TState, Exception?, string> formatter)
+        {
+            Levels.Add(logLevel);
+            Messages.Add(formatter(state, exception));
+        }
 
         private sealed class NullScope : IDisposable
         {

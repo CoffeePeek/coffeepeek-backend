@@ -40,7 +40,7 @@ public class ParseMenuPhotosHandlerTests
     public async Task Handle_KeepsCheapestPrice_AndSkipsUnpricedOcrLines()
     {
         _parser.Setup(p => p.ParseAsync(It.IsAny<IReadOnlyList<MenuVisionPhoto>>(), _ct))
-            .ReturnsAsync(new MenuVisionParseResult(true, null,
+            .ReturnsAsync((MenuVisionParseResult)new MenuVisionParsed(
             [
                 new VisionDrinkLine("Капучино", 12m, 0.9),
                 new VisionDrinkLine("Cappuccino", 8m, 0.8),
@@ -71,7 +71,7 @@ public class ParseMenuPhotosHandlerTests
     public async Task Handle_ParserFailure_ReturnsFailedPayload()
     {
         _parser.Setup(p => p.ParseAsync(It.IsAny<IReadOnlyList<MenuVisionPhoto>>(), _ct))
-            .ReturnsAsync(new MenuVisionParseResult(false, "boom", []));
+            .ReturnsAsync((MenuVisionParseResult)new MenuVisionFailure("boom"));
 
         var result = await ParseMenuPhotosHandler.Handle(
             new ParseMenuPhotosCommand([new ParseMenuPhotoInput("menus/a.jpg", "image/jpeg", "http://x/a.jpg")]),

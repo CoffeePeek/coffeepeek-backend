@@ -44,17 +44,26 @@ public static class ParseMenuPhotosHandler
         }
 
         var vision = await parser.ParseAsync(downloaded, ct);
-        if (!vision.Success)
+        return vision switch
         {
-            logger.LogError("Menu vision parse failed: {Error}", vision.Error ?? "Parse failed.");
-            return Response<ParseMenuPhotosResponse>.Success(Failed(vision.Error ?? "Parse failed."));
-        }
+            MenuVisionParsed parsed => await MatchDrinksAsync(parsed.Drinks, drinkRepository, priceOptions, logger, ct),
+            MenuVisionFailure failure => ReportFailure(failure.Error, logger),
+            null => ReportFailure("Parse failed.", logger),
+        };
+    }
 
+    private static async Task<Response<ParseMenuPhotosResponse>> MatchDrinksAsync(
+        IReadOnlyList<VisionDrinkLine> drinks,
+        IQueryCoffeeDrinkRepository drinkRepository,
+        IOptions<MenuPriceRangeOptions> priceOptions,
+        ILogger logger,
+        CancellationToken ct)
+    {
         var catalog = await drinkRepository.GetActiveAsync(ct);
-        var matched = new Dictionary<string, ParsedMenuItemDto>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, ParsedMenuItemDto> matched = [with(StringComparer.OrdinalIgnoreCase)];
         var unmatched = new List<UnmatchedMenuItemDto>();
 
-        foreach (var line in Sanitize(vision.Drinks))
+        foreach (var line in Sanitize(drinks))
         {
             var drink = MenuDrinkMatcher.Match(catalog, line.RawName);
             if (drink is null)
@@ -115,6 +124,12 @@ public static class ParseMenuPhotosHandler
 
     private static ParseMenuPhotosResponse Failed(string error) =>
         new(false, error, null, [], []);
+
+    private static Response<ParseMenuPhotosResponse> ReportFailure(string error, ILogger logger)
+    {
+        logger.LogError("Menu vision parse failed: {Error}", error);
+        return Response<ParseMenuPhotosResponse>.Success(Failed(error));
+    }
 
     private static ParsedMenuItemDto Matched(CoffeeDrinkDefinition drink, VisionDrinkLine line) => new(
         drink.Slug,

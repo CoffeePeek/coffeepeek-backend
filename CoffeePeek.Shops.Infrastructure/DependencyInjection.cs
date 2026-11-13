@@ -1,7 +1,9 @@
 using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Options;
+using CoffeePeek.Shared.Web.Geocoding;
 using CoffeePeek.Shops.Application.Abstractions;
 using CoffeePeek.Shops.Application.Features.CheckIn;
+using CoffeePeek.Shops.Infrastructure.AppDistribution;
 using CoffeePeek.Shops.Application.Services;
 using CoffeePeek.Shops.Infrastructure.Account;
 using CoffeePeek.Shops.Infrastructure.Consumers;
@@ -21,7 +23,9 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        services.AddYandexGeocoding();
         services.AddHostedService<CoffeePeek.Shops.Infrastructure.Observability.ShopsDurabilityMetrics>();
+        services.AddHostedService<AppDownloadRedirectRetentionService>();
         services.AddHttpClient("account-user-lookup", client =>
         {
             client.BaseAddress = new Uri($"http://{AppResources.AccountService}");
@@ -83,6 +87,12 @@ public static class DependencyInjection
         services.AddSingleton<ICheckInPhotoVisibilityCache, CheckInPhotoVisibilityCache>();
         services.AddScoped<IUploadedPhotoLookup, MediaUploadedPhotoLookup>();
         services.AddScoped<MediaCheckInPhotoClient>();
+        services.AddScoped<OwnershipEvidenceClient>();
+        services.AddScoped<CoffeePeek.Shops.Application.Features.Ownership.IOwnershipEvidencePhotos, OwnershipEvidenceClient>();
+        services.AddScoped<MediaShelfBagPhotoClient>();
+        services.AddScoped<MediaCollectionCoverClient>();
+        services.AddScoped<CoffeePeek.Shops.Application.Features.Discovery.ICollectionCoverStore, MediaCollectionCoverClient>();
+        services.AddScoped<CoffeePeek.Shops.Application.Features.Shelf.IShelfBagPhotoStore, MediaShelfBagPhotoClient>();
         services.AddScoped<IMenuVisionParser, OpenAiMenuVisionParser>();
         services.AddScoped<IMenuPhotoDownloader, HttpMenuPhotoDownloader>();
         services.AddScoped<ModerationShopApproveHandler>();

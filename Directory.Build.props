@@ -1,7 +1,10 @@
 <Project>
   <PropertyGroup>
-    <!-- Suppresses NETSDK1226: AspNetCore.App prune data unavailable in this SDK version.
-         Safe to suppress — does not affect runtime behavior or published output. -->
-    <AllowMissingPrunePackageData>true</AllowMissingPrunePackageData>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>15.0</LangVersion>
+    <EnableRuntimeAsync Condition="'$(EnableRuntimeAsync)' == ''">true</EnableRuntimeAsync>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(EnableRuntimeAsync)' == 'true'">
+    <Features>$(Features);runtime-async=on</Features>
   </PropertyGroup>
 </Project>

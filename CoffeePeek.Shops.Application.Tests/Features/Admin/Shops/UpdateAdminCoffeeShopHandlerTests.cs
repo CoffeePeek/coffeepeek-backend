@@ -1,3 +1,4 @@
+using CoffeePeek.Shared.Kernel.Geocoding;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -103,12 +104,16 @@ public class UpdateAdminCoffeeShopHandlerTests
         shop.SetLocation(Guid.NewGuid(), "Old address", 53.9m, 27.5m);
         var tagId = Guid.NewGuid();
         shop.SetTags([tagId], Guid.NewGuid());
-        var cityId = Guid.NewGuid();
+        var city = new City("Минск");
+        var cityId = city.Id;
         var equipment = new Equipment("La Marzocco", "Linea", new EquipmentCategory());
 
         _shops.Setup(r => r.GetByIdWithCatalogsAsync(shop.Id, _ct)).ReturnsAsync(shop);
-        _cities.Setup(r => r.Exists(cityId, _ct)).ReturnsAsync(true);
+        _cities.Setup(r => r.GetById(cityId, _ct)).ReturnsAsync(city);
         _equipment.Setup(r => r.GetByIds(It.IsAny<List<Guid>>(), _ct)).ReturnsAsync([equipment]);
+        var geocoder = new Mock<IAddressGeocoder>();
+        geocoder.Setup(g => g.GeocodeAsync("Минск, Немига 5", _ct))
+            .ReturnsAsync(new GeocodingResult(53.91m, 27.56m));
 
         var result = await UpdateAdminCoffeeShopHandler.Handle(
             new UpdateAdminCoffeeShopCommand(
@@ -124,9 +129,10 @@ public class UpdateAdminCoffeeShopHandlerTests
                         new ShopScheduleIntervalDto { OpenTime = TimeSpan.FromHours(8), CloseTime = TimeSpan.FromHours(18) }
                     ])
                 ],
-                new ShopCatalogsPatch([equipment.Id], [], [], [])),
+                new ShopCatalogsPatch([equipment.Id], [], [], []),
+                IsNew: true),
             _shops.Object, _cities.Object, _equipment.Object, _beans.Object, _roasters.Object, _brew.Object,
-            _bus.Object, _media, _ct);
+            _bus.Object, _media, geocoder.Object, _ct);
 
         result.IsSuccess.Should().BeTrue();
         shop.Name.Should().Be("New name");
@@ -138,6 +144,8 @@ public class UpdateAdminCoffeeShopHandlerTests
         result.Data!.Location!.Address.Should().Be("Немига 5");
         result.Data.Contacts!.PhoneNumber.Should().Be("+375291112233");
         result.Data.TagIds.Should().ContainSingle().Which.Should().Be(tagId);
+        shop.IsNew.Should().BeTrue();
+        result.Data.IsNew.Should().BeTrue();
         _bus.Verify(b => b.PublishAsync(It.Is<ShopProfileCacheInvalidationRequested>(e => e.ShopId == shop.Id)), Times.Once);
         _uow.Verify(u => u.SaveChangesAsync(_ct), Times.Never);
         _cache.VerifyNoOtherCalls();
@@ -157,7 +165,7 @@ public class UpdateAdminCoffeeShopHandlerTests
                 new ShopLocationPatch(cityId, "Addr", 53m, 27m),
                 null, null, null),
             _shops.Object, _cities.Object, _equipment.Object, _beans.Object, _roasters.Object, _brew.Object,
-            _bus.Object, _media, _ct);
+            _bus.Object, _media, Mock.Of<IAddressGeocoder>(), _ct);
 
         await action.Should().ThrowAsync<ValidationException>();
         _uow.Verify(u => u.SaveChangesAsync(_ct), Times.Never);
@@ -177,7 +185,7 @@ public class UpdateAdminCoffeeShopHandlerTests
                 null, null, null,
                 new ShopCatalogsPatch([Guid.NewGuid()], null, null, null)),
             _shops.Object, _cities.Object, _equipment.Object, _beans.Object, _roasters.Object, _brew.Object,
-            _bus.Object, _media, _ct);
+            _bus.Object, _media, Mock.Of<IAddressGeocoder>(), _ct);
 
         var error = await action.Should().ThrowAsync<ValidationException>();
         error.Which.Message.Should().Contain("equipment");

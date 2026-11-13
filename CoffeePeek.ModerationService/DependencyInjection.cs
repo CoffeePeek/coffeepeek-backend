@@ -3,7 +3,6 @@ using CoffeePeek.Shared.Auth.Extensions;
 using CoffeePeek.Shared.Web;
 using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Handlers;
-using CoffeePeek.Shared.Web.Sentry;
 using CoffeePeek.ModerationService.Telegram;
 
 namespace CoffeePeek.ModerationService;
@@ -40,8 +39,6 @@ public static class DependencyInjection
     public static IWebHostBuilder ConfigureWebhost(this IWebHostBuilder builder)
     {
         builder.ConfigureEnvironment();
-        // OpenTelemetry filters Telegram URLs; Sentry's separate HTTP handler would expose the bot token.
-        builder.UseCoffeePeekSentry(options => options.DisableSentryHttpMessageHandler = true);
 
         return builder;
     }

@@ -10,6 +10,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "${REPO_ROOT}"
 
 dotnet tool restore
+dotnet ef --version
 for startup in CoffeePeek.AccountService CoffeePeek.ShopsService CoffeePeek.ModerationService CoffeePeek.MediaService; do
   echo "==> Preparing ${startup} migrations..."
   dotnet restore "${startup}/${startup}.csproj" --disable-parallel

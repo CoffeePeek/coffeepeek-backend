@@ -95,7 +95,7 @@ public class CoffeeShopRepository(ShopsDbContext dbContext) : ICoffeeShopReposit
     }
 
     /// <summary>
-    /// Tracked load for writes. Photos + tags only — no AsSplitQuery and no sibling
+    /// Tracked load for writes. Photos + tags only, using a single query and no sibling
     /// catalog Includes. Loading owned schedules together with many collections via
     /// split queries made SaveChanges issue an UPDATE that hit 0 rows
     /// (DbUpdateConcurrencyException) when attaching gallery photos.
@@ -103,7 +103,8 @@ public class CoffeeShopRepository(ShopsDbContext dbContext) : ICoffeeShopReposit
     private static IQueryable<CoffeeShop> QueryForMutation(IQueryable<CoffeeShop> shops) =>
         shops
             .Include(s => s.ShopPhotos)
-            .Include(s => s.ShopTags);
+            .Include(s => s.ShopTags)
+            .AsSingleQuery();
 
     private async Task LoadCatalogsAsync(CoffeeShop shop, CancellationToken ct)
     {

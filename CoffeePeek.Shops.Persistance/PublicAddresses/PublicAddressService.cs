@@ -236,8 +236,10 @@ public sealed class PublicAddressService(ShopsDbContext db) : IPublicAddressServ
     // public visibility is enforced only by IsVisibleAsync / VisibleIdsAsync.
     private async Task<string?> GetStemAsync(PublicAddressKind kind, Guid id, CancellationToken ct) => kind switch
     {
-        PublicAddressKind.CoffeeShop => await db.Shops.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, ct) is { } shop
-            ? PublicAddressWriter.ShopStem(shop) : null,
+        PublicAddressKind.CoffeeShop => await db.Shops.AsNoTracking().Where(s => s.Id == id)
+            .Select(s => new { s.Name, Address = s.Location == null ? null : s.Location.Address })
+            .SingleOrDefaultAsync(ct) is { } shop
+                ? PublicAddressWriter.ShopStem(shop.Name, shop.Address) : null,
         PublicAddressKind.Roaster => await db.Roasters.AsNoTracking().Where(s => s.Id == id).Select(s => s.Name).SingleOrDefaultAsync(ct),
         PublicAddressKind.City => await db.Cities.AsNoTracking().Where(c => c.Id == id).Select(c => c.Name).SingleOrDefaultAsync(ct),
         PublicAddressKind.CoffeeZone => await db.CoffeeZones.AsNoTracking().Where(z => z.Id == id).Select(z => z.Name).SingleOrDefaultAsync(ct),

@@ -20,7 +20,6 @@ public sealed class CheckInPhotoReadStartupTests
         builder.Logging.ClearProviders();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Sentry:Dsn"] = "",
             ["PostgresCpOptions:ConnectionString"] = "Host=127.0.0.1;Port=1;Database=options_test;Username=test;Password=test;Timeout=1",
             ["RabbitMqOptions:HostName"] = "127.0.0.1", ["RabbitMqOptions:Port"] = "1",
             ["RabbitMqOptions:Username"] = "guest", ["RabbitMqOptions:Password"] = "guest",

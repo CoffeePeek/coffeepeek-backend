@@ -8,12 +8,15 @@ namespace CoffeePeek.Account.Persistence.Repositories;
 public class UserRepository(AccountDbContext dbContext) : IUserRepository
 {
     private readonly DbSet<User> _repository = dbContext.Users;
+
+    // Read sessions and roles together so authentication sees a single PostgreSQL snapshot.
     public async Task<User?> GetById(Guid userId, CancellationToken ct = default)
     {
         return await _repository
             .Include(x => x.RefreshTokens)
             .Include(x => x.Roles)
             .Include(x => x.PhotoMetadata)
+            .AsSingleQuery()
             .FirstOrDefaultAsync(c => c.Id == userId, ct);
     }
 
@@ -39,6 +42,7 @@ public class UserRepository(AccountDbContext dbContext) : IUserRepository
         return _repository
             .Include(x => x.Roles)
             .Include(x => x.RefreshTokens)
+            .AsSingleQuery()
             .FirstOrDefaultAsync(c => c.Credentials.Email == email, ct);
     }
 
@@ -60,6 +64,7 @@ public class UserRepository(AccountDbContext dbContext) : IUserRepository
         return _repository
             .Include(x => x.RefreshTokens)
             .Include(x => x.Roles)
+            .AsSingleQuery()
             .FirstOrDefaultAsync(u => u.RefreshTokens.Any(t => t.Token == refreshToken), ct);
     }
 }

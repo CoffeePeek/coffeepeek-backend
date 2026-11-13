@@ -12,11 +12,9 @@ public class ModerationShopApprovedAccountHandler(
 {
     public async Task Handle(ModerationShopApprovedEvent message, CancellationToken ct)
     {
-        logger.LogInformation("Received ModerationShopApprovedEvent for UserId: {UserId}", message.UserId);
-
         if (message.UserId is null)
         {
-            logger.LogInformation("ModerationShopApprovedEvent has no submitting user (anonymous); skipping statistics update");
+            logger.LogDebug("ModerationShopApprovedEvent has no submitting user; statistics unchanged");
             return;
         }
 
@@ -25,9 +23,8 @@ public class ModerationShopApprovedAccountHandler(
 
         user.Statistics.IncrementAddedShops();
 
-        logger.LogInformation("Updated UserStatistics for UserId: {UserId}. New AddedShopsCount: {AddedShopsCount}",
-            message.UserId, user.Statistics.AddedShopsCount);
-
         await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Updated shop approval statistics for user {UserId}; count is {AddedShopsCount}",
+            message.UserId, user.Statistics.AddedShopsCount);
     }
 }

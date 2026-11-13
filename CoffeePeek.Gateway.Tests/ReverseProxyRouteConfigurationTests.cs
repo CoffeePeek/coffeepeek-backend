@@ -17,6 +17,27 @@ namespace CoffeePeek.Gateway.Tests;
 public class ReverseProxyRouteConfigurationTests
 {
     [Fact]
+    public void FavoriteCollectionsAllowAnonymousSingleReadsButRequireIdentityForListsAndWrites()
+    {
+        using var document = LoadGatewayAppsettings();
+        var routes = document.RootElement.GetProperty("ReverseProxy").GetProperty("Routes");
+        var read = routes.GetProperty("shops-favorite-collection-read-route");
+        read.GetProperty("Match").GetProperty("Path").GetString().Should().Be("/api/v1/favorite-collections/{id:guid}");
+        read.GetProperty("Match").GetProperty("Methods").EnumerateArray().Select(v => v.GetString()).Should().Equal("GET");
+        read.GetProperty("AuthorizationPolicy").GetString().Should().Be("Anonymous");
+        read.GetProperty("RateLimiterPolicy").GetString().Should().Be("global");
+        var owner = routes.GetProperty("shops-favorite-collections-owner-route");
+        owner.GetProperty("AuthorizationPolicy").GetString().Should().Be("Authenticated");
+        owner.GetProperty("Match").GetProperty("Methods").EnumerateArray().Select(v => v.GetString()).Should().Equal("GET", "POST", "DELETE");
+        var library = routes.GetProperty("shops-saved-collections-owner-route");
+        library.GetProperty("AuthorizationPolicy").GetString().Should().Be("Authenticated");
+        library.GetProperty("Match").GetProperty("Methods").EnumerateArray().Select(v => v.GetString()).Should().Equal("GET", "POST", "PUT", "DELETE");
+        var cover = routes.GetProperty("shops-favorite-collection-cover-route");
+        cover.GetProperty("AuthorizationPolicy").GetString().Should().Be("Anonymous");
+        cover.GetProperty("Match").GetProperty("Methods").EnumerateArray().Select(v => v.GetString()).Should().Equal("GET");
+    }
+
+    [Fact]
     public void ProfileFollowWritesRequireIdentityAndPublicProfileReadsUseOwningServices()
     {
         using var document = LoadGatewayAppsettings();
@@ -220,7 +241,10 @@ public class ReverseProxyRouteConfigurationTests
     [Theory]
     [InlineData("shops-admin-stats-route", "shops-cluster", "/api/admin/stats/shops/{**remainder}")]
     [InlineData("moderation-admin-stats-route", "moderation-cluster", "/api/admin/stats/moderation/{**remainder}")]
-    public void AdminStatsRoutes_TargetOwningServiceWithAdminPolicyBeforeAccountCatchAll(
+    [InlineData("account-admin-stats-route", "account-cluster", "/api/admin/stats/{**remainder}")]
+    [InlineData("account-admin-users-list-route", "account-cluster", "/api/admin/users")]
+    [InlineData("account-admin-users-stats-route", "account-cluster", "/api/admin/users/stats")]
+    public void DashboardReadRoutes_TargetOwningServiceWithModeratorPolicyBeforeAccountCatchAll(
         string routeId,
         string clusterId,
         string path)
@@ -230,8 +254,14 @@ public class ReverseProxyRouteConfigurationTests
 
         routes.TryGetProperty(routeId, out var route).Should().BeTrue();
         route.GetProperty("ClusterId").GetString().Should().Be(clusterId);
-        route.GetProperty("AuthorizationPolicy").GetString().Should().Be("Admin");
+        route.GetProperty("AuthorizationPolicy").GetString().Should().Be("Moderator");
         route.GetProperty("Match").GetProperty("Path").GetString().Should().Be(path);
+        route.GetProperty("Match").GetProperty("Methods").EnumerateArray()
+            .Select(method => method.GetString()).Should().Equal("GET");
+
+        routes.GetProperty("account-admin-route").GetProperty("AuthorizationPolicy").GetString().Should().Be("Admin");
+        RoutePrecedence.ComputeInbound(ParseRouteTemplate(routes, routeId)).Should()
+            .BeLessThan(RoutePrecedence.ComputeInbound(ParseRouteTemplate(routes, "account-admin-route")));
 
         var routeIds = routes.EnumerateObject().Select(r => r.Name).ToList();
         routeIds.IndexOf(routeId).Should().BeLessThan(routeIds.IndexOf("account-admin-route"));

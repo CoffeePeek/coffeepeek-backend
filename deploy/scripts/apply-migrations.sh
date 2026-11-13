@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Apply EF Core migrations to the four VPS databases.
-# CI runs this inside the .NET 10 SDK container; the repository tool manifest
+# CI runs this inside the .NET 11 SDK container; the repository tool manifest
 # provides dotnet-ef.
 set -euo pipefail
 set +x

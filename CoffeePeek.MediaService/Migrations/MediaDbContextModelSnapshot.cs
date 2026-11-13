@@ -35,6 +35,19 @@ namespace CoffeePeek.MediaService.Migrations
                     b.ToTable("CheckInPhotoTombstones");
                 });
 
+            modelBuilder.Entity("CoffeePeek.MediaService.Data.OwnershipEvidenceBinding", b =>
+                {
+                    b.Property<Guid>("PhotoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClaimId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("PhotoId", "ClaimId");
+
+                    b.ToTable("OwnershipEvidenceBindings");
+                });
+
             modelBuilder.Entity("CoffeePeek.MediaService.Data.PhotoBackfillRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -127,6 +140,12 @@ namespace CoffeePeek.MediaService.Migrations
                     b.Property<DateTime?>("ClaimedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("CollectionCoverValidatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CollectionId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -151,6 +170,12 @@ namespace CoffeePeek.MediaService.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("OwnershipClaimId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShelfBagId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("ShopAttachmentId")
                         .HasColumnType("uuid");
@@ -178,6 +203,12 @@ namespace CoffeePeek.MediaService.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CheckInId");
+
+                    b.HasIndex("CollectionId");
+
+                    b.HasIndex("OwnershipClaimId");
+
+                    b.HasIndex("ShelfBagId");
 
                     b.HasIndex("Status");
 
@@ -373,6 +404,15 @@ namespace CoffeePeek.MediaService.Migrations
                         {
                             t.HasCheckConstraint("CK_PhotoVariantJobs_Priority", "(\"Priority\" = 0 AND \"BackfillRunId\" IS NULL) OR (\"Priority\" = 1 AND \"BackfillRunId\" IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("CoffeePeek.MediaService.Data.OwnershipEvidenceBinding", b =>
+                {
+                    b.HasOne("CoffeePeek.MediaService.Data.PhotoMetadata", null)
+                        .WithMany()
+                        .HasForeignKey("PhotoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CoffeePeek.MediaService.Data.PhotoVariant", b =>

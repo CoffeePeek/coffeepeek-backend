@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Serilog;
 using Serilog.Events;
 
@@ -14,14 +15,30 @@ public static class RequestLoggingExtensions
     {
         app.UseSerilogRequestLogging(options =>
         {
+            // RequestPath can carry opaque identifiers or signed URLs. The archive stores
+            // the rendered message, so do not put raw paths in the request summary.
+            options.MessageTemplate = "HTTP {RequestMethod} {RouteTemplate} responded {StatusCode} in {Elapsed:0.0000} ms";
+            options.EnrichDiagnosticContext = (diagnostic, context) =>
+                diagnostic.Set("RouteTemplate", (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unmatched");
             options.GetLevel = (httpContext, _, ex) =>
             {
+                if (httpContext.Items.ContainsKey("CoffeePeek.ExceptionLogged"))
+                    return LogEventLevel.Verbose;
+
                 if (ex is not null)
                     return LogEventLevel.Error;
 
-                return IsHealthCheckPath(httpContext.Request.Path)
-                    ? LogEventLevel.Verbose
-                    : LogEventLevel.Information;
+                if (IsHealthCheckPath(httpContext.Request.Path))
+                    return LogEventLevel.Verbose;
+
+                if (httpContext.Response.StatusCode >= 500)
+                    return LogEventLevel.Error;
+
+                // Only authorization denials and throttling are useful as routine request
+                // events. Other 4xx responses are expected validation or missing resources.
+                return httpContext.Response.StatusCode is 403 or 429
+                    ? LogEventLevel.Warning
+                    : LogEventLevel.Verbose;
             };
         });
 

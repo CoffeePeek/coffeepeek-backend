@@ -36,3 +36,10 @@ EF migration generated successfully; actual PostgreSQL execution remains a gate.
 Pre-existing NU1903 WebUtilities 8.0.20 warnings remain outside this change.
 
 EF reports no pending model changes. Secret scan passed: 1191 commits, no findings.
+
+Verification after merging main 80da3704 on 2026-11-14: .NET SDK 11.0.100;
+domain 247/247, application 240/240, persistence/controller/generated handlers 9/9,
+all passed without skips. The unpublished migration was regenerated on the current
+parent snapshot and adds only AnalyticsEnabled and AnalyticsPreferenceUpdatedAtUtc.
+EF again reports no pending model changes. No database connection or migration
+execution was performed. Earlier results above remain historical.

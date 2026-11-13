@@ -52,6 +52,8 @@ public sealed class SensitiveDataRedactingEnricher : ILogEventEnricher
                normalized.EndsWith("token", StringComparison.OrdinalIgnoreCase) ||
                normalized.EndsWith("secret", StringComparison.OrdinalIgnoreCase) ||
                normalized.EndsWith("apikey", StringComparison.OrdinalIgnoreCase) ||
+               normalized.EndsWith("signature", StringComparison.OrdinalIgnoreCase) ||
+               normalized.EndsWith("credential", StringComparison.OrdinalIgnoreCase) ||
                normalized.EndsWith("nonce", StringComparison.OrdinalIgnoreCase) ||
                normalized.Equals("authorization", StringComparison.OrdinalIgnoreCase) ||
                normalized.Equals("cookie", StringComparison.OrdinalIgnoreCase) ||

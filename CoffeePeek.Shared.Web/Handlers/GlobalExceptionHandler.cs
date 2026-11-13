@@ -20,19 +20,11 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IWeb
         var traceId = httpContext.TraceIdentifier;
         var statusCode = GetStatusCode(exception);
 
-        if (statusCode < StatusCodes.Status500InternalServerError)
+        if (statusCode >= StatusCodes.Status500InternalServerError)
         {
-            logger.LogWarning(
-                exception,
-                "Client error ({StatusCode}): {Message}. TraceId: {TraceId}",
-                statusCode, exception.Message, traceId);
-        }
-        else
-        {
-            logger.LogError(
-                exception,
-                "Exception occurred: {Message}. TraceId: {TraceId}",
-                exception.Message, traceId);
+            logger.LogError(exception, "Request failed with {StatusCode}. TraceId: {TraceId}",
+                statusCode, traceId);
+            httpContext.Items["CoffeePeek.ExceptionLogged"] = true;
         }
         var errorCode = GetErrorCode(exception);
         var fieldErrors = (exception as ValidationException)?.Errors;
@@ -57,6 +49,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IWeb
 
     private static int GetStatusCode(Exception exception) => exception switch
     {
+        BadHttpRequestException badRequest => badRequest.StatusCode,
         BaseException { StatusCode: not null } be => be.StatusCode.Value,
         NotFoundException => StatusCodes.Status404NotFound,
         UnauthorizedException or UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
@@ -69,6 +62,8 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IWeb
     private static string GetErrorCode(Exception exception) =>
         (exception as BaseException)?.ErrorCode ?? exception switch
         {
+            BadHttpRequestException { StatusCode: StatusCodes.Status408RequestTimeout } => CommonErrorCodes.RequestTimeout,
+            BadHttpRequestException => CommonErrorCodes.ValidationFailed,
             NotFoundException => CommonErrorCodes.NotFound,
             UnauthorizedException or UnauthorizedAccessException => CommonErrorCodes.Unauthorized,
             ValidationException => CommonErrorCodes.ValidationFailed,
@@ -82,6 +77,8 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IWeb
     {
         BaseException be => be.Message,
         _ when environment.IsDevelopment() => exception.Message,
+        BadHttpRequestException { StatusCode: StatusCodes.Status408RequestTimeout } => "The request body was not received in time.",
+        BadHttpRequestException => "Invalid HTTP request.",
         _ => "An unexpected error occurred."
     };
 }

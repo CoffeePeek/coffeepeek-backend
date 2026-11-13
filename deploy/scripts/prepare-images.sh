@@ -21,6 +21,6 @@ else
 fi
 
 echo "==> Preparing migration SDK, photo provisioning image and pinned renderer..."
-docker pull mcr.microsoft.com/dotnet/sdk:10.0
+docker pull mcr.microsoft.com/dotnet/sdk:11.0
 "${COMPOSE[@]}" build minio-init
 "${COMPOSE[@]}" pull checkin-renderer

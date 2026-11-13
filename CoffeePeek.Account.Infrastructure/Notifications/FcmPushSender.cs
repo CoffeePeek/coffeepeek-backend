@@ -46,7 +46,7 @@ public sealed class FcmPushSender(HttpClient http, GoogleCredential credential, 
             }
         });
         using var response = await http.SendAsync(request, ct);
-        if (response.IsSuccessStatusCode) return PushSendResult.Accepted;
+        if (response.IsSuccessStatusCode) return new PushSendResult.Accepted();
         string? code = null;
         try
         {
@@ -59,16 +59,16 @@ public sealed class FcmPushSender(HttpClient http, GoogleCredential credential, 
                         && detail.TryGetProperty("errorCode", out var errorCode)) code = errorCode.GetString();
         }
         catch (JsonException) { }
-        if (code == "UNREGISTERED") return PushSendResult.Unregistered;
+        if (code == "UNREGISTERED") return new PushSendResult.Unregistered();
         if (response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500
             || response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
             || code == "THIRD_PARTY_AUTH_ERROR")
         {
             var retry = response.Headers.RetryAfter?.Delta
                 ?? (response.Headers.RetryAfter?.Date - time.GetUtcNow()) ?? TimeSpan.FromMinutes(5);
-            return new("Retry", retry);
+            return new PushSendResult.Retry(retry);
         }
         // INVALID_ARGUMENT can describe the payload; only UNREGISTERED proves the device token is dead.
-        return new("Rejected");
+        return new PushSendResult.Rejected();
     }
 }

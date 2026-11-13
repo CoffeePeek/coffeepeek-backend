@@ -107,8 +107,8 @@ set -euo pipefail
 printf 'tag=%s|%s\\n' "${IMAGE_TAG:-unset}" "$*" >> "$PHOTO_TEST_EVENT_LOG"
 if [[ "${1:-}" == login ]]; then cat >/dev/null; fi
 if [[ "${PHOTO_FAIL:-}" == app && "$*" == 'compose pull account shops moderation media gateway' ]]; then exit 19; fi
-if [[ "${PHOTO_FAIL:-}" == sdk && "$*" == 'pull mcr.microsoft.com/dotnet/sdk:10.0' ]]; then exit 20; fi
-if [[ "$*" == 'image inspect --format {{.Id}} mcr.microsoft.com/dotnet/sdk:10.0' ]]; then
+if [[ "${PHOTO_FAIL:-}" == sdk && "$*" == 'pull mcr.microsoft.com/dotnet/sdk:11.0' ]]; then exit 20; fi
+if [[ "$*" == 'image inspect --format {{.Id}} mcr.microsoft.com/dotnet/sdk:11.0' ]]; then
   printf 'sha256:%064d\\n' 1
 fi
 if [[ "${1:-}" == run && "$*" == *'bash deploy/scripts/prepare-migrations.sh' ]]; then
@@ -124,9 +124,10 @@ exit 0
 set -euo pipefail
 printf 'tag=%s|dotnet %s\\n' "${IMAGE_TAG:-unset}" "$*" >> "$PHOTO_TEST_EVENT_LOG"
 if [[ "$*" == 'tool restore' && "${PHOTO_FAIL:-}" == tool_restore ]]; then exit 21; fi
+if [[ "$*" == 'ef --version' && "${PHOTO_FAIL:-}" == tool_start ]]; then exit 25; fi
 if [[ "${1:-}" == restore && "${PHOTO_FAIL:-}" == package_restore ]]; then exit 22; fi
 if [[ "${1:-}" == build && "${PHOTO_FAIL:-}" == migration_build ]]; then exit 23; fi
-if [[ "${1:-}" == ef && "$*" != *--no-build* ]]; then exit 24; fi
+if [[ "$*" == 'ef database update '* && "$*" != *--no-build* ]]; then exit 24; fi
 exit 0
 ''')
         self.write_bin("curl", "#!/usr/bin/env bash\nexit 0\n")
@@ -160,15 +161,19 @@ exec "$target" "$@"
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertNotIn(PRIVATE, result.stdout + result.stderr)
         events = self.events()
-        stop = next(i for i, line in enumerate(events) if "|compose stop gateway account shops moderation media" in line)
+        stops = [i for i, line in enumerate(events) if "|compose stop " in line]
+        self.assertEqual(
+            ["compose stop " + service for service in ("gateway", "shops", "moderation", "account", "media")],
+            [events[i].split("|", 1)[1] for i in stops],
+        )
         required = ("|login -u test-user --password-stdin", "|compose pull account shops moderation media gateway",
-                    "|pull mcr.microsoft.com/dotnet/sdk:10.0", "|compose build minio-init", "|compose pull checkin-renderer")
+                    "|pull mcr.microsoft.com/dotnet/sdk:11.0", "|compose build minio-init", "|compose pull checkin-renderer")
         for action in required:
             matches = [i for i, line in enumerate(events) if action in line]
             self.assertEqual(1, len(matches), action)
-            self.assertLess(matches[0], stop)
+            self.assertLess(matches[0], stops[0])
         provision = next(i for i, line in enumerate(events) if "|compose run --rm --no-deps minio-init" in line)
-        self.assertGreater(provision, stop)
+        self.assertGreater(provision, stops[-1])
         self.assertEqual(self.original.replace(b"IMAGE_TAG=dev", ("IMAGE_TAG=" + TAG).encode()), (self.deploy / ".env").read_bytes())
         self.assertTrue(all(line.startswith("tag=" + TAG + "|") for line in events))
         # A later manual update has no override and must continue using the persisted immutable tag.
@@ -193,17 +198,20 @@ exec "$target" "$@"
         result = self.run_script("ci-deploy.sh")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         events = self.events()
-        stop = next(i for i, line in enumerate(events) if "|compose stop " in line)
+        stops = [i for i, line in enumerate(events) if "|compose stop " in line]
         tool = [i for i, line in enumerate(events) if "|dotnet tool restore" in line]
+        tool_start = [i for i, line in enumerate(events) if "|dotnet ef --version" in line]
         restores = [i for i, line in enumerate(events) if "|dotnet restore " in line]
         builds = [i for i, line in enumerate(events) if "|dotnet build " in line]
         migrations = [i for i, line in enumerate(events) if "|dotnet ef database update " in line]
         self.assertEqual(1, len(tool))
+        self.assertEqual(1, len(tool_start))
+        self.assertLess(tool[0], tool_start[0])
         self.assertEqual(4, len(restores))
         self.assertEqual(4, len(builds))
         self.assertEqual(4, len(migrations))
-        self.assertTrue(all(i < stop for i in tool + restores + builds))
-        self.assertTrue(all(i > stop and "--no-build" in events[i] for i in migrations))
+        self.assertTrue(all(i < stops[0] for i in tool_start + restores + builds))
+        self.assertTrue(all(i > stops[-1] and "--no-build" in events[i] for i in migrations))
         self.assertTrue(all("--no-restore -m:1" in events[i] for i in builds))
         self.assertTrue(all("--disable-parallel" in events[i] for i in restores))
         for startup in ("Account", "Shops", "Moderation", "Media"):
@@ -223,14 +231,14 @@ exec "$target" "$@"
         self.assertNotIn(PRIVATE, result.stdout + result.stderr + "\n".join(events))
 
     def test_migration_preparation_failure_never_stops_writers_applies_migrations_or_persists_tag(self):
-        for failure in ("tool_restore", "package_restore", "migration_build"):
+        for failure in ("tool_restore", "tool_start", "package_restore", "migration_build"):
             with self.subTest(failure=failure):
                 path = self.deploy / "docker.log"
                 if path.exists(): path.unlink()
                 result = self.run_script("ci-deploy.sh", PHOTO_FAIL=failure)
                 self.assertNotEqual(0, result.returncode)
                 self.assertFalse(any("|compose stop " in line or "|compose up " in line or
-                                     "apply-migrations.sh" in line or "|dotnet ef " in line for line in self.events()))
+                                     "apply-migrations.sh" in line or "|dotnet ef database update " in line for line in self.events()))
                 self.assertEqual(self.original, (self.deploy / ".env").read_bytes())
                 self.assertNotIn(PRIVATE, result.stdout + result.stderr)
 

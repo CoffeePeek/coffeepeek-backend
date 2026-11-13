@@ -3,8 +3,8 @@ using CoffeePeek.Shared.Auth.Extensions;
 using CoffeePeek.Shared.Web;
 using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Handlers;
-using CoffeePeek.Shared.Web.Sentry;
 using CoffeePeek.ShopsService.Handlers;
+using Microsoft.AspNetCore.Mvc.Controllers;
 
 namespace CoffeePeek.ShopsService;
 
@@ -15,6 +15,14 @@ public static class DependencyInjection
         services.AddOpenApi(options =>
         {
             options.AddDocumentTransformer<BearerSecurityTransformer>();
+            // ASP.NET Core 10.0.5 does not infer controller operation deprecation from Obsolete.
+            options.AddOperationTransformer((operation, context, _) =>
+            {
+                if (context.Description.ActionDescriptor is ControllerActionDescriptor action &&
+                    action.MethodInfo.IsDefined(typeof(ObsoleteAttribute), inherit: true))
+                    operation.Deprecated = true;
+                return Task.CompletedTask;
+            });
         });
         
         services.AddControllersModule();
@@ -29,8 +37,10 @@ public static class DependencyInjection
                     return previous(context);
                 var errors = context.ModelState.Where(e => e.Value?.Errors.Count > 0).ToDictionary(e => e.Key,
                     e => e.Value!.Errors.Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "Invalid value." : error.ErrorMessage).ToArray());
+                var code = context.ActionDescriptor is ControllerActionDescriptor { ControllerName: "SavedCollections" }
+                    ? "INVALID_COLLECTION" : "INVALID_FILTER";
                 return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new CoffeePeek.Shared.Kernel.Response.ErrorResponse(
-                    "Invalid request.", "INVALID_FILTER", errors) { StatusCode = 400 });
+                    "Invalid request.", code, errors) { StatusCode = 400 });
             };
         });
         services.AddOptions<CoffeePeek.Shared.Kernel.Options.CoffeeImportAuthOptions>()
@@ -59,7 +69,6 @@ public static class DependencyInjection
     public static IWebHostBuilder ConfigureWebhost(this IWebHostBuilder builder)
     {
         builder.ConfigureEnvironment();
-        builder.UseCoffeePeekSentry();
 
         return builder;
     }

@@ -127,6 +127,7 @@ public sealed class MenuOcrJobStore(ShopsDbContext db, IApplyShopMenuService app
         }
 
         var menu = await db.ShopMenus.Include(m => m.Photos).Include(m => m.Items)
+            .AsSingleQuery()
             .SingleAsync(m => m.Id == menuId, ct);
         if (!job.Matches(menu))
         {

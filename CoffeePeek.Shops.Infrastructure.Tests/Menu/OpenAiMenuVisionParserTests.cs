@@ -20,8 +20,7 @@ public class OpenAiMenuVisionParserTests
 
         var result = await parser.ParseAsync([new MenuVisionPhoto([1], "image/jpeg")]);
 
-        result.Success.Should().BeFalse();
-        result.Error.Should().Contain("API key");
+        Assert.IsType<MenuVisionFailure>(result.Value).Error.Should().Contain("API key");
         factory.Verify(f => f.CreateClient(It.IsAny<string>()), Times.Never);
     }
 
@@ -64,10 +63,10 @@ public class OpenAiMenuVisionParserTests
 
         var result = await parser.ParseAsync([new MenuVisionPhoto([1, 2, 3], "image/jpeg")]);
 
-        result.Success.Should().BeTrue();
-        result.Drinks.Should().ContainSingle();
-        result.Drinks[0].RawName.Should().Be("Cappuccino");
-        result.Drinks[0].Price.Should().Be(6.5m);
+        var drinks = Assert.IsType<MenuVisionParsed>(result.Value).Drinks;
+        drinks.Should().ContainSingle();
+        drinks[0].RawName.Should().Be("Cappuccino");
+        drinks[0].Price.Should().Be(6.5m);
         captured.Should().NotBeNull();
         captured!.RequestUri!.AbsoluteUri.Should().Be($"{baseUrl.TrimEnd('/')}/chat/completions");
         captured.Headers.Authorization!.Scheme.Should().Be("Bearer");

@@ -2,7 +2,7 @@
 
 CoffeePeek is a platform for discovering specialty coffee shops: search and map, check-ins, owner
 tools, and a moderation pipeline for user suggestions and bulk imports (OSM, files).
-This repository is the **backend only** — a set of .NET 10 microservices behind a YARP gateway.
+This repository is the **backend only** — a set of .NET 11 microservices behind a YARP gateway.
 
 ## Contents
 1. [Architecture](#architecture)
@@ -41,13 +41,13 @@ replies with `ModerationShopApproveCompleteResponse`; Account updates the submit
 
 | Concern | Technology |
 |---|---|
-| Runtime | .NET 10, C# 14 |
+| Runtime | .NET 11, C# 15 |
 | CQRS / messaging | Wolverine 6 + RabbitMQ, PostgreSQL outbox/inbox |
 | Data | EF Core 10 + Npgsql, PostgreSQL 17 |
 | Caching | Redis (StackExchange.Redis) |
 | Gateway | YARP, ASP.NET Core rate limiting, Scalar |
 | Local orchestration | .NET Aspire 13 |
-| Observability | Serilog, OpenTelemetry, Sentry |
+| Observability | Serilog operational logs, OpenTelemetry |
 | Storage | MinIO |
 | External APIs | Google Sign-In, Resend (email), OpenAI (menu vision), Yandex Geocoder, Google Places, OSM Overpass |
 | Tests | xUnit v3, FluentAssertions, Moq |
@@ -80,7 +80,7 @@ The folder-name typos `CoffePeek.*`, `Shops.Persistance` and `CoffeeShop.Moderat
 ## Getting Started
 
 ### Prerequisites
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - Docker Engine or Docker Desktop
 - Rider, Visual Studio or VS Code with C# Dev Kit
 
@@ -90,6 +90,13 @@ cd CoffeePeek-NET
 dotnet restore CoffeePeek.slnx
 dotnet tool restore                 # repository-pinned dotnet-ef for migrations
 dotnet build CoffeePeek.slnx
+```
+
+CoffeePeek builds with .NET 11 Runtime Async (preview) by default. To compare with the
+compiler-generated async state machines, build and test with `EnableRuntimeAsync=false`.
+
+```bash
+dotnet test CoffeePeek.Backend.ci.slnf -c Release --artifacts-path artifacts -p:EnableRuntimeAsync=false
 ```
 
 ### Option 1 — Dev infrastructure and services on the host (recommended)
@@ -135,8 +142,28 @@ its scripts also supply the connection strings and other required settings.
 - **Gateway secret.** `GatewayAuth:SecretKey` must be identical in the gateway and every service. The key committed
   in `appsettings.json` is a public development value and is **rejected outside the Development environment**.
 - **JWT secret.** Account issues tokens and Gateway validates them. Both must use the same `JWTOptions:SecretKey`.
-- Optional integrations: `OpenAiOptions` (menu parsing), `YandexApiOptions` (geocoding), `GooglePlaces`
-  (import status checks), `Sentry:Dsn`. See `deploy/.env.example` for the full production variable list.
+- **Session lifetime.** `JWTOptions:RefreshTokenLifetimeDays` defaults to **90 days** without a successful
+  refresh. Each refresh rotates the token and renews this inactivity window, capped by the fixed session
+  deadline: **365 days** from login (`JWTOptions:RefreshTokenAbsoluteLifetimeDays`). Cookie expiry and
+  native `refreshTokenExpiresAt` reflect this cap. Expired tokens return 401 for that client without revoking
+  other devices. Reuse of a revoked, unexpired token retains the existing account-wide revocation behavior.
+  Production variables are `JWT_REFRESH_TOKEN_DAYS=90` and `JWT_REFRESH_TOKEN_ABSOLUTE_DAYS=365`;
+  update existing environment overrides when deploying. Apply the Account migration before starting the
+  new version. Legacy tokens retain their existing expiry until the next successful refresh; expired tokens
+  are not revived. Their absolute deadline is backfilled as token creation time + 365 days because the
+  original login time was not stored across rotations. New sessions preserve the login deadline throughout.
+- **Yandex geocoding.** Shops and Moderation both require `YandexApiOptions:ApiKey`; production Compose supplies
+  the existing `YANDEX_GEOCODER_API_KEY` to both services. For local development, configure
+  `YandexApiOptions__ApiKey` in `dev/dev.local.env` or set the option in each host's user secrets.
+  Admin/owner profile PUTs geocode a changed address or city before saving, replacing the submitted pin with
+  Yandex coordinates. The geocoding query combines the selected city's name with the street/house address;
+  the stored address stays unchanged. No match returns 400; a network failure returns 503; neither saves a partial profile.
+  Updating coordinates for an unchanged address remains supported without geocoding. Moderation edits queue
+  geocoding through the transactional outbox; refresh the suggestion after processing to see validated coordinates.
+  Moderation resolves the current city through Shops and rejects results if either the city or street has changed.
+  Previously saved incorrect coordinates are not automatically backfilled by this change.
+- Optional integrations: `OpenAiOptions` (menu parsing), `GooglePlaces`
+  (import status checks). See `deploy/.env.example` for the full production variable list.
 - Install local secret checks once per checkout: `python dev/security/scan_secrets.py install --hooks`.
   They check staged changes before commit and history before push. CI runs the same scanner and blocks
   image publishing on new findings. See [secret handling and the completed exposure review](docs/security/secrets.md).
@@ -176,6 +203,8 @@ public static class UpdateModerationCoffeeShopStatusHandler
 Each service owns its database and migration history. Apply pending migrations before starting services;
 `dev/migrate-and-seed.sh` handles local databases and deployment scripts handle production. Service startup
 does not apply them. Preserve historical EF migrations and model snapshots for fresh installs and upgrades.
+
+The persistence stack and `dotnet-ef` use EF Core 10 while the Npgsql provider for EF Core 11 is in prerelease.
 
 ```bash
 make mig-acc n=MigrationName     # add migration — Account
@@ -224,10 +253,19 @@ integration and fault gates use PostgreSQL, RabbitMQ, Redis and MinIO.
 
 ## API
 
+Business ownership: authenticated users submit claims for coffee shops and roasters; administrators approve,
+reject or revoke access. Owners edit only their assigned profiles, with changes published immediately.
+See [ownership API and local smoke test](docs/business-ownership-api.md). Apply the Shops migration
+`20261028141439_AddBusinessOwnershipClaims` before deploying the updated Shops service and Gateway.
+
 Transactional account emails use [published Resend templates](docs/account-email-templates.md).
 Publish the required templates before deploying AccountService.
 
 With the dev scripts, interactive documentation for all services is at `http://localhost:8080/scalar`.
+
+Shop search uses `POST /api/v1/coffee-shops/search`. The legacy `GET /api/CoffeeShops` is deprecated
+and limited to check-in selection (`q`, `city`, `page`, `pageSize`). Its removal is tracked as
+[API-001](docs/api-deprecations.md#api-001). The unused `POST /api/v1/discovery/search` has been removed.
 
 Main route groups through the gateway:
 
@@ -235,13 +273,17 @@ Main route groups through the gateway:
 |---|---|
 | `/api/Users/*`, `/api/Tokens/*` | Account; [profiles and follows](docs/api/profiles.md) |
 | `/api/v1/me/notifications/*`, `/api/admin/notifications/*` | Account; [device push notifications](docs/api/push-notifications.md) |
-| `/api/CoffeeShops/*`, `/api/Map/*`, `/api/Catalogs/*`, `/api/v1/check-ins/*`, `/api/v1/profiles/*`, `/api/menu/*`, `/api/roasters/*`, `/api/owner/*`, `/api/public/stats` | Shops |
+| `/api/CoffeeShops/*`, `/api/Map/*`, `/api/Catalogs/*`, `/api/v1/check-ins/*`, `/api/v1/profiles/*`, `/api/v1/shelf/*` ([coffee shelf](docs/api/shelf-client.md)), `/api/menu/*`, `/api/roasters/*`, `/api/owner/*`, `/api/public/stats` | Shops |
 | `/api/ModerationShops/*`, `/api/v1/moderation/check-ins/*`, `/api/ModerationRoasters/*`, `/api/ShopChangeRequests/*`, `/api/ShopIssueReports/*` | Moderation |
 | `/api/Photos/*` | Media |
 | `/api/admin/*` | Admin tools (Moderator/Admin roles) |
 | `/download/*`, `/api/v1/app-downloads`, `/api/v1/app-version` | App download links, update policy |
 
 Every service exposes `/health`. Gateway, Account, Shops and Moderation also expose `/alive`; Media does not.
+
+Operational logs from all five services are retained for seven days outside the source checkout (in a shared
+Docker volume in production). Admins can filter and export them through `GET /api/admin/logs` and
+`GET /api/admin/logs/export`; see [the operational log API](docs/api/admin-operational-logs.md).
 
 ## Deployment
 
@@ -257,6 +299,10 @@ deploy/scripts/update.sh              # subsequent updates
 
 `deploy/scripts/ensure-secrets.sh` (run by both scripts) generates missing secrets such as `GATEWAY_AUTH_SECRET` and
 `ACCOUNT_DELETION_TOKEN_PEPPER` without overwriting existing values. Containers run as a non-root user.
+
+Each web service has a separate Docker volume for its ASP.NET Core Data Protection keys.
+The deployment scripts generate `DATA_PROTECTION_CERTIFICATE` in `deploy/.env` to encrypt the keys.
+Keep `deploy/.env` private. Back up the certificate separately from the key volumes and retain both for restores.
 
 Client IPs follow Caddy → Gateway → AccountService. The dedicated `proxy` network gives Caddy and
 Gateway fixed addresses; network-specific aliases keep both hops on that network. Each .NET host

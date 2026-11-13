@@ -7,6 +7,7 @@ using CoffeePeek.Shops.Domain.Aggregates.CoffeeZoneAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate;
 using CoffeePeek.Shops.Domain.Entities;
+using CoffeePeek.Shops.Domain.Aggregates.OwnershipAggregate;
 using CoffeePeek.Shared.Domain.PublicAddresses;
 using CoffeePeek.Shops.Application.PublicAddresses;
 using CoffeePeek.Shops.Application.Observability;
@@ -23,9 +24,16 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
     IPublicAddressOwnerWriter? addressOwners = null) : DbContext(options)
 {
     internal IPublicAddressOwnerWriter AddressOwners { get; } = addressOwners ?? new PublicAddressOwnerWriter();
+    public DbSet<BusinessOwnershipClaim> BusinessOwnershipClaims => Set<BusinessOwnershipClaim>();
+    public DbSet<BusinessOwnershipChange> BusinessOwnershipChanges => Set<BusinessOwnershipChange>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct> CoffeeProducts => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeFilterValue> CoffeeFilterValues => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeFilterValue>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.DiscoveryFavorite> DiscoveryFavorites => Set<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.DiscoveryFavorite>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.FavoriteCollection> FavoriteCollections => Set<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.FavoriteCollection>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollection> SavedCollections => Set<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollection>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionPreference> SavedCollectionPreferences => Set<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionPreference>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionCoverUse> SavedCollectionCoverUses => Set<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionCoverUse>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.ShelfAggregate.ShelfProfilePreference> ShelfProfilePreferences => Set<CoffeePeek.Shops.Domain.Aggregates.ShelfAggregate.ShelfProfilePreference>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.Country> Countries => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.Country>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProductSource> CoffeeProductSources => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProductSource>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeImportRun> CoffeeImportRuns => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeImportRun>();
@@ -46,6 +54,9 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
         var profileRevisionChanged = ChangeTracker.Entries<CoffeeShop>().Any(entry =>
             entry.State == EntityState.Modified &&
             entry.Property(nameof(CoffeeShop.ProfileRevision)).IsModified);
+        var ownershipOrRoasterChanged = ChangeTracker.Entries<BusinessOwnershipClaim>().Any(entry =>
+            entry.State == EntityState.Modified) || ChangeTracker.Entries<Roaster>().Any(entry =>
+            entry.State == EntityState.Modified && entry.Property(nameof(Roaster.ProfileRevision)).IsModified);
         var ownerChanges = PublicAddressesEnabled && ChangeTracker.Entries().Any(e =>
             (e.Entity is IPublicSlugOwner && e.State == EntityState.Added && e.Entity is not CoffeeZone) ||
             PublicAddressWriter.IsNewlyPublished(e));
@@ -61,12 +72,18 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
                 return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
             }, cancellationToken);
         }
-        catch (DbUpdateConcurrencyException) when (profileRevisionChanged)
+        catch (DbUpdateConcurrencyException) when (profileRevisionChanged || ownershipOrRoasterChanged)
         {
             // Do not retain the EF exception as InnerException: the global Wolverine retry
             // predicate walks the exception chain and would retry the stale profile write.
             ShopsTelemetry.ProfileWriteConflict();
-            throw new ConflictException("Shop profile changed; reload and retry.", statusCode: 409);
+            throw new ConflictException("Profile or ownership changed; reload and retry.", statusCode: 409);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+                   { SqlState: PostgresErrorCodes.UniqueViolation,
+                     ConstraintName: "IX_BusinessOwnershipClaims_PendingApplicant" })
+        {
+            throw new ConflictException("You already have a pending ownership claim for this business.", statusCode: 409);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
                    { SqlState: PostgresErrorCodes.UniqueViolation,
@@ -99,6 +116,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
 
     public virtual DbSet<CoffeePeek.Shops.Domain.Aggregates.ReviewAggregate.ReviewReport> ReviewReports { get; set; }
     public virtual DbSet<CheckIn> CheckIns { get; set; }
+    public DbSet<Domain.Aggregates.ShelfAggregate.ShelfBag> ShelfBags => Set<Domain.Aggregates.ShelfAggregate.ShelfBag>();
     public DbSet<Domain.Aggregates.CheckInAggregate.CheckInPhoto> CheckInPhotos => Set<Domain.Aggregates.CheckInAggregate.CheckInPhoto>();
     public DbSet<Community.CheckInPhotoVariantManifest> CheckInPhotoVariantManifests => Set<Community.CheckInPhotoVariantManifest>();
     public virtual DbSet<Domain.Aggregates.CheckInAggregate.CheckInHelpfulVote> CheckInHelpfulVotes { get; set; }
@@ -134,6 +152,12 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         CoffeeCatalogConfiguration.Configure(modelBuilder);
+        modelBuilder.ApplyConfiguration(new FavoriteCollectionConfiguration());
+        modelBuilder.ApplyConfiguration(new FavoriteCollectionItemConfiguration());
+        modelBuilder.ApplyConfiguration(new SavedCollectionConfiguration());
+        modelBuilder.ApplyConfiguration(new SavedCollectionItemConfiguration());
+        modelBuilder.ApplyConfiguration(new SavedCollectionPreferenceConfiguration());
+        modelBuilder.ApplyConfiguration(new SavedCollectionCoverUseConfiguration());
         modelBuilder.HasPostgresExtension("pg_trgm");
         PublicSlugConfiguration.Configure(modelBuilder.Entity<ShopTag>(), "ShopTags", "PublicSlug");
         PublicSlugConfiguration.Configure(modelBuilder.Entity<BrewMethod>(), "BrewMethods");
@@ -153,9 +177,13 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
         modelBuilder.ApplyConfiguration(new CheckInPhotoVariantManifestConfiguration());
         modelBuilder.ApplyConfiguration(new AppliedShopChangeRequestConfiguration());
         modelBuilder.ApplyConfiguration(new RoasterConfiguration());
+        modelBuilder.ApplyConfiguration(new BusinessOwnershipClaimConfiguration());
+        modelBuilder.ApplyConfiguration(new BusinessOwnershipChangeConfiguration());
         modelBuilder.ApplyConfiguration(new RoasterPhotoConfiguration());
         modelBuilder.ApplyConfiguration(new ShopTagConfiguration());
         modelBuilder.ApplyConfiguration(new ReviewReportConfiguration());
+        modelBuilder.ApplyConfiguration(new ShelfBagConfiguration());
+        modelBuilder.ApplyConfiguration(new ShelfProfilePreferenceConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeShopTagConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeDrinkDefinitionConfiguration());
         modelBuilder.ApplyConfiguration(new ShopMenuConfiguration());
@@ -194,6 +222,8 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
             entity.HasIndex(c => new { c.UserId, c.Kind, c.CoffeeProductId });
             entity.Property(c => c.BrewMethodCode).HasMaxLength(100);
             entity.Property(c => c.BeanNameSnapshot).HasMaxLength(250);
+            entity.Property(c => c.RoasterNameSnapshot).HasMaxLength(250);
+            entity.HasIndex(c => new { c.UserId, c.ShelfBagId }).HasFilter("\"ShelfBagId\" IS NOT NULL");
             entity.Property(c => c.DoseGrams).HasPrecision(8, 2);
 
             entity.Property(c => c.Note).IsRequired().HasMaxLength(BusinessConstants.MaxCheckInNoteLength);
@@ -203,6 +233,10 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
             entity.Property(c => c.ModerationState).HasDefaultValue(Domain.Aggregates.CheckInAggregate.CheckInModerationState.NotSubmitted);
             entity.Property(c => c.RowVersion).IsConcurrencyToken();
             entity.Ignore(c => c.IsPubliclyVisible);
+            entity.Ignore(c => c.CountsForLeaderboard);
+            entity.Ignore(c => c.LeaderboardStatus);
+            entity.Property(c => c.LeaderboardVersion).HasDefaultValue(1L);
+            entity.Property(c => c.LeaderboardGeoStatus).HasMaxLength(40).HasDefaultValue("MissingLocation");
             entity.HasIndex(c => new { c.Visibility, c.ModerationState, c.CreatedAtUtc, c.Id });
             entity.HasIndex(c => new { c.FirstPublishedAtUtc, c.Id }).IsDescending()
                 .HasFilter("\"DeletedAtUtc\" IS NULL AND \"Visibility\" = 1 AND \"ModerationState\" = 2 AND \"ApprovedRevision\" = \"ContentRevision\" AND \"FirstPublishedAtUtc\" IS NOT NULL");
@@ -214,25 +248,27 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
             entity.HasMany(c => c.ShopPhotos).WithOne().HasForeignKey(p => p.CanonicalCheckInId);
             entity.Navigation(c => c.ShopPhotos).HasField("_shopPhotos")
                 .UsePropertyAccessMode(PropertyAccessMode.Field);
-            entity.ToTable("CanonicalCheckIns", t => t.HasCheckConstraint("CK_CanonicalCheckIns_CompleteContent",
+            entity.ToTable("CheckIns", t => t.HasCheckConstraint("CK_CheckIns_CompleteContent",
                 "\"Note\" IS NOT NULL AND length(btrim(\"Note\")) <= 1000 AND " +
                 "((\"Rating_Place\" IS NULL AND \"Rating_Service\" IS NULL AND \"Rating_Coffee\" IS NULL AND \"Rating_AverageRating\" IS NULL) OR " +
                 "(\"Rating_Place\" IS NOT NULL AND \"Rating_Service\" IS NOT NULL AND \"Rating_Coffee\" IS NOT NULL AND \"Rating_AverageRating\" IS NOT NULL AND " +
                 "\"Rating_Place\" BETWEEN 1 AND 5 AND \"Rating_Service\" BETWEEN 1 AND 5 AND \"Rating_Coffee\" BETWEEN 1 AND 5))"));
-            entity.ToTable("CanonicalCheckIns", t => t.HasCheckConstraint("CK_CanonicalCheckIns_Visibility", "\"Visibility\" IN (0, 1)"));
-            entity.ToTable("CanonicalCheckIns", t => t.HasCheckConstraint("CK_CanonicalCheckIns_KindShape",
+            entity.ToTable("CheckIns", t => t.HasCheckConstraint("CK_CheckIns_Visibility", "\"Visibility\" IN (0, 1)"));
+            entity.ToTable("CheckIns", t => t.HasCheckConstraint("CK_CheckIns_KindShape",
                 "(\"Kind\" = 0 AND \"ShopId\" IS NOT NULL AND \"PreparedOn\" IS NULL AND " +
                 "\"BrewMethodCode\" IS NULL AND \"CoffeeProductId\" IS NULL AND \"BeanNameSnapshot\" IS NULL AND " +
                 "\"DoseGrams\" IS NULL AND \"BrewDurationSeconds\" IS NULL AND \"TasteScore\" IS NULL) OR " +
                 "(\"Kind\" = 1 AND \"ShopId\" IS NULL AND \"PreparedOn\" IS NOT NULL AND " +
                 "\"Rating_Place\" IS NULL AND \"Rating_Service\" IS NULL AND \"Rating_Coffee\" IS NULL AND " +
                 "\"Rating_AverageRating\" IS NULL)"));
-            entity.ToTable("CanonicalCheckIns", t => t.HasCheckConstraint("CK_CanonicalCheckIns_HomeDetails",
+            entity.ToTable("CheckIns", t => t.HasCheckConstraint("CK_CheckIns_HomeDetails",
                 "(\"BrewMethodCode\" IS NULL OR length(\"BrewMethodCode\") BETWEEN 1 AND 100) AND " +
                 "(\"CoffeeProductId\" IS NULL OR \"BeanNameSnapshot\" IS NOT NULL AND length(btrim(\"BeanNameSnapshot\")) > 0) AND " +
                 "(\"DoseGrams\" IS NULL OR \"DoseGrams\" > 0 AND \"DoseGrams\" <= 10000) AND " +
                 "(\"BrewDurationSeconds\" IS NULL OR \"BrewDurationSeconds\" BETWEEN 1 AND 604800) AND " +
                 "(\"TasteScore\" IS NULL OR \"TasteScore\" BETWEEN 1 AND 5)"));
+            entity.ToTable("CheckIns", t => t.HasCheckConstraint("CK_CheckIns_HomeBeanSource",
+                "\"Kind\" = 1 OR (\"ShelfBagId\" IS NULL AND \"RoasterNameSnapshot\" IS NULL)"));
 
             // Foreign keys without navigation properties (DDD aggregate separation)
             entity.HasOne<CoffeeShop>()

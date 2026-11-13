@@ -1,7 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
     </PropertyGroup>
@@ -11,9 +10,8 @@
         <PackageReference Include="Asp.Versioning.Mvc.ApiExplorer"  />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
         <PackageReference Include="Microsoft.OpenApi" />
-        <PackageReference Include="Sentry.AspNetCore" />
-        <PackageReference Include="Sentry.Serilog" />
         <PackageReference Include="Serilog.Sinks.Console" />
+        <PackageReference Include="Serilog.Sinks.File" />
         <PackageReference Include="Serilog.AspNetCore" />
     </ItemGroup>
 

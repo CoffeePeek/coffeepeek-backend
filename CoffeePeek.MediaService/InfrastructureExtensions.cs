@@ -12,7 +12,8 @@ using CoffeePeek.Shared.Persistence.Data;
 using CoffeePeek.Shared.Persistence.Extensions;
 using CoffeePeek.Shared.Web;
 using CoffeePeek.Shared.Web.Handlers;
-using CoffeePeek.Shared.Web.Sentry;
+using CoffeePeek.Shared.Web.Extensions;
+using CoffeePeek.Shared.Web.Logging;
 using System.Text.Json.Serialization;
 using CoffePeek.ServiceDefaults;
 using CoffeePeek.MediaService.Services.Variants;
@@ -27,7 +28,8 @@ public static class InfrastructureExtensions
     public static WebApplicationBuilder AddApplication(this WebApplicationBuilder builder)
     {
         // OpenTelemetry owns HTTP tracing; its filters/suppression protect signed storage/renderer URLs.
-        builder.WebHost.UseCoffeePeekSentry(options => options.DisableSentryHttpMessageHandler = true);
+        builder.AddServiceDataProtection("media");
+        builder.AddSerilogLogging("media");
         builder.ConfigureOpenTelemetry();
         var services = builder.Services;
 
@@ -72,6 +74,11 @@ public static class InfrastructureExtensions
         services.AddScoped<IPhotoRepository, PhotoRepository>();
         services.AddScoped<ClaimCheckInPhotosHandler>();
         services.AddScoped<ClaimShopPhotosHandler>();
+        services.AddScoped<ClaimShelfBagPhotoHandler>();
+        services.AddScoped<ClaimCollectionCoverHandler>();
+        services.AddScoped<CollectionCoverCleanup>();
+        services.AddHostedService<CollectionCoverCleanupWorker>();
+        services.AddScoped<CopyShelfBagCardHandler>();
 
         services.AddOptions<MediaPublicUrlOptions>()
             .BindConfiguration(nameof(MediaPublicUrlOptions));
@@ -89,6 +96,14 @@ public static class InfrastructureExtensions
         services.AddScoped<PhotoBackfillInspector>();
         services.AddScoped<PhotoBackfillRuns>();
         services.AddServiceDiscovery();
+        services.AddHttpClient<ICollectionCoverReferenceLookup, CollectionCoverReferenceLookup>(http =>
+            {
+                http.BaseAddress = new Uri($"http://{AppResources.ShopsService}");
+                http.Timeout = TimeSpan.FromSeconds(20);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers()
+            .AddServiceDiscovery();
         services.AddHttpClient<IPhotoBackfillCandidateSource, PhotoBackfillCandidateClient>(http =>
             {
                 http.BaseAddress = new Uri($"http://{AppResources.ShopsService}");

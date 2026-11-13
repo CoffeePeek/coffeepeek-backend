@@ -69,6 +69,13 @@ public class MinIOStorageService : IStorageService, IDisposable
         return new PresignedPhotoMetaData(url, storageKey);
     }
 
+    public Task MarkAsTemporary(string storageKey, BucketType bucketType, CancellationToken ct = default) =>
+        _internalClient.SetObjectTagsAsync(new SetObjectTagsArgs().WithBucket(GetBucketName(bucketType))
+            .WithObject(storageKey).WithTagging(Tagging.GetObjectTags(new Dictionary<string, string>
+            {
+                [IsPermanentTag] = "false"
+            })), ct);
+
     public async Task MarkAsPermanent(string storageKey, BucketType bucketType, CancellationToken ct = default)
     {
         var tags = new Dictionary<string, string>
@@ -155,7 +162,7 @@ public class MinIOStorageService : IStorageService, IDisposable
         BucketType sourceBucket = BucketType.Shop)
     {
         await EnsureCheckInBucketPrivateAsync(ct);
-        var target = await CopyVerifiedCheckInObjectAsync(key, photoId, sourceBucket, ct);
+        var target = await CopyVerifiedCheckInObjectAsync(key, $"check-ins/{photoId:N}{Path.GetExtension(key)}", sourceBucket, ct);
         await MarkAsPermanent(target, BucketType.CheckIn, ct);
         if (sourceBucket == BucketType.CheckIn && key == target) return target;
         if (sourceBucket == BucketType.Shop) await DenyOldObjectAsync(key, ct);
@@ -165,10 +172,28 @@ public class MinIOStorageService : IStorageService, IDisposable
         return target;
     }
 
-    private async Task<string> CopyVerifiedCheckInObjectAsync(string key, Guid photoId, BucketType sourceBucket, CancellationToken ct)
+    public async Task<string> SealShelfBagObjectAsync(string key, Guid photoId, CancellationToken ct = default)
     {
-        // A photo-owned destination survives a failed DB save and a retry with a new visit ID.
-        var target = $"check-ins/{photoId:N}{Path.GetExtension(key)}";
+        await EnsureCheckInBucketPrivateAsync(ct);
+        // The presigned upload URL stays writable for its lifetime; validate and serve only this private copy.
+        var target = await CopyVerifiedCheckInObjectAsync(key, ShelfBagPhotoStorageKey.Sealed(photoId, key), BucketType.CheckIn, ct);
+        await MarkAsPermanent(target, BucketType.CheckIn, ct);
+        if (key != target) await Delete(key, BucketType.CheckIn, ct);
+        return target;
+    }
+
+    public async Task<string> SealCollectionCoverObjectAsync(string key, Guid photoId, CancellationToken ct = default)
+    {
+        await EnsureCheckInBucketPrivateAsync(ct);
+        var target = await CopyVerifiedCheckInObjectAsync(key, CollectionCoverPhotoStorageKey.Sealed(photoId, key), BucketType.CheckIn, ct);
+        await MarkAsTemporary(target, BucketType.CheckIn, ct);
+        if (key != target) await Delete(key, BucketType.CheckIn, ct);
+        return target;
+    }
+
+    private async Task<string> CopyVerifiedCheckInObjectAsync(string key, string target, BucketType sourceBucket, CancellationToken ct)
+    {
+        // A photo-owned destination survives a failed DB save and a retry with a new parent ID.
         // Live uploads may still change; keep their first private copy.
         if (await GetObjectSize(target, BucketType.CheckIn, ct) != null) return target;
         var sourceSize = await GetObjectSize(key, sourceBucket, ct)

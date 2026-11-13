@@ -49,8 +49,11 @@
         "helpfulCount": 0,
         "isHelpfulByCurrentUser": false,
         "drinkPhotoUrl": "/api/v1/check-ins/33333333-3333-4333-8333-333333333333/photos/77777777-7777-4777-8777-777777777777",
+        "shelfBagPhotoUrl": null,
         "kind": "Shop",
-        "home": null
+        "home": null,
+        "countsForLeaderboard": false,
+        "leaderboardStatus": "AwaitingApproval"
       },
       {
         "id": "55555555-5555-4555-8555-555555555555",
@@ -90,8 +93,11 @@
         "helpfulCount": 0,
         "isHelpfulByCurrentUser": false,
         "drinkPhotoUrl": null,
+        "shelfBagPhotoUrl": null,
         "kind": "Shop",
-        "home": null
+        "home": null,
+        "countsForLeaderboard": false,
+        "leaderboardStatus": "Private"
       },
       {
         "id": "44444444-4444-4444-8444-444444444444",
@@ -131,8 +137,11 @@
         "helpfulCount": 2,
         "isHelpfulByCurrentUser": false,
         "drinkPhotoUrl": null,
+        "shelfBagPhotoUrl": null,
         "kind": "Shop",
-        "home": null
+        "home": null,
+        "countsForLeaderboard": false,
+        "leaderboardStatus": "MissingLocation"
       }
     ],
     "totalCount": 3

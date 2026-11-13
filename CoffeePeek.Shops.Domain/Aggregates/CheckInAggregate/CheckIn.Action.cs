@@ -11,7 +11,7 @@ public partial class CheckIn
         ArgumentNullException.ThrowIfNull(photos);
         var additions = photos.ToArray();
         if (additions.Length == 0) return;
-        if (_shopPhotos.Count(p => p.Id != DrinkPhotoId) + additions.Length > BusinessConstants.MaxCheckInPhotos
+        if (_shopPhotos.Count(p => p.Id != DrinkPhotoId && p.Id != ShelfBagPhotoId) + additions.Length > BusinessConstants.MaxCheckInPhotos
             || additions.Any(p => p == null || p.OwnerId != UserId
                 || p.CanonicalCheckInId != Guid.Empty && p.CanonicalCheckInId != Id))
             throw new DomainException("Check-in photos must belong to the author and cannot be shared or exceed five.");
@@ -30,7 +30,7 @@ public partial class CheckIn
     {
         EnsureNotDeleted();
         ArgumentNullException.ThrowIfNull(photo);
-        if (DrinkPhotoId != null || _shopPhotos.Count == 0 || photo.OwnerId != UserId
+        if (DrinkPhotoId != null || _shopPhotos.Count(p => p.Id != ShelfBagPhotoId) == 0 || photo.OwnerId != UserId
             || photo.CanonicalCheckInId != Guid.Empty && photo.CanonicalCheckInId != Id
             || !string.Equals(photo.ContentType, "image/png", StringComparison.OrdinalIgnoreCase)
             || _shopPhotos.Any(p => p.Id == photo.Id || p.StorageKey == photo.StorageKey))
@@ -98,7 +98,7 @@ public partial class CheckIn
     }
 
     public bool ApplyModerationDecision(int revision, Guid submissionId, long sequence,
-        CheckInModerationState state, string? reason, DateTime decidedAt)
+        CheckInModerationState state, string? reason, DateTime decidedAt, bool? leaderboardOverride = null)
     {
         if (DeletedAtUtc != null || Visibility != CheckInVisibility.Public
             || revision != ContentRevision || submissionId == Guid.Empty || sequence <= ModerationDecisionSequence
@@ -110,6 +110,8 @@ public partial class CheckIn
         ModerationState = state;
         ApprovedRevision = state == CheckInModerationState.Approved ? ContentRevision : null;
         RejectionReason = state == CheckInModerationState.Rejected ? reason : null;
+        LeaderboardOverride = leaderboardOverride;
+        if (CountsForLeaderboard) LeaderboardCreditedAtUtc ??= decidedAt;
         if (state == CheckInModerationState.Approved) FirstPublishedAtUtc ??= decidedAt;
         Touch();
         return true;
@@ -142,6 +144,7 @@ public partial class CheckIn
         ModerationSubmissionId = null;
         ModerationDecisionSequence = 0;
         RejectionReason = null;
+        LeaderboardOverride = null;
     }
 
     private void EnsureNotDeleted()
@@ -149,5 +152,10 @@ public partial class CheckIn
         if (DeletedAtUtc != null) throw new DomainException("Deleted check-ins cannot be changed.");
     }
 
-    private void Touch() { RowVersion = Guid.NewGuid(); UpdatedAtUtc = DateTime.UtcNow; }
+    private void Touch()
+    {
+        RowVersion = Guid.NewGuid();
+        UpdatedAtUtc = DateTime.UtcNow;
+        LeaderboardVersion = checked(LeaderboardVersion + 1);
+    }
 }

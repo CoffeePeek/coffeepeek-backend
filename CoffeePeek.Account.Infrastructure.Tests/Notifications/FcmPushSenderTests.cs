@@ -33,7 +33,7 @@ public sealed class FcmPushSenderTests
         };
         var result = await sender.SendAsync(new(Guid.NewGuid(), Guid.NewGuid(), "device-token", notification), TestContext.Current.CancellationToken);
         Assert.Equal(expected, result.Outcome);
-        if (expected == "Retry") Assert.Equal(TimeSpan.FromMinutes(10), result.RetryAfter);
+        if (expected == "Retry") Assert.Equal(TimeSpan.FromMinutes(10), Assert.IsType<PushSendResult.Retry>(result).After);
         Assert.Equal("https://fcm.googleapis.com/v1/projects/coffeepeek/messages:send", handler.Url);
         Assert.Equal("Bearer test-oauth-token", handler.Authorization);
         using var json = JsonDocument.Parse(handler.Payload!);
