@@ -11,10 +11,17 @@ namespace CoffeePeek.ShopsService.Controllers;
 public sealed class CollectionCoversController(ISavedCollectionsStore collections, MediaCollectionCoverClient media, IUserContext user) : ControllerBase
 {
     [AllowAnonymous, HttpGet("api/v1/favorite-collections/{id:guid}/cover/{photoId:guid}")]
+    [ProducesResponseType<Stream>(StatusCodes.Status200OK, "image/jpeg", "image/png", "image/webp")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
     public async Task<IActionResult> Public(Guid id, Guid photoId, CancellationToken ct) =>
         await DownloadAsync(await collections.CoverAsync(null, id, photoId, ct), ct);
 
     [HttpGet("api/v1/saved-collections/{id:guid}/cover/{photoId:guid}")]
+    [ProducesResponseType<Stream>(StatusCodes.Status200OK, "image/jpeg", "image/png", "image/webp")]
+    [ProducesResponseType(typeof(void), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
     public async Task<IActionResult> Owned(Guid id, Guid photoId, CancellationToken ct) =>
         await DownloadAsync(await collections.CoverAsync(user.GetUserIdOrThrow(), id, photoId, ct), ct);
 

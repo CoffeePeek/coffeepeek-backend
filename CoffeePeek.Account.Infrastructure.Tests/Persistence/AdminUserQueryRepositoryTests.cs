@@ -226,20 +226,17 @@ public class AdminUserQueryRepositoryTests
         }
     }
 
-    [Theory]
-    [InlineData(1)]
-    [InlineData(7)]
-    [InlineData(30)]
-    public void RetentionQueries_TranslateToPostgresWithUtcBoundaries(int day)
+    [Fact]
+    public void StatsQueries_TranslateToPostgresWithUtcRangesAndServerSideAggregates()
     {
         using var db = CreateNpgsqlContext();
         var repository = new AdminUserQueryRepository(db);
-        foreach (var query in new[] { repository.BuildDayRetainedUsersQuery(day, DateTime.UtcNow.Date),
-                     repository.BuildReturnedAfterRegistrationQuery(DateTime.UtcNow.Date) })
-        {
-            var sql = query.GroupBy(_ => 1).Select(g => g.Count()).ToQueryString();
-            sql.Should().Contain("EXISTS").And.Contain("AT TIME ZONE 'UTC'");
-        }
+        var usersSql = repository.BuildUserStatsQuery(DateTime.UtcNow.Date).ToQueryString();
+        usersSql.Should().Contain("EXISTS").And.Contain("'UTC'").And.Contain("FILTER (WHERE");
+        usersSql.Should().Contain(".\"CreatedAtUtc\" >= date_trunc").And.Contain(".\"CreatedAtUtc\" < date_trunc");
+
+        var activitySql = repository.BuildActivityStatsQuery(DateTime.UtcNow).ToQueryString();
+        activitySql.Should().Contain("max(").And.Contain("GROUP BY").And.Contain("FILTER (WHERE");
     }
 
     [Fact]

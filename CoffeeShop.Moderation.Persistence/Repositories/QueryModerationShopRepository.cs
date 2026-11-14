@@ -45,10 +45,12 @@ public class QueryModerationShopRepository(ModerationDbContext dbContext) : IQue
         }
 
         var totalCount = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= totalCount) return ([], totalCount);
         var items = await query
             .OrderByDescending(s => s.CreatedAtUtc)
             .ThenBy(s => s.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)Math.Max(0, offset))
             .Take(pageSize)
             .ToListAsync(ct);
 

@@ -31,11 +31,13 @@ public class ShopImportDuplicateSuggestionRepository(ModerationDbContext dbConte
             query = query.Where(s => s.Status == status.Value);
 
         var total = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= total) return ([], total);
         var items = await query
             .OrderByDescending(s => s.Score)
             .ThenBy(s => s.DistanceMeters)
             .ThenBy(s => s.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)Math.Max(0, offset))
             .Take(pageSize)
             .ToListAsync(ct);
 

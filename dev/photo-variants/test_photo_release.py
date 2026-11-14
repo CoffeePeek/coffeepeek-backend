@@ -96,8 +96,13 @@ else
   export PATH="$PHOTO_TEST_BIN:$PATH"
 fi
 ''', encoding="utf-8", newline="\n")
-        for name in ("ci-deploy.sh", "update.sh", "prepare-images.sh", "prepare-migrations.sh", "apply-migrations.sh", "persist_image_tag.py"):
+        for name in ("ci-deploy.sh", "update.sh", "prepare-images.sh", "prepare-migrations.sh",
+                     "apply-migrations.sh", "persist_image_tag.py", "release-lock.sh",
+                     "provision-postgres-roles.sh", "prepare-wolverine-storage.sh"):
             shutil.copyfile(SCRIPTS / name, self.scripts / name)
+        (self.deploy / "postgres").mkdir()
+        for name in ("seed-roles.sql", "provision-service-roles.sql", "restrict-migration-history.sql", "verify-service-roles.sql"):
+            shutil.copyfile(ROOT / "deploy" / "postgres" / name, self.deploy / "postgres" / name)
         for name in ("ensure-secrets.sh", "check-coffee-import.sh"):
             (self.scripts / name).write_text("#!/usr/bin/env bash\nset -euo pipefail\n", encoding="utf-8")
         (self.root / "dev").mkdir()
@@ -115,8 +120,15 @@ if [[ "${1:-}" == run && "$*" == *'bash deploy/scripts/prepare-migrations.sh' ]]
   env -u POSTGRES_USER -u POSTGRES_PASSWORD -u PGUSER -u PGPASSWORD -u PostgresCpOptions__ConnectionString \
     bash "$PHOTO_TEST_ROOT/deploy/scripts/prepare-migrations.sh"
 fi
-if [[ "${1:-}" == run && "$*" == *'bash deploy/scripts/apply-migrations.sh --prepared' ]]; then
-  bash "$PHOTO_TEST_ROOT/deploy/scripts/apply-migrations.sh" --prepared
+if [[ "${1:-}" == run && "$*" == *'bash deploy/scripts/apply-migrations.sh --prepared --from-environment' ]]; then
+  export MIGRATION_JOURNAL="$PHOTO_TEST_ROOT/deploy/.release-state/journal"
+  bash "$PHOTO_TEST_ROOT/deploy/scripts/apply-migrations.sh" --prepared --from-environment
+fi
+if [[ "$*" == 'compose exec -T postgres psql '* ]]; then cat >/dev/null; fi
+if [[ "$*" == 'compose exec -T -e '* ]] && [[ "$*" == *' postgres psql '* ]]; then cat >/dev/null; fi
+if [[ "$*" == 'compose run '* && "$*" == *' db-apply' ]]; then
+  printf 'tag=%s|wolverine-role=%s\\n' "$IMAGE_TAG" "$PGUSER" >> "$PHOTO_TEST_EVENT_LOG"
+  if [[ "${PHOTO_FAIL:-}" == wolverine && "$*" == *' shops db-apply' ]]; then exit 33; fi
 fi
 exit 0
 ''')
@@ -125,18 +137,32 @@ set -euo pipefail
 printf 'tag=%s|dotnet %s\\n' "${IMAGE_TAG:-unset}" "$*" >> "$PHOTO_TEST_EVENT_LOG"
 if [[ "$*" == 'tool restore' && "${PHOTO_FAIL:-}" == tool_restore ]]; then exit 21; fi
 if [[ "$*" == 'ef --version' && "${PHOTO_FAIL:-}" == tool_start ]]; then exit 25; fi
+if [[ "$*" == 'ef database update '* ]]; then
+  printf 'tag=%s|ef-role=%s\\n' "$IMAGE_TAG" "$PGUSER" >> "$PHOTO_TEST_EVENT_LOG"
+fi
 if [[ "${1:-}" == restore && "${PHOTO_FAIL:-}" == package_restore ]]; then exit 22; fi
 if [[ "${1:-}" == build && "${PHOTO_FAIL:-}" == migration_build ]]; then exit 23; fi
 if [[ "$*" == 'ef database update '* && "$*" != *--no-build* ]]; then exit 24; fi
+if [[ "$*" == 'ef database update '* && "$*" == *CoffeeShop.Moderation.Persistence* && "${PHOTO_FAIL:-}" == migration ]]; then
+  exit 31
+fi
 exit 0
 ''')
-        self.write_bin("curl", "#!/usr/bin/env bash\nexit 0\n")
+        self.write_bin("curl", """#!/usr/bin/env bash
+if [[ "${PHOTO_FAIL:-}" == smoke ]]; then exit 32; fi
+exit 0
+""")
+        if not shutil.which("flock"):
+            self.write_bin("flock", "#!/usr/bin/env bash\nexit 0\n")
         self.write_bin("python3", '''#!/usr/bin/env bash
 target="$PHOTO_TEST_PYTHON"
 if command -v cygpath >/dev/null 2>&1; then target="$(cygpath -u "$target")"; fi
 exec "$target" "$@"
 ''')
         self.original = b"IMAGE_TAG=dev\nPASSWORD='s'\"'\"'ecret$with;spaces'\nCHECKIN_VARIANTS_ENABLED=false\nUSE_HTTPS=0\nPOSTGRES_USER=test_role\nPOSTGRES_PASSWORD=test-database-password\n"
+        for service in ("ACCOUNT", "SHOPS", "MODERATION", "MEDIA"):
+            for role in ("APP", "MIGRATOR"):
+                self.original += f"PG_{service}_{role}_PASSWORD='test-{service}-{role};password'\n".encode()
         (self.deploy / ".env").write_bytes(self.original)
         self.environment = os.environ | {"PATH": str(self.bin) + os.pathsep + os.environ.get("PATH", ""),
             "BASH_ENV": bootstrap.as_posix(), "PHOTO_TEST_BIN": str(self.bin),
@@ -167,14 +193,16 @@ exec "$target" "$@"
             [events[i].split("|", 1)[1] for i in stops],
         )
         required = ("|login -u test-user --password-stdin", "|compose pull account shops moderation media gateway",
-                    "|pull mcr.microsoft.com/dotnet/sdk:11.0", "|compose build minio-init", "|compose pull checkin-renderer")
+                    "|pull mcr.microsoft.com/dotnet/sdk:11.0", "|compose build minio-init",
+                    "|compose pull --policy missing postgres redis rabbitmq imgproxy checkin-renderer")
         for action in required:
             matches = [i for i, line in enumerate(events) if action in line]
             self.assertEqual(1, len(matches), action)
             self.assertLess(matches[0], stops[0])
-        provision = next(i for i, line in enumerate(events) if "|compose run --rm --no-deps minio-init" in line)
+        provision = next(i for i, line in enumerate(events) if "|compose run --rm --no-deps --pull never minio-init" in line)
         self.assertGreater(provision, stops[-1])
         self.assertEqual(self.original.replace(b"IMAGE_TAG=dev", ("IMAGE_TAG=" + TAG).encode()), (self.deploy / ".env").read_bytes())
+        self.assertFalse((self.deploy / ".release-state" / "pending").exists())
         self.assertTrue(all(line.startswith("tag=" + TAG + "|") for line in events))
         # A later manual update has no override and must continue using the persisted immutable tag.
         self.environment.pop("DEPLOY_IMAGE_TAG")
@@ -228,7 +256,28 @@ exec "$target" "$@"
         self.assertNotIn("-e POSTGRES_", sdk_runs[0])
         self.assertNotIn("--network coffeepeek_default", sdk_runs[0])
         self.assertIn("--network coffeepeek_default", sdk_runs[1])
+        self.assertNotIn("-e POSTGRES_", sdk_runs[1])
+        self.assertNotIn("_APP_PASSWORD", sdk_runs[1])
+        for line in sdk_runs:
+            self.assertIn("/dev/null:/src/deploy/.env:ro", line)
+        for role_type in ("ef", "wolverine"):
+            self.assertEqual([f"tag={TAG}|{role_type}-role=cp_{service}_migrator"
+                              for service in ("account", "shops", "moderation", "media")],
+                             [line for line in events if f"|{role_type}-role=" in line])
+        provision = next(i for i, line in enumerate(events) if "app_role=cp_account_app" in line)
+        self.assertLess(stops[-1], provision)
+        self.assertLess(provision, migrations[0])
+        self.assertEqual(4, sum(line.endswith(" db-assert") for line in events))
+        self.assertNotIn(";password", result.stdout + result.stderr + "\n".join(events))
         self.assertNotIn(PRIVATE, result.stdout + result.stderr + "\n".join(events))
+
+    def test_wolverine_schema_failure_keeps_release_pending_and_writers_stopped(self):
+        result = self.run_script("ci-deploy.sh", PHOTO_FAIL="wolverine")
+        self.assertEqual(33, result.returncode, result.stdout + result.stderr)
+        state = self.deploy / ".release-state"
+        self.assertEqual(TAG, (state / "pending").read_text().strip())
+        self.assertIn("preparing-wolverine-storage", (state / "journal").read_text())
+        self.assertFalse(any("|compose up -d --no-deps --no-build account" in line for line in self.events()))
 
     def test_migration_preparation_failure_never_stops_writers_applies_migrations_or_persists_tag(self):
         for failure in ("tool_restore", "tool_start", "package_restore", "migration_build"):
@@ -267,6 +316,42 @@ exec "$target" "$@"
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertEqual(self.original, (self.deploy / ".env").read_bytes())
         self.assertTrue(all(line.startswith("tag=dev|") for line in self.events()))
+        self.assertEqual(4, sum(line.endswith(" db-assert") for line in self.events()))
+        self.assertFalse(any(line.endswith(" db-apply") for line in self.events()))
+
+    def test_partial_migration_keeps_last_verified_tag_and_requires_retry(self):
+        result = self.run_script("ci-deploy.sh", PHOTO_FAIL="migration")
+        self.assertEqual(31, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(self.original, (self.deploy / ".env").read_bytes())
+        state = self.deploy / ".release-state"
+        self.assertEqual(TAG, (state / "pending").read_text().strip())
+        journal = (state / "journal").read_text()
+        self.assertIn("migration cpaccountdb completed", journal)
+        self.assertIn("migration cpshopsdb completed", journal)
+        self.assertIn("migration cpmoderationdb failed", journal)
+        self.assertNotIn("migration cpmediadb started", journal)
+        self.assertFalse(any("|compose up -d --no-deps --no-build account" in line for line in self.events()))
+        before = self.events()
+        self.assertNotEqual(0, self.run_script("update.sh").returncode)
+        self.assertNotEqual(0, self.run_script("ci-deploy.sh", DEPLOY_IMAGE_TAG="sha-" + "f" * 40).returncode)
+        self.assertEqual(before, self.events())
+        retry = self.run_script("ci-deploy.sh")
+        self.assertEqual(0, retry.returncode, retry.stdout + retry.stderr)
+        self.assertIn("migration cpmediadb completed", (state / "journal").read_text())
+        self.assertFalse((state / "pending").exists())
+
+    def test_smoke_failure_does_not_promote_candidate_and_forward_fix_can_resume(self):
+        result = self.run_script("ci-deploy.sh", PHOTO_FAIL="smoke")
+        self.assertEqual(32, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(self.original, (self.deploy / ".env").read_bytes())
+        state = self.deploy / ".release-state"
+        self.assertEqual(TAG, (state / "pending").read_text().strip())
+        self.assertNotIn("smoke-passed", (state / "journal").read_text())
+        next_tag = "sha-" + "f" * 40
+        retry = self.run_script("ci-deploy.sh", DEPLOY_IMAGE_TAG=next_tag, RECOVER_FAILED_RELEASE=TAG)
+        self.assertEqual(0, retry.returncode, retry.stdout + retry.stderr)
+        self.assertIn("IMAGE_TAG=" + next_tag, (self.deploy / ".env").read_text())
+        self.assertFalse((state / "pending").exists())
 
     def test_actual_ci_ssh_snippet_transports_quoted_credentials_via_stdin_without_argv_exposure(self):
         workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")

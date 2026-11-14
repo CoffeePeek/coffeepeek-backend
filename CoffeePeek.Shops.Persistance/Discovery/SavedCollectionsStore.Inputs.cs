@@ -4,6 +4,7 @@ using CoffeePeek.Shared.Domain.PublicAddresses;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shops.Application.Features.Discovery;
 using CoffeePeek.Shops.Application.PublicAddresses;
+using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate;
 using CoffeePeek.Shops.Persistance.Queries;
 using Microsoft.EntityFrameworkCore;
@@ -16,13 +17,25 @@ public sealed partial class SavedCollectionsStore
         IReadOnlyCollection<SavedCollectionItem> existing, CancellationToken ct)
     {
         if (items == null) throw new DiscoveryException("Items are required.", 400, "INVALID_COLLECTION");
-        var selected = new List<DiscoveryFavorite>();
+        var shopSlugs = new HashSet<string>(StringComparer.Ordinal);
+        var roasterSlugs = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            if (item == null || item.Kind is not ("coffee_shop" or "roaster") || !PublicSlug.IsValid(item.Slug))
+                throw new DiscoveryException("Invalid collection place.", 400, "INVALID_COLLECTION");
+            var slugs = item.Kind == "coffee_shop" ? shopSlugs : roasterSlugs;
+            slugs.Add(item.Slug);
+        }
+
+        // Resolve current slugs to stable identities before checking availability of new items.
+        var shops = await ResolvePlaceIdsAsync<CoffeeShop>(shopSlugs.ToArray(), ct);
+        var roasters = await ResolvePlaceIdsAsync<Roaster>(roasterSlugs.ToArray(), ct);
+        var selected = new List<DiscoveryFavorite>(items.Length);
         var seen = new HashSet<(string Kind, Guid Id)>();
         foreach (var item in items)
         {
-            if (item == null) throw new DiscoveryException("Invalid place.", 400, "INVALID_COLLECTION");
-            var id = await ResolveAsync(item.Kind, item.Slug, ct);
-            if (id == Guid.Empty || !seen.Add((item.Kind, id)))
+            var places = item.Kind == "coffee_shop" ? shops : roasters;
+            if (!places.TryGetValue(item.Slug, out var id) || id == Guid.Empty || !seen.Add((item.Kind, id)))
                 throw new DiscoveryException("Select distinct available places.", 400, "INVALID_COLLECTION");
             selected.Add(new(owner, item.Kind, id));
         }
@@ -31,8 +44,18 @@ public sealed partial class SavedCollectionsStore
         return selected;
     }
 
+    private async Task<Dictionary<string, Guid>> ResolvePlaceIdsAsync<T>(string[] slugs, CancellationToken ct)
+        where T : class, IPublicSlugOwner
+    {
+        if (slugs.Length == 0) return [];
+        return await db.Set<T>().AsNoTracking().Where(place => slugs.Contains(place.PublicSlug!))
+            .Select(place => new { Slug = place.PublicSlug!, place.Id })
+            .ToDictionaryAsync(place => place.Slug, place => place.Id, StringComparer.Ordinal, ct);
+    }
+
     private async Task EnsureVisibleAsync(DiscoveryFavorite[] items, CancellationToken ct)
     {
+        if (items.Length == 0) return;
         var visible = await DiscoveryFavoriteCards.ReadAsync(db, items, media, ct);
         if (visible.Length != items.Length) throw new DiscoveryException("Place is no longer available.", 409, "COLLECTION_CHANGED");
     }

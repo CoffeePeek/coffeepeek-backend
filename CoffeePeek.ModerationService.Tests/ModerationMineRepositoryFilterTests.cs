@@ -3,6 +3,7 @@ using CoffeePeek.Moderation.Domain.Common.Enums;
 using CoffeePeek.Moderation.Application.Features.Shop.GetAllModerationShops;
 using CoffeePeek.Moderation.Application.Mapper;
 using CoffeePeek.Shared.Kernel.Options;
+using CoffeePeek.Testing;
 using CoffeeShop.Moderation.Persistence.Configuration;
 using CoffeeShop.Moderation.Persistence.Repositories;
 using FluentAssertions;
@@ -146,6 +147,56 @@ public class ModerationMineRepositoryFilterTests
 
         total.Should().Be(1);
         items.Should().ContainSingle().Which.Id.Should().Be(a1.Id);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OutOfRangePageDoesNotWrapToAnEarlierPage(bool postgres)
+    {
+        if (!postgres)
+        {
+            await AssertOutOfRangePageAsync(NewOptions());
+            return;
+        }
+
+        Assert.SkipUnless(LivePostgresServer.IsConfigured, LivePostgresServer.SkipReason);
+        var ct = TestContext.Current.CancellationToken;
+        var connection = await LivePostgresServer.CreateDatabaseAsync("moderationpagination", ct);
+        try
+        {
+            var options = new DbContextOptionsBuilder<ModerationDbContext>().UseNpgsql(connection).Options;
+            await using var db = new ModerationDbContext(options);
+            await db.Database.MigrateAsync(ct);
+            await AssertOutOfRangePageAsync(options);
+        }
+        finally { await LivePostgresServer.DropDatabaseAsync(connection); }
+    }
+
+    private static async Task AssertOutOfRangePageAsync(DbContextOptions<ModerationDbContext> options)
+    {
+        var user = Guid.NewGuid();
+        await Seed(options, db =>
+        {
+            db.ModerationShops.AddRange(Enumerable.Range(1, 5)
+                .Select(index => ModerationShop.Create($"Cafe {index}", user, Guid.NewGuid(), null)));
+            db.ModerationRoasters.AddRange(Enumerable.Range(1, 5)
+                .Select(index => ModerationRoaster.Create($"Roaster {index}", user, null)));
+            db.ModerationReviews.AddRange(Enumerable.Range(1, 5).Select(_ => NewReview(user)));
+        });
+        await using var db = new ModerationDbContext(options);
+        var ct = TestContext.Current.CancellationToken;
+        const int page = 214748366;
+        const int pageSize = 20;
+        var shops = await new QueryModerationShopRepository(db).GetPagedForReviewAsync(page, pageSize, null, null, null, user, ct);
+        var roasters = await new QueryModerationRoasterRepository(db).GetPagedForReviewAsync(page, pageSize, null, user, ct);
+        var reviews = await new QueryModerationReviewRepository(db).GetPagedAsync(page, pageSize, null, null, user, ct);
+        Assert.Empty(shops.Items);
+        Assert.Empty(roasters.Items);
+        Assert.Empty(reviews.Items);
+        Assert.Equal(5, shops.TotalCount);
+        Assert.Equal(5, roasters.TotalCount);
+        Assert.Equal(5, reviews.TotalCount);
     }
 
     [Fact]

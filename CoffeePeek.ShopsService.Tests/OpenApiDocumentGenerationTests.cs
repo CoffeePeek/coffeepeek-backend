@@ -63,6 +63,7 @@ public class OpenApiDocumentGenerationTests
             using var document = JsonDocument.Parse(body);
             document.RootElement.GetProperty("openapi").GetString().Should().StartWith("3.2.");
             var paths = document.RootElement.GetProperty("paths");
+            AssertSavedCollectionContract(document.RootElement, paths);
             var timeline = paths.GetProperty("/api/v1/feed").GetProperty("get");
             timeline.GetProperty("parameters").EnumerateArray().Select(x => x.GetProperty("name").GetString())
                 .Should().Contain(new[] { "citySlug", "coffeeShopSlug", "authorSlug", "pageSize", "cursor" });
@@ -134,6 +135,42 @@ public class OpenApiDocumentGenerationTests
         finally
         {
             await app.StopAsync(ct);
+        }
+    }
+
+    private static void AssertSavedCollectionContract(JsonElement document, JsonElement paths)
+    {
+        const string route = "/api/v1/saved-collections";
+        var create = paths.GetProperty(route).GetProperty("post").GetProperty("responses");
+        create.EnumerateObject().Select(response => response.Name)
+            .Should().Contain(new[] { "201", "400", "401", "409", "503" }).And.NotContain("200");
+        var created = create.GetProperty("201");
+        created.GetProperty("headers").GetProperty("Location").GetProperty("schema")
+            .GetProperty("type").GetString().Should().Be("string");
+        var envelope = created.GetProperty("content").GetProperty("application/json").GetProperty("schema");
+        SchemaProperties(document, SchemaProperties(document, envelope)["data"]).Keys
+            .Should().Contain(new[] { "id", "items", "revision" });
+
+        var delete = paths.GetProperty(route + "/{id}").GetProperty("delete").GetProperty("responses");
+        delete.EnumerateObject().Select(response => response.Name)
+            .Should().Contain(new[] { "204", "404" }).And.NotContain("200");
+        var noContent = delete.GetProperty("204");
+        if (noContent.TryGetProperty("content", out var content)) content.EnumerateObject().Should().BeEmpty();
+
+        var replace = paths.GetProperty(route + "/{id}/items").GetProperty("put").GetProperty("responses");
+        replace.EnumerateObject().Select(response => response.Name).Should().Contain(new[] { "200", "400", "404", "409" });
+
+        var membership = paths.GetProperty(route + "/membership/{kind}/{slug}").GetProperty("put").GetProperty("responses");
+        var headers = membership.GetProperty("200").GetProperty("headers");
+        foreach (var header in new[] { "X-CoffeePeek-Is-Favorite", "X-CoffeePeek-Membership-Changed" })
+            headers.GetProperty(header).GetProperty("schema").GetProperty("type").GetString().Should().Be("boolean");
+
+        foreach (var collectionRoute in new[] { route, "/api/v1/favorite-collections" })
+        {
+            var cover = paths.GetProperty(collectionRoute + "/{id}/cover/{photoId}").GetProperty("get").GetProperty("responses");
+            cover.EnumerateObject().Select(response => response.Name).Should().Contain(new[] { "200", "404", "503" });
+            cover.GetProperty("200").GetProperty("content").EnumerateObject().Select(media => media.Name)
+                .Should().BeEquivalentTo(new[] { "image/jpeg", "image/png", "image/webp" });
         }
     }
 

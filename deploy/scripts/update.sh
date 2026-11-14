@@ -11,6 +11,17 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${DEPLOY_DIR}"
+source "${SCRIPT_DIR}/release-lock.sh"
+if [[ "${1:-}" == "--images-prepared" ]]; then
+  # ci-deploy.sh holds the inherited lock and commits the tag after this script succeeds.
+  if [[ ! -e "$release_state/pending" || "$(cat "$release_state/pending")" != "$requested_image_tag" ]]; then
+    echo "Prepared update requires the matching CI deployment attempt." >&2
+    exit 1
+  fi
+else
+  lock_release
+  require_no_pending_release
+fi
 
 bash "${SCRIPT_DIR}/ensure-secrets.sh"
 
@@ -19,7 +30,7 @@ set -a
 source .env
 set +a
 
-if [[ -n "${requested_image_tag}" ]]; then
+if [[ -n "${requested_image_tag}" && "${1:-}" != "--images-prepared" ]]; then
   python3 "${SCRIPT_DIR}/persist_image_tag.py" --check .env "${requested_image_tag}"
   export IMAGE_TAG="${requested_image_tag}"
 fi
@@ -35,7 +46,7 @@ if [[ "${1:-}" != "--images-prepared" ]]; then
   bash "${SCRIPT_DIR}/prepare-images.sh"
 fi
 if [[ -n "${requested_image_tag}" ]]; then
-  python3 "${SCRIPT_DIR}/persist_image_tag.py" .env "${requested_image_tag}"
+  export IMAGE_TAG="$requested_image_tag"
 fi
 
 wait_for_backend() {
@@ -67,8 +78,12 @@ wait_for_backend() {
 
 # Run the current mounted provisioning script even when the one-shot container already completed.
 echo "==> Provisioning private photo storage and the read-only reader..."
-"${COMPOSE[@]}" up -d minio
-"${COMPOSE[@]}" run --rm --no-deps minio-init
+"${COMPOSE[@]}" up -d --no-recreate minio
+"${COMPOSE[@]}" up -d --no-recreate --wait --wait-timeout 120 postgres redis rabbitmq
+if [[ "${1:-}" != "--images-prepared" ]]; then
+  bash "${SCRIPT_DIR}/prepare-wolverine-storage.sh" --verify-only
+fi
+"${COMPOSE[@]}" run --rm --no-deps --pull never minio-init
 "${COMPOSE[@]}" up -d --no-deps checkin-renderer
 
 # Start one backend at a time to avoid simultaneous initialization spikes.
@@ -78,7 +93,7 @@ for service in account media shops moderation; do
     # Recreate the import hosts even when their image tag and mount path did not change.
     "${COMPOSE[@]}" up -d --no-deps --no-build --force-recreate "$service"
   else
-    "${COMPOSE[@]}" up -d --no-build "$service"
+    "${COMPOSE[@]}" up -d --no-deps --no-build "$service"
   fi
   wait_for_backend "$service" /health
 done
@@ -103,5 +118,15 @@ fi
 echo "==> Health check..."
 curl --connect-timeout 2 --max-time 10 -sf "http://localhost:${GATEWAY_PORT:-8080}/api/Catalogs/cities" >/dev/null
 echo "OK — gateway can reach shops"
+if [[ "${USE_HTTPS:-1}" == "1" ]]; then
+  # Route through local Caddy while preserving the public hostname, SNI and certificate validation.
+  curl --connect-timeout 2 --max-time 10 --retry 4 --retry-delay 3 --retry-connrefused -fsS \
+    --noproxy '*' --resolve "${DOMAIN:?DOMAIN is required}:443:127.0.0.1" \
+    "https://$DOMAIN/api/Catalogs/cities" >/dev/null
+  echo "OK — HTTPS through Caddy"
+fi
 
 "${COMPOSE[@]}" ps
+if [[ -n "$requested_image_tag" && "${1:-}" != "--images-prepared" ]]; then
+  python3 "${SCRIPT_DIR}/persist_image_tag.py" .env "$requested_image_tag"
+fi

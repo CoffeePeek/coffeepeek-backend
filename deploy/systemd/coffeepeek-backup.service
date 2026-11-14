@@ -1,0 +1,14 @@
+[Unit]
+Description=Back up CoffeePeek databases and photo objects offsite
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/coffeepeek/deploy
+EnvironmentFile=/etc/coffeepeek/backup.env
+StateDirectory=coffeepeek-backup
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=6h
+ExecStart=/bin/bash /opt/coffeepeek/deploy/scripts/backup-production.sh

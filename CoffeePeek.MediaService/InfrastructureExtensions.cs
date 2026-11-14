@@ -44,6 +44,7 @@ public static class InfrastructureExtensions
         services.AddSingleton<CheckInStorageMonitor>();
         services.AddHostedService(sp => sp.GetRequiredService<CheckInStorageMonitor>());
         services.AddHealthChecks().AddCheck<CheckInStorageMonitor>("checkin-private-storage");
+        builder.AddPostgresReadiness<MediaDbContext>();
         services.AddExceptionHandler<GlobalExceptionHandler>();
         services.AddHeaderUserContext(builder.Configuration);
 

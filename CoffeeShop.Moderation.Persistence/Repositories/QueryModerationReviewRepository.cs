@@ -42,10 +42,12 @@ public class QueryModerationReviewRepository(ModerationDbContext dbContext) : IQ
         }
 
         var totalCount = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= totalCount) return ([], totalCount);
         var items = await query
             .OrderByDescending(r => r.CreatedAtUtc)
             .ThenBy(r => r.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)Math.Max(0, offset))
             .Take(pageSize)
             .ToArrayAsync(ct);
 

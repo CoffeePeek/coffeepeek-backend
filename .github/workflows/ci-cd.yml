@@ -12,6 +12,12 @@ on:
       - develop
       - main
       - 'codex/photo-*'
+  workflow_dispatch:
+    inputs:
+      recover_failed_release:
+        description: Exact pending sha-commit tag to supersede after reviewing the VPS migration journal
+        required: true
+        type: string
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -35,7 +41,7 @@ jobs:
 
     services:
       rabbitmq:
-        image: rabbitmq:4.1-alpine
+        image: docker.io/library/rabbitmq:3.13-management-alpine@sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281
         env:
           RABBITMQ_DEFAULT_USER: coffee-fault
           RABBITMQ_DEFAULT_PASS: coffee-fault-test-only
@@ -168,7 +174,7 @@ jobs:
             --memory 512m --cpus 1 --env-file deploy/imgproxy/checkin-renderer.conf \
             -e AWS_ACCESS_KEY_ID=photo-test-reader -e AWS_SECRET_ACCESS_KEY=photo-test-reader-password \
             -e IMGPROXY_KEY="$COFFEEPEEK_LIVE_RENDERER_KEY" -e IMGPROXY_SALT="$COFFEEPEEK_LIVE_RENDERER_SALT" \
-            ghcr.io/imgproxy/imgproxy:v4.0.18
+            ghcr.io/imgproxy/imgproxy:v4.0.18@sha256:03aec6708216c3e017d7ad3fb08eba11d6b83be65556262f8d6cd72803fefeb6
           for attempt in {1..30}; do
             if curl --fail --silent http://127.0.0.1:18080/health >/dev/null; then break; fi
             sleep 1
@@ -236,6 +242,7 @@ jobs:
             SavedCollectionsMigrationLiveTests \
             CanonicalSavedCollectionDefaultMigrationLiveTests \
             SavedCollectionMembershipReceiptLiveTests \
+            SavedCollectionBatchLiveTests \
             ShelfProfileVisibilityMigrationLiveTests \
             ShelfPublicDefaultMigrationLiveTests \
             RoasterOwnershipRevisionLiveTests \
@@ -319,7 +326,7 @@ jobs:
           path: .test-results/shops-performance/*.json
           if-no-files-found: ignore
 
-      - name: Verify profile concurrency with real PostgreSQL 17
+      - name: Verify Account queries and profile concurrency with PostgreSQL 17
         run: |
           set -euo pipefail
           pgpass_file="$(mktemp "${RUNNER_TEMP}/coffeepeek-profiles-pgpass.XXXXXX")"
@@ -331,7 +338,7 @@ jobs:
           PGPASSFILE="$pgpass_file" \
             dotnet test CoffeePeek.Account.Infrastructure.Tests/CoffeePeek.Account.Infrastructure.Tests.csproj \
               --configuration Release --no-build \
-              --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~PushNotificationsLiveTests|FullyQualifiedName~AccountAvatarLiveTests' \
+              --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~AccountLiveStatsOverviewTests|FullyQualifiedName~PushNotificationsLiveTests|FullyQualifiedName~AccountAvatarLiveTests' \
               --verbosity normal
 
       - name: Setup Python
@@ -415,7 +422,7 @@ jobs:
     needs: build_and_push_images
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
 
     steps:
       - name: Checkout repository
@@ -426,22 +433,46 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
 
-      - name: Add VPS to known hosts
-        run: ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+      - name: Install verified VPS host key
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: bash deploy/scripts/configure-vps-ssh.sh
 
       - name: Sync repository to VPS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
-          SSH_OPTS: "-o ServerAliveInterval=30 -o ServerAliveCountMax=120 -o ConnectTimeout=30"
+          DEPLOY_IMAGE_TAG: sha-${{ github.sha }}
+          RECOVER_FAILED_RELEASE: ${{ inputs.recover_failed_release }}
+          SSH_OPTS: "-o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ServerAliveCountMax=120 -o ConnectTimeout=30"
         run: |
+          [[ "$DEPLOY_IMAGE_TAG" =~ ^sha-[0-9a-f]{40}$ ]]
+          [[ -z "$RECOVER_FAILED_RELEASE" || "$RECOVER_FAILED_RELEASE" =~ ^sha-[0-9a-f]{40}$ ]]
+          remote_rsync="umask 077; mkdir -p /opt/coffeepeek/deploy/.release-state &&
+            exec flock -w 120 /opt/coffeepeek/deploy/.release-state/lock sh -c '
+              marker=/opt/coffeepeek/deploy/.release-state/pending
+              if [ -f \"\$marker\" ]; then
+                pending=\$(cat \"\$marker\")
+                if [ \"\$pending\" != \"$DEPLOY_IMAGE_TAG\" ] && [ \"\$pending\" != \"$RECOVER_FAILED_RELEASE\" ]; then
+                  echo \"Pending release \$pending requires recovery before sync.\" >&2
+                  exit 1
+                fi
+              elif [ -n \"$RECOVER_FAILED_RELEASE\" ]; then
+                echo \"No pending release matches the recovery request.\" >&2
+                exit 1
+              fi
+              exec rsync \"\$@\"
+            ' rsync"
           rsync -az --delete \
             -e "ssh ${SSH_OPTS}" \
+            --rsync-path="$remote_rsync" \
             --exclude '.git' \
             --exclude '**/bin' \
             --exclude '**/obj' \
             --exclude '**/.venv' \
             --exclude 'deploy/.env' \
+            --exclude 'deploy/.release-state/' \
             ./ "${VPS_USER}@${VPS_HOST}:/opt/coffeepeek/"
 
       - name: Deploy on VPS
@@ -451,17 +482,23 @@ jobs:
           DOCKER_HUB_USERNAME: ${{ secrets.DOCKER_HUB_USERNAME }}
           DOCKER_HUB_PASSWORD: ${{ secrets.DOCKER_HUB_PASSWORD }}
           DEPLOY_IMAGE_TAG: sha-${{ github.sha }}
-          SSH_OPTS: "-o ServerAliveInterval=30 -o ServerAliveCountMax=120 -o ConnectTimeout=30"
+          RECOVER_FAILED_RELEASE: ${{ inputs.recover_failed_release }}
+          SSH_OPTS: "-o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ServerAliveCountMax=120 -o ConnectTimeout=30"
         run: |
           # NUL-delimited stdin preserves quotes/newlines in credentials and keeps them out of SSH argv.
-          printf '%s\0' "$DOCKER_HUB_USERNAME" "$DOCKER_HUB_PASSWORD" "$DEPLOY_IMAGE_TAG" | \
+          if [[ -n "${RECOVER_FAILED_RELEASE:-}" && ! "$RECOVER_FAILED_RELEASE" =~ ^sha-[0-9a-f]{40}$ ]]; then
+            echo "Invalid failed release tag." >&2
+            exit 1
+          fi
+          printf '%s\0' "$DOCKER_HUB_USERNAME" "$DOCKER_HUB_PASSWORD" "$DEPLOY_IMAGE_TAG" "${RECOVER_FAILED_RELEASE:-}" | \
             ssh ${SSH_OPTS} "${VPS_USER}@${VPS_HOST}" 'bash -c '\''
               set +x
               set -euo pipefail
               IFS= read -r -d "" DOCKER_HUB_USERNAME
               IFS= read -r -d "" DOCKER_HUB_PASSWORD
               IFS= read -r -d "" DEPLOY_IMAGE_TAG
-              export DOCKER_HUB_USERNAME DOCKER_HUB_PASSWORD DEPLOY_IMAGE_TAG
+              IFS= read -r -d "" RECOVER_FAILED_RELEASE
+              export DOCKER_HUB_USERNAME DOCKER_HUB_PASSWORD DEPLOY_IMAGE_TAG RECOVER_FAILED_RELEASE
               cd /opt/coffeepeek/deploy
               chmod +x scripts/*.sh
               exec bash scripts/ci-deploy.sh

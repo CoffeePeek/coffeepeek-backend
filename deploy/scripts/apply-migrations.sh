@@ -6,26 +6,34 @@ set -euo pipefail
 set +x
 
 prepared=false
-if [[ "$#" == 1 && "$1" == --prepared ]]; then
-  prepared=true
-elif [[ "$#" != 0 ]]; then
-  echo "Usage: apply-migrations.sh [--prepared]" >&2
-  exit 1
-fi
+from_environment=false
+for argument in "$@"; do
+  case "$argument" in
+    --prepared) prepared=true ;;
+    --from-environment) from_environment=true ;;
+    *) echo "Usage: apply-migrations.sh [--prepared] [--from-environment]" >&2; exit 1 ;;
+  esac
+done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${DEPLOY_DIR}/.." && pwd)"
 
-if [[ ! -f "${DEPLOY_DIR}/.env" ]]; then
-  echo "Missing ${DEPLOY_DIR}/.env"
-  exit 1
-fi
+if [[ "$from_environment" == false ]]; then
+  if [[ ! -f "${DEPLOY_DIR}/.env" ]]; then
+    echo "Missing ${DEPLOY_DIR}/.env"
+    exit 1
+  fi
 
-set -a
-# shellcheck disable=SC1091
-source "${DEPLOY_DIR}/.env"
-set +a
+  deploy_image_tag="${IMAGE_TAG:-}"
+  set -a
+  # shellcheck disable=SC1091
+  source "${DEPLOY_DIR}/.env"
+  set +a
+  if [[ -n "$deploy_image_tag" ]]; then
+    export IMAGE_TAG="$deploy_image_tag"
+  fi
+fi
 
 if ! command -v dotnet >/dev/null 2>&1; then
   echo "dotnet SDK not found."
@@ -35,12 +43,6 @@ fi
 export ASPNETCORE_ENVIRONMENT=Production
 export PG_HOST="${PG_HOST:-localhost}"
 export PG_PORT="${PG_PORT:-5432}"
-: "${POSTGRES_USER:?POSTGRES_USER is required}"
-: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
-# Npgsql reads credentials from these variables when they are absent from the
-# connection string. This preserves passwords containing semicolons or quotes.
-export PGUSER="${POSTGRES_USER}"
-export PGPASSWORD="${POSTGRES_PASSWORD}"
 
 cd "${REPO_ROOT}"
 if [[ "${prepared}" == false ]]; then
@@ -48,8 +50,11 @@ if [[ "${prepared}" == false ]]; then
 fi
 
 apply_migrations() {
-  local database="$1" project="$2" startup="$3" context="$4"
+  local service="$1" project="$2" startup="$3" context="$4"
+  local database="cp${service}db" password="PG_${service^^}_MIGRATOR_PASSWORD"
   local quoted_host="${PG_HOST//\"/\"\"}"
+  # Npgsql reads these separately so a password cannot change the connection string.
+  export PGUSER="cp_${service}_migrator" PGPASSWORD="${!password:?Missing service migrator password}"
   export PostgresCpOptions__ConnectionString="Host=\"${quoted_host}\";Port=${PG_PORT};Database=${database};SslMode=Disable;GSS Encryption Mode=Disable"
   echo "==> Applying ${database} migrations..."
   local prepared_options=()
@@ -57,17 +62,30 @@ apply_migrations() {
     # EF --no-build also skips its implicit restore; all tools and assemblies were prepared before downtime.
     prepared_options+=(--no-build)
   fi
-  dotnet ef database update \
+  migration_checkpoint "$database" started
+  if dotnet ef database update \
     --project "${project}" \
     --startup-project "${startup}" \
     --context "${context}" \
     --configuration Release \
-    "${prepared_options[@]}"
+    "${prepared_options[@]}"; then
+    migration_checkpoint "$database" completed
+  else
+    local status=$?
+    migration_checkpoint "$database" failed
+    return "$status"
+  fi
 }
 
-apply_migrations cpaccountdb CoffeePeek.Account.Persistence CoffeePeek.AccountService CoffeePeek.Account.Persistence.Configuration.AccountDbContext
-apply_migrations cpshopsdb CoffeePeek.Shops.Persistance CoffeePeek.ShopsService CoffeePeek.Shops.Persistance.Configuration.ShopsDbContext
-apply_migrations cpmoderationdb CoffeeShop.Moderation.Persistence CoffeePeek.ModerationService CoffeeShop.Moderation.Persistence.Configuration.ModerationDbContext
-apply_migrations cpmediadb CoffeePeek.MediaService CoffeePeek.MediaService CoffeePeek.MediaService.Data.MediaDbContext
+migration_checkpoint() {
+  if [[ -n "${MIGRATION_JOURNAL:-}" ]]; then
+    printf '%s migration %s %s\n' "$(date -u +%FT%TZ)" "$1" "$2" >> "$MIGRATION_JOURNAL"
+  fi
+}
+
+apply_migrations account CoffeePeek.Account.Persistence CoffeePeek.AccountService CoffeePeek.Account.Persistence.Configuration.AccountDbContext
+apply_migrations shops CoffeePeek.Shops.Persistance CoffeePeek.ShopsService CoffeePeek.Shops.Persistance.Configuration.ShopsDbContext
+apply_migrations moderation CoffeeShop.Moderation.Persistence CoffeePeek.ModerationService CoffeeShop.Moderation.Persistence.Configuration.ModerationDbContext
+apply_migrations media CoffeePeek.MediaService CoffeePeek.MediaService CoffeePeek.MediaService.Data.MediaDbContext
 
 echo "All migrations applied."

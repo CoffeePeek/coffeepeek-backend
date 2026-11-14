@@ -1,3 +1,4 @@
 .env
+.release-state/
 *.log
 scripts/.askpass.sh

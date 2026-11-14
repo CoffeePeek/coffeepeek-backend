@@ -90,11 +90,13 @@ public class ShopImportCandidateRepository(ModerationDbContext dbContext) : ISho
         }
 
         var total = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= total) return ([], total);
         var items = await query
             .OrderBy(c => c.CollectorBucket)
             .ThenBy(c => c.Name)
             .ThenBy(c => c.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)Math.Max(0, offset))
             .Take(pageSize)
             .ToListAsync(ct);
 

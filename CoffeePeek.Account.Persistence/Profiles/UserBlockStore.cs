@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -19,27 +20,38 @@ public sealed class UserBlockStore(AccountDbContext db, IOptions<MediaPublicUrlO
     public async Task<AuthorBlockPageDto> ListAsync(Guid viewerId, int pageSize, string? cursor, CancellationToken ct)
     {
         if (pageSize is < 1 or > 100) throw new ValidationException("PageSize must be between 1 and 100.");
-        var items = await ReadAuthorsAsync(viewerId, ct);
-        var revision = Revision(items);
-        var offset = 0;
-        if (cursor is not null)
-        {
-            try
-            {
-                if (cursor.Length > 180) throw new FormatException();
-                var parts = Encoding.UTF8.GetString(Convert.FromBase64String(cursor)).Split(':');
-                if (parts.Length != 2 || parts[0] != revision ||
-                    !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out offset) ||
-                    offset < 1 || offset >= items.Length) throw new FormatException();
-            }
-            catch (Exception ex) when (ex is FormatException or ArgumentException)
-            { throw new ValidationException("Block list changed. Reload from the first page."); }
-        }
-        var page = items.Skip(offset).Take(pageSize).ToArray();
-        var next = offset + page.Length < items.Length
-            ? Convert.ToBase64String(Encoding.UTF8.GetBytes($"{revision}:{offset + page.Length}")) : null;
-        return new(page, next, revision);
+        var (expectedRevision, offset) = DecodeCursor(cursor);
+
+        // Read the revision and page from the same PostgreSQL snapshot.
+        await using var transaction = db.Database.IsNpgsql() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct) : null;
+        var snapshot = await ReadSnapshotAsync(viewerId, Guid.Empty, ct);
+        if (expectedRevision is not null && (expectedRevision != snapshot.Revision || offset >= snapshot.Count))
+            throw InvalidCursor();
+
+        var items = await ReadAuthorsAsync(viewerId, offset, pageSize, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+
+        var nextOffset = offset + items.Length;
+        var next = nextOffset < snapshot.Count
+            ? Convert.ToBase64String(Encoding.UTF8.GetBytes(FormattableString.Invariant($"{snapshot.Revision}:{nextOffset}"))) : null;
+        return new(items, next, snapshot.Revision);
     }
+
+    private static (string? Revision, int Offset) DecodeCursor(string? cursor)
+    {
+        if (cursor is null) return (null, 0);
+        if (cursor.Length > 180) throw InvalidCursor();
+        string[] parts;
+        try { parts = Encoding.UTF8.GetString(Convert.FromBase64String(cursor)).Split(':'); }
+        catch (FormatException) { throw InvalidCursor(); }
+        if (parts.Length != 2 || parts[0].Length != 64 ||
+            !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var offset) || offset < 1)
+            throw InvalidCursor();
+        return (parts[0], offset);
+    }
+
+    private static ValidationException InvalidCursor() => new("Block list changed. Reload from the first page.");
 
     public async Task<AuthorBlockStateDto> SetAsync(Guid viewerId, Guid publicAuthorId, bool blocked, CancellationToken ct)
     {
@@ -80,8 +92,8 @@ public sealed class UserBlockStore(AccountDbContext db, IOptions<MediaPublicUrlO
                 await db.SaveChangesAsync(ct);
             }
         }, ct);
-        var snapshot = await ReadAuthorsAsync(viewerId, ct);
-        return new(publicAuthorId, snapshot.Any(x => x.AuthorId == publicAuthorId), Revision(snapshot));
+        var snapshot = await ReadSnapshotAsync(viewerId, publicAuthorId, ct);
+        return new(publicAuthorId, snapshot.ContainsAuthor, snapshot.Revision);
     }
 
     public Task<Guid[]> ExcludedUserIdsAsync(Guid viewerId, CancellationToken ct) => db.UserBlocks.AsNoTracking()
@@ -90,10 +102,37 @@ public sealed class UserBlockStore(AccountDbContext db, IOptions<MediaPublicUrlO
 
     public async Task<BlockedAuthorDto?> FindOutgoingAsync(Guid viewerId, Guid targetUserId, CancellationToken ct)
     {
-        return (await ReadAuthorsAsync(viewerId, ct, targetUserId)).SingleOrDefault();
+        return (await ReadAuthorsAsync(viewerId, 0, 1, ct, targetUserId)).SingleOrDefault();
     }
 
-    private async Task<BlockedAuthorDto[]> ReadAuthorsAsync(Guid viewerId, CancellationToken ct, Guid? targetUserId = null)
+    private async Task<UserBlockSnapshot> ReadSnapshotAsync(Guid viewerId, Guid authorId, CancellationToken ct)
+    {
+        if (db.Database.IsNpgsql())
+        {
+            // Keep issued cursors valid. The constant is the .NET tick count at the Unix epoch.
+            return await db.Database.SqlQuery<UserBlockSnapshot>($"""
+                SELECT upper(encode(sha256(convert_to(coalesce(string_agg(
+                           replace(u."PublicAuthorId"::text, '-', '') || ':' ||
+                           (621355968000000000 + (extract(epoch from b."CreatedAtUtc") * 10000000)::bigint)::text,
+                           ';' ORDER BY b."CreatedAtUtc" DESC, u."PublicAuthorId"), ''), 'UTF8')), 'hex')) AS "Revision",
+                       count(*)::int AS "Count",
+                       coalesce(bool_or(u."PublicAuthorId" = {authorId}), false) AS "ContainsAuthor"
+                FROM "UserBlocks" b
+                JOIN "Users" u ON u."Id" = b."BlockedId"
+                WHERE b."BlockerId" = {viewerId}
+                """).SingleAsync(ct);
+        }
+
+        var identities = await db.UserBlocks.AsNoTracking().Where(b => b.BlockerId == viewerId)
+            .Join(db.Users.AsNoTracking(), b => b.BlockedId, u => u.Id, (b, u) => new { u.PublicAuthorId, b.CreatedAtUtc })
+            .OrderByDescending(x => x.CreatedAtUtc).ThenBy(x => x.PublicAuthorId).ToArrayAsync(ct);
+        var content = string.Join(";", identities.Select(x => FormattableString.Invariant($"{x.PublicAuthorId:N}:{x.CreatedAtUtc.Ticks}")));
+        var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
+        return new(revision, identities.Length, identities.Any(x => x.PublicAuthorId == authorId));
+    }
+
+    private async Task<BlockedAuthorDto[]> ReadAuthorsAsync(Guid viewerId, int offset, int limit, CancellationToken ct,
+        Guid? targetUserId = null)
     {
         var blocks = db.UserBlocks.AsNoTracking().Where(b => b.BlockerId == viewerId);
         if (targetUserId.HasValue) blocks = blocks.Where(b => b.BlockedId == targetUserId.Value);
@@ -101,7 +140,8 @@ public sealed class UserBlockStore(AccountDbContext db, IOptions<MediaPublicUrlO
             {
                 u.PublicAuthorId, u.Username, u.PublicSlug, u.SlugRevision, u.IsSoftDelete, u.IsBlocked,
                 b.CreatedAtUtc, StorageKey = u.PhotoMetadata != null ? u.PhotoMetadata.StorageKey : null
-            }).OrderByDescending(x => x.CreatedAtUtc).ThenBy(x => x.PublicAuthorId).ToArrayAsync(ct);
+            }).OrderByDescending(x => x.CreatedAtUtc).ThenBy(x => x.PublicAuthorId)
+            .Skip(offset).Take(limit).ToArrayAsync(ct);
         var media = mediaOptions.Value;
         return rows.Select(x => new BlockedAuthorDto(x.PublicAuthorId,
             x.IsSoftDelete ? "Недоступный автор" : x.Username.Value,
@@ -109,7 +149,4 @@ public sealed class UserBlockStore(AccountDbContext db, IOptions<MediaPublicUrlO
             x.PublicSlug is null || x.IsSoftDelete || x.IsBlocked ? null : new PublicAddressDto(x.PublicSlug, "/users/" + x.PublicSlug, x.SlugRevision),
             x.CreatedAtUtc)).ToArray();
     }
-
-    private static string Revision(BlockedAuthorDto[] items) => Convert.ToHexString(SHA256.HashData(
-        Encoding.UTF8.GetBytes(string.Join(";", items.Select(x => $"{x.AuthorId:N}:{x.CreatedAtUtc.Ticks}")))));
 }

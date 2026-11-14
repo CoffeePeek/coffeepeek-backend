@@ -3,6 +3,7 @@ using CoffeePeek.Shared.Auth.Extensions;
 using CoffeePeek.Shared.Web;
 using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Handlers;
+using CoffeePeek.ShopsService.Discovery;
 using CoffeePeek.ShopsService.Handlers;
 using Microsoft.AspNetCore.Mvc.Controllers;
 
@@ -15,6 +16,7 @@ public static class DependencyInjection
         services.AddOpenApi(options =>
         {
             options.AddDocumentTransformer<BearerSecurityTransformer>();
+            options.AddOperationTransformer<SavedCollectionHeadersTransformer>();
             // ASP.NET Core 10.0.5 does not infer controller operation deprecation from Obsolete.
             options.AddOperationTransformer((operation, context, _) =>
             {

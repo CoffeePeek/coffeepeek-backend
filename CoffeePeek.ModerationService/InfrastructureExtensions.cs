@@ -22,6 +22,7 @@ public static class InfrastructureExtensions
         builder.AddServiceDataProtection("moderation");
         builder.AddSerilogLogging("moderation");
         builder.AddServiceDefaults();
+        builder.AddPostgresReadiness<ModerationDbContext>();
         builder.WebHost
             .ConfigureWebhost();
         var applicationAssembly = typeof(SendCoffeeShopToModerationHandler).Assembly;

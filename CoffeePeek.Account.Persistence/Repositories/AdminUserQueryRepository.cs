@@ -1,3 +1,4 @@
+using System.Data;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Persistence.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -80,90 +81,102 @@ public class AdminUserQueryRepository(AccountDbContext dbContext) : IAdminUserQu
         var now = DateTime.UtcNow;
         var today = now.Date;
 
-        // Sequential on purpose: a single scoped DbContext does not support concurrent queries.
-        // One aggregate keeps provider buckets consistent even if a registration happens during this request.
-        var authProviders = await dbContext.Users.AsNoTracking()
-            .GroupBy(u => u.Credentials.OAuthProvider == null ? "" : u.Credentials.OAuthProvider.ToLower())
-            .Select(g => new { Provider = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Provider, x => x.Count, ct);
-        var totalUsers = authProviders.Values.Sum();
-        var blockedUsers = await dbContext.Users.CountAsync(u => u.IsBlocked && !u.IsSoftDelete, ct);
-        var deletedUsers = await dbContext.Users.CountAsync(u => u.IsSoftDelete, ct);
-        var activeUsers = await dbContext.Users.CountAsync(u => !u.IsBlocked && !u.IsSoftDelete, ct);
-        var registeredToday = await dbContext.Users.CountAsync(u => u.CreatedAtUtc >= today, ct);
-        var emailConfirmedUsers = await dbContext.Users.CountAsync(u => u.Credentials.EmailConfirmed, ct);
-        // OAuth login stores GoogleProvider/AppleProvider; include older short names too.
-        var googleUsers = authProviders.GetValueOrDefault("google")
-            + authProviders.GetValueOrDefault("googleprovider");
-        var appleUsers = authProviders.GetValueOrDefault("apple")
-            + authProviders.GetValueOrDefault("appleprovider");
-        var emailUsers = authProviders.GetValueOrDefault("");
-        var retention = await GetRetentionAsync(today, ct);
-
-        // A refresh token is issued on every login and rotation, so its creation time is the activity signal.
-        var dailyActiveUsers = await CountActiveUsersSinceAsync(now.AddDays(-1), ct);
-        var weeklyActiveUsers = await CountActiveUsersSinceAsync(now.AddDays(-7), ct);
-        var monthlyActiveUsers = await CountActiveUsersSinceAsync(now.AddDays(-30), ct);
-
+        // Keep the counters, provider buckets and activity on one snapshot during registrations and logins.
+        await using var snapshot = dbContext.Database.IsNpgsql() && dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct) : null;
+        var users = await BuildUserStatsQuery(today).SingleOrDefaultAsync(ct);
+        var credentials = await dbContext.Users
+            .GroupBy(u => new { Provider = (u.Credentials.OAuthProvider ?? "").ToLower(), u.Credentials.EmailConfirmed })
+            .Select(g => new { g.Key.Provider, g.Key.EmailConfirmed, Count = g.Count() })
+            .ToArrayAsync(ct);
+        var activity = await BuildActivityStatsQuery(now).SingleOrDefaultAsync(ct);
         var usersByRole = await dbContext.Users
-            .AsNoTracking()
             .SelectMany(u => u.Roles)
             .GroupBy(r => r.Name)
             .Select(g => new { Role = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Role, x => x.Count, ct);
+        if (snapshot is not null) await snapshot.CommitAsync(ct);
 
+        var total = users?.Total ?? 0;
+        var deleted = users?.Deleted ?? 0;
+        var blocked = users?.Blocked ?? 0;
+        var google = credentials.Where(x => x.Provider is "google" or "googleprovider").Sum(x => x.Count);
+        var apple = credentials.Where(x => x.Provider is "apple" or "appleprovider").Sum(x => x.Count);
+        var email = credentials.Where(x => x.Provider == "").Sum(x => x.Count);
         return new AdminUserStats(
-            TotalUsers: totalUsers,
-            ActiveUsers: activeUsers,
-            BlockedUsers: blockedUsers,
-            RegisteredToday: registeredToday,
+            TotalUsers: total,
+            ActiveUsers: total - deleted - blocked,
+            BlockedUsers: blocked,
+            RegisteredToday: users?.RegisteredToday ?? 0,
             UsersByRole: usersByRole,
-            DeletedUsers: deletedUsers,
-            DailyActiveUsers: dailyActiveUsers,
-            WeeklyActiveUsers: weeklyActiveUsers,
-            MonthlyActiveUsers: monthlyActiveUsers,
-            EmailConfirmedUsers: emailConfirmedUsers,
-            GoogleUsers: googleUsers,
-            AppleUsers: appleUsers,
-            EmailUsers: emailUsers,
-            OtherAuthUsers: totalUsers - googleUsers - appleUsers - emailUsers,
-            Retention: retention);
+            DeletedUsers: deleted,
+            DailyActiveUsers: activity?.Daily ?? 0,
+            WeeklyActiveUsers: activity?.Weekly ?? 0,
+            MonthlyActiveUsers: activity?.Monthly ?? 0,
+            EmailConfirmedUsers: credentials.Where(x => x.EmailConfirmed).Sum(x => x.Count),
+            GoogleUsers: google,
+            AppleUsers: apple,
+            EmailUsers: email,
+            OtherAuthUsers: credentials.Sum(x => x.Count) - google - apple - email,
+            Retention: new AdminUserRetentionStats(DateOnly.FromDateTime(today),
+                new(users?.D1Eligible ?? 0, users?.D1Returned ?? 0),
+                new(users?.D7Eligible ?? 0, users?.D7Returned ?? 0),
+                new(users?.D30Eligible ?? 0, users?.D30Returned ?? 0),
+                new(users?.AfterRegistrationEligible ?? 0, users?.AfterRegistrationReturned ?? 0)));
     }
 
-    private async Task<AdminUserRetentionStats> GetRetentionAsync(DateTime todayUtc, CancellationToken ct)
+    internal IQueryable<AdminUserStatsCounts> BuildUserStatsQuery(DateTime today)
     {
-        var d1 = await GetDayRetentionAsync(1, todayUtc, ct);
-        var d7 = await GetDayRetentionAsync(7, todayUtc, ct);
-        var d30 = await GetDayRetentionAsync(30, todayUtc, ct);
-        var eligible = dbContext.Users.AsNoTracking().Where(u => u.CreatedAtUtc < todayUtc);
-        var eligibleCount = await eligible.CountAsync(ct);
-        var returnedCount = await BuildReturnedAfterRegistrationQuery(todayUtc).CountAsync(ct);
+        var d1Cutoff = today.AddDays(-1);
+        var d7Cutoff = today.AddDays(-7);
+        var d30Cutoff = today.AddDays(-30);
 
-        return new AdminUserRetentionStats(DateOnly.FromDateTime(todayUtc), d1, d7, d30,
-            new AdminRetentionMetric(eligibleCount, returnedCount));
+        // Use fixed hours from UTC midnight, including across a change in the database time zone's UTC offset.
+        // Keeping the token timestamp bare lets PostgreSQL use an index for the half-open ranges.
+        return dbContext.Users.Select(u => new
+        {
+            u.CreatedAtUtc,
+            u.IsSoftDelete,
+            u.IsBlocked,
+            D1Returned = u.CreatedAtUtc < d1Cutoff && u.RefreshTokens.Any(t =>
+                t.CreatedAtUtc >= u.CreatedAtUtc.Date.AddHours(24) && t.CreatedAtUtc < u.CreatedAtUtc.Date.AddHours(48)),
+            D7Returned = u.CreatedAtUtc < d7Cutoff && u.RefreshTokens.Any(t =>
+                t.CreatedAtUtc >= u.CreatedAtUtc.Date.AddHours(7 * 24) && t.CreatedAtUtc < u.CreatedAtUtc.Date.AddHours(8 * 24)),
+            D30Returned = u.CreatedAtUtc < d30Cutoff && u.RefreshTokens.Any(t =>
+                t.CreatedAtUtc >= u.CreatedAtUtc.Date.AddHours(30 * 24) && t.CreatedAtUtc < u.CreatedAtUtc.Date.AddHours(31 * 24)),
+            AfterRegistrationReturned = u.CreatedAtUtc < today && u.RefreshTokens.Any(t =>
+                t.CreatedAtUtc >= u.CreatedAtUtc.Date.AddHours(24) && t.CreatedAtUtc < today)
+        }).GroupBy(_ => 1).Select(g => new AdminUserStatsCounts(
+            g.Count(),
+            g.Count(u => u.IsSoftDelete),
+            g.Count(u => u.IsBlocked && !u.IsSoftDelete),
+            g.Count(u => u.CreatedAtUtc >= today),
+            g.Count(u => u.CreatedAtUtc < d1Cutoff),
+            g.Count(u => u.D1Returned),
+            g.Count(u => u.CreatedAtUtc < d7Cutoff),
+            g.Count(u => u.D7Returned),
+            g.Count(u => u.CreatedAtUtc < d30Cutoff),
+            g.Count(u => u.D30Returned),
+            g.Count(u => u.CreatedAtUtc < today),
+            g.Count(u => u.AfterRegistrationReturned)));
     }
 
-    private async Task<AdminRetentionMetric> GetDayRetentionAsync(int day, DateTime todayUtc, CancellationToken ct)
+    internal IQueryable<AdminUserActivityCounts> BuildActivityStatsQuery(DateTime now)
     {
-        // The entire target UTC day must be over; today's incomplete day never enters either count.
-        var cutoff = todayUtc.AddDays(-day);
-        var eligible = await dbContext.Users.CountAsync(u => u.CreatedAtUtc < cutoff, ct);
-        var returned = await BuildDayRetainedUsersQuery(day, todayUtc).CountAsync(ct);
-        return new AdminRetentionMetric(eligible, returned);
-    }
+        var dailyCutoff = now.AddDays(-1);
+        var weeklyCutoff = now.AddDays(-7);
+        var monthlyCutoff = now.AddDays(-30);
 
-    internal IQueryable<User> BuildDayRetainedUsersQuery(int day, DateTime todayUtc)
-    {
-        var cutoff = todayUtc.AddDays(-day);
-        return dbContext.Users.AsNoTracking().Where(u => u.CreatedAtUtc < cutoff
-            && u.RefreshTokens.Any(t => DateOnly.FromDateTime(t.CreatedAtUtc)
-                == DateOnly.FromDateTime(u.CreatedAtUtc).AddDays(day)));
+        // Revoked and expired tokens still record activity. Each user contributes once per window.
+        return dbContext.RefreshTokens.Where(t => t.CreatedAtUtc >= monthlyCutoff)
+            .GroupBy(t => t.UserId)
+            .Select(g => g.Max(t => t.CreatedAtUtc))
+            .GroupBy(_ => 1)
+            .Select(g => new AdminUserActivityCounts(
+                g.Count(lastActive => lastActive >= dailyCutoff),
+                g.Count(lastActive => lastActive >= weeklyCutoff),
+                g.Count()));
     }
-
-    internal IQueryable<User> BuildReturnedAfterRegistrationQuery(DateTime todayUtc) =>
-        dbContext.Users.AsNoTracking().Where(u => u.CreatedAtUtc < todayUtc
-            && u.RefreshTokens.Any(t => DateOnly.FromDateTime(t.CreatedAtUtc) > DateOnly.FromDateTime(u.CreatedAtUtc)
-                && t.CreatedAtUtc < todayUtc));
 
     public async Task<IReadOnlyDictionary<DateOnly, int>> GetNewUsersPerDayAsync(
         DateTime fromUtcDate,
@@ -193,12 +206,4 @@ public class AdminUserQueryRepository(AccountDbContext dbContext) : IAdminUserQu
 
         return rows.ToDictionary(r => DateOnly.FromDateTime(r.Day), r => r.Count);
     }
-
-    private Task<int> CountActiveUsersSinceAsync(DateTime sinceUtc, CancellationToken ct) =>
-        dbContext.RefreshTokens
-            .AsNoTracking()
-            .Where(t => t.CreatedAtUtc >= sinceUtc)
-            .Select(t => t.UserId)
-            .Distinct()
-            .CountAsync(ct);
 }

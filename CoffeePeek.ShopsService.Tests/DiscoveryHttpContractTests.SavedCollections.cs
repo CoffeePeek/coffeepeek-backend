@@ -74,6 +74,30 @@ public sealed partial class DiscoveryHttpContractTests
     }
 
     [Fact]
+    public async Task CreateReturnsCollectionLocationAndDeleteReturnsNoContent()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        var title = "Weekend coffee";
+        Authenticate(owner, RoleConsts.User);
+        bus.Setup(b => b.InvokeAsync<SavedCollectionDto>(It.Is<CreateSavedCollectionCommand>(c => c.OwnerId == owner && c.Request.Title == title),
+            It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()))
+            .ReturnsAsync(new SavedCollectionDto(id, title, null, "private", null, 0, 1, false,
+                null, DateTime.UtcNow, DateTime.UtcNow, []));
+        bus.Setup(b => b.InvokeAsync<bool>(It.Is<DeleteSavedCollectionCommand>(c => c.OwnerId == owner && c.Id == id),
+            It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>())).ReturnsAsync(true);
+
+        using var created = await client.PostAsJsonAsync("/api/v1/saved-collections", new { title }, ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal($"/api/v1/saved-collections/{id}", new Uri(client.BaseAddress!, created.Headers.Location!).AbsolutePath);
+
+        using var deleted = await client.DeleteAsync(created.Headers.Location, ct);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Empty(await deleted.Content.ReadAsByteArrayAsync(ct));
+    }
+
+    [Fact]
     public async Task EnsureDefaultUsesAuthenticatedOwnerAndReturnsStableMarker()
     {
         var ct = TestContext.Current.CancellationToken; var owner = Guid.NewGuid(); var id = Guid.NewGuid();
@@ -222,6 +246,7 @@ public sealed partial class DiscoveryHttpContractTests
             .Throws(timeout ? new TaskCanceledException("Media timeout") : new HttpRequestException("Media unavailable"));
         using var response = await client.GetAsync($"/api/v1/favorite-collections/{id}/cover/{photo}", ct);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
     }
 
@@ -232,6 +257,7 @@ public sealed partial class DiscoveryHttpContractTests
         saved.Setup(s => s.CoverAsync(null, id, photo, It.IsAny<CancellationToken>())).ReturnsAsync((CollectionCoverAccess?)null);
         using var publicRead = await client.GetAsync($"/api/v1/favorite-collections/{id}/cover/{photo}", ct);
         Assert.Equal(HttpStatusCode.NotFound, publicRead.StatusCode);
+        Assert.Equal("application/problem+json", publicRead.Content.Headers.ContentType?.MediaType);
         Assert.Contains("no-store", publicRead.Headers.CacheControl!.ToString());
         using var guestOwnerRead = await client.GetAsync($"/api/v1/saved-collections/{id}/cover/{photo}", ct);
         Assert.Equal(HttpStatusCode.Unauthorized, guestOwnerRead.StatusCode);

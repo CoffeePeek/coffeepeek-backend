@@ -24,6 +24,7 @@ public static class InfrastructureExtensions
         builder.AddServiceDataProtection("account");
         builder.AddSerilogLogging("account");
         builder.AddServiceDefaults();
+        builder.AddPostgresReadiness<AccountDbContext>();
         builder.WebHost
             .ConfigureWebhost();
         

@@ -60,6 +60,18 @@ fi
 
 upsert_if_empty GATEWAY_AUTH_SECRET "${gateway_secret}"
 
+# Persist separate database passwords before Compose loads the service environment.
+for service in ACCOUNT SHOPS MODERATION MEDIA; do
+  for role in APP MIGRATOR; do
+    key="PG_${service}_${role}_PASSWORD"
+    if [[ -z "${!key:-}" ]]; then
+      command -v openssl >/dev/null 2>&1 || { echo "openssl is required to generate ${key}" >&2; exit 1; }
+      password="$(openssl rand -hex 32)"
+      upsert_if_empty "${key}" "${password}"
+    fi
+  done
+done
+
 # Keep the certificate in the server's private .env, separate from the Docker volumes
 # that hold the encrypted key rings. Reuse it on every update.
 if [[ -z "${DATA_PROTECTION_CERTIFICATE:-}" ]]; then

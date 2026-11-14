@@ -289,13 +289,17 @@ Docker volume in production). Admins can filter and export them through `GET /ap
 
 Production runs on a VPS with Docker Compose (`deploy/docker-compose.yml`) behind Caddy (HTTPS). CI
 (`.github/workflows/ci-cd.yml`) builds and runs the .NET, Node, Python and live Shops gates for pushes and
-pull requests targeting `dev`/`main`. It publishes images on `main` and deploys to the VPS only on a `main` push.
+pull requests targeting `dev`/`main`. It publishes images on `main` and deploys to the VPS on a `main` push
+or a recovery dispatch from `main`.
 
 ```bash
 cp deploy/.env.example deploy/.env    # fill in values
 deploy/scripts/deploy.sh              # first deployment
 deploy/scripts/update.sh              # subsequent updates
 ```
+
+See [deployment recovery and backups](docs/deployment-recovery.md) for VPS host-key setup, failed migration recovery,
+and offsite backups.
 
 `deploy/scripts/ensure-secrets.sh` (run by both scripts) generates missing secrets such as `GATEWAY_AUTH_SECRET` and
 `ACCOUNT_DELETION_TOKEN_PEPPER` without overwriting existing values. Containers run as a non-root user.

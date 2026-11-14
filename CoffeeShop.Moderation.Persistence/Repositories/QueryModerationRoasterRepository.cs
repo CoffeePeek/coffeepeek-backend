@@ -29,10 +29,12 @@ public class QueryModerationRoasterRepository(ModerationDbContext dbContext) : I
             query = query.Where(r => r.UserId == userId.Value);
 
         var totalCount = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= totalCount) return ([], totalCount);
         var items = await query
             .OrderByDescending(r => r.CreatedAtUtc)
             .ThenBy(r => r.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)Math.Max(0, offset))
             .Take(pageSize)
             .ToListAsync(ct);
 

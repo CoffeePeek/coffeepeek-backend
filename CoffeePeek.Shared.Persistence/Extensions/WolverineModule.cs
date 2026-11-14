@@ -6,6 +6,7 @@ using JasperFx.CodeGeneration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
+using Weasel.Core;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
 using Wolverine.ErrorHandling;
@@ -68,6 +69,8 @@ public static class WolverineModule
                     .UseConventionalRouting(NamingSource.FromHandlerType);
 
                 opts.PersistMessagesWithPostgresql(postgresCpOptions.ConnectionString);
+                if (!postgresCpOptions.ManageWolverineStorage)
+                    opts.AutoBuildMessageStorageOnStartup = AutoCreate.None;
 
                 // Without durable endpoints the outbox only delays sending until commit and keeps messages in memory:
                 // a crash or broker outage after commit silently drops events (e.g. a shop approved but never

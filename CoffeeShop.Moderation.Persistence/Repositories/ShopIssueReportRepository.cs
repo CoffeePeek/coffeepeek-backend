@@ -35,10 +35,12 @@ public class ShopIssueReportRepository(ModerationDbContext dbContext) : IShopIss
             query = query.Where(x => x.ShopId == shopId.Value);
 
         var totalCount = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset >= totalCount) return ([], totalCount);
         var items = await query
             .OrderByDescending(x => x.CreatedAtUtc)
             .ThenBy(x => x.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)Math.Max(0, offset))
             .Take(pageSize)
             .ToListAsync(ct);
 

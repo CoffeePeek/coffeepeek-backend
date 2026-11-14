@@ -23,4 +23,7 @@ fi
 echo "==> Preparing migration SDK, photo provisioning image and pinned renderer..."
 docker pull mcr.microsoft.com/dotnet/sdk:11.0
 "${COMPOSE[@]}" build minio-init
-"${COMPOSE[@]}" pull checkin-renderer
+"${COMPOSE[@]}" pull --policy missing postgres redis rabbitmq imgproxy checkin-renderer
+if [[ "${USE_HTTPS:-1}" == "1" ]]; then
+  "${COMPOSE[@]}" pull --policy missing caddy
+fi

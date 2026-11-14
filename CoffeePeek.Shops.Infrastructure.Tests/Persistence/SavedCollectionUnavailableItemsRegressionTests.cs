@@ -5,7 +5,9 @@ using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate;
 using CoffeePeek.Shops.Persistance.Configuration;
 using CoffeePeek.Shops.Persistance.Discovery;
+using CoffeePeek.Shops.Persistance.PublicAddresses;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Moq;
 using Wolverine;
 
@@ -13,13 +15,42 @@ namespace CoffeePeek.Shops.Infrastructure.Tests.Persistence;
 
 public sealed class SavedCollectionUnavailableItemsRegressionTests
 {
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ReorderingRetainsAnExistingUnavailableShop(bool hidden)
+    [Fact]
+    public async Task MixedKindsWithTheSameSlugKeepTheirOrderAndRejectDuplicates()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var db = Database();
+        await using var db = Database(publicAddressesEnabled: true);
+        var owner = Guid.NewGuid();
+        var shop = Shop("shared-slug");
+        var roaster = new Roaster("Roaster");
+        roaster.SetPublicSlug("shared-slug");
+        db.Shops.Add(shop);
+        db.Roasters.Add(roaster);
+        await db.SaveChangesAsync(ct);
+        var store = Store(db);
+        var shopItem = Item(shop);
+        var roasterItem = new FavoriteCollectionSelection { Kind = "roaster", Slug = roaster.PublicSlug! };
+
+        var created = await store.CreateAsync(owner, new() { Title = "Places", Items = [roasterItem, shopItem] }, ct);
+        Assert.Equal([roaster.Id, shop.Id], await ItemIdsAsync(db, created.Id, ct));
+
+        var error = await Assert.ThrowsAsync<DiscoveryException>(() => store.ReplaceItemsAsync(owner, created.Id,
+            new([shopItem, roasterItem, shopItem], created.Revision), ct));
+
+        Assert.Equal(400, error.StatusCode);
+        Assert.Equal("INVALID_COLLECTION", error.ErrorCode);
+        Assert.Equal([roaster.Id, shop.Id], await ItemIdsAsync(db, created.Id, ct));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task ReorderingRetainsAnExistingUnavailableShop(bool hidden, bool publicAddressesEnabled)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = Database(publicAddressesEnabled);
         var owner = Guid.NewGuid();
         var unavailable = Shop("unavailable");
         var other = Shop("other");
@@ -35,6 +66,7 @@ public sealed class SavedCollectionUnavailableItemsRegressionTests
         Assert.NotNull(updated);
         Assert.True(updated.Revision > row.Revision);
         Assert.Equal([other.Id, unavailable.Id], await ItemIdsAsync(db, row.Id, ct));
+        Assert.Equal(other.PublicSlug, Assert.Single(updated.Items).Address!.Slug);
         Assert.Equal(2, await db.DiscoveryFavorites.CountAsync(f => f.UserId == owner, ct));
     }
 
@@ -62,12 +94,14 @@ public sealed class SavedCollectionUnavailableItemsRegressionTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AddingANewUnavailableShopIsRejectedWithoutChangingExistingItems(bool hidden)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task AddingANewUnavailableShopIsRejectedWithoutChangingExistingItems(bool hidden, bool publicAddressesEnabled)
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var db = Database();
+        await using var db = Database(publicAddressesEnabled);
         var owner = Guid.NewGuid();
         var unavailable = Shop("unavailable");
         var retained = Shop("retained");
@@ -112,10 +146,11 @@ public sealed class SavedCollectionUnavailableItemsRegressionTests
     }
 
     private static SavedCollectionsStore Store(ShopsDbContext db) => new(db,
-        Mock.Of<IPublicAddressService>(), Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
+        new PublicAddressService(db), Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
 
-    private static ShopsDbContext Database() => new(new DbContextOptionsBuilder<ShopsDbContext>()
-        .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+    private static ShopsDbContext Database(bool publicAddressesEnabled = false) => new(new DbContextOptionsBuilder<ShopsDbContext>()
+        .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options,
+        Options.Create(new PublicAddressOptions { Enabled = publicAddressesEnabled }));
 
     private static CoffeeShop Shop(string slug)
     {

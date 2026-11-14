@@ -13,19 +13,20 @@ legacy heart remains private if the owner cancels the collection picker.
 
 ## HTTP contract
 
-All JSON responses use the existing response envelope and `Cache-Control:
-no-store`. Owner routes use the authenticated identity, never a body owner ID.
+Successful JSON responses use the existing response envelope. Collection routes
+send `Cache-Control: no-store`. Owner routes use the authenticated identity, never
+a body owner ID.
 
 | Method | Route under `/api/v1` | Result/access |
 | --- | --- | --- |
 | GET | `/saved-collections?kind=roaster&slug=sample` | Owner summaries; optional target adds `containsItem` in one read |
-| POST | `/saved-collections` | Owner creates an empty or populated library list, 201 |
+| POST | `/saved-collections` | Owner creates an empty or populated library list, 201 with the collection URL in `Location` |
 | PUT | `/saved-collections/default` | Idempotently returns or creates the owner's canonical «Избранное», 200 |
 | GET | `/saved-collections/{id}` | Owner detail, including private lists; foreign/missing/snapshot IDs are 404 |
 | PUT | `/saved-collections/{id}` | Owner replaces editable metadata with `expectedRevision` |
 | PUT | `/saved-collections/{id}/items` | Owner replaces ordered items with `expectedRevision`; empty is valid |
 | PUT | `/saved-collections/membership/{kind}/{slug}` | Atomically applies owner picker changes; optional deltas preserve untouched concurrent memberships |
-| DELETE | `/saved-collections/{id}` | Owner removes a library list; repeated owner deletion is idempotent |
+| DELETE | `/saved-collections/{id}` | Owner removes a library list, 204 without a body; repeated owner deletion is idempotent |
 | GET/PUT | `/saved-collections/featured` | Owner preference `{ "collectionId": null }` or one owned public library ID |
 | GET | `/profiles/{authorSlug}/collection` | Anonymous featured public detail or `data: null`; unavailable profile is 404 |
 | GET | `/favorite-collections/{id}` | Existing anonymous public snapshot read, also supports public library lists |
@@ -82,8 +83,8 @@ New members must be available public shops or roasters. A legacy unheart removes
 the target from every active owned list; slug changes retain stable entity IDs and
 mutable positions preserve order. All shops precede roasters in public projection,
 preserving order within each group. The prior 100-item selection cap is absent.
-Availability checks are batched, and duplicate/existing
-membership checks use sets. Public-address resolution retains per-slug alias handling.
+The server resolves current slugs in batches by kind and checks availability for newly added items.
+Existing items can be retained, reordered or removed if their places become unavailable.
 The existing separate 100-active-links quota remains for snapshots; library lists
 have their own 100-active-list creation guard.
 
