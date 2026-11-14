@@ -31,7 +31,6 @@ public static class DependencyInjection
         services.AddScoped<CheckinCreatedHandler>();
         services.AddScoped<ModerationShopApprovedAccountHandler>();
         services.AddScoped<ModerationRoasterApprovedAccountHandler>();
-        services.AddScoped<UserPhotoUploadedHandler>();
         services.AddScoped<UserRegisteredEventHandler>();
         services.AddScoped<PasswordResetRequestedEventHandler>();
         services.AddScoped<AccountDeletionRequestedEventHandler>();

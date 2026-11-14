@@ -12,4 +12,7 @@ public class PhotoMetadataRepository(AccountDbContext dbContext) : IPhotoMetadat
     {
         _repository.Add(photoMetadata);
     }
+
+    public Task<bool> ExistsForMediaPhotoAsync(Guid mediaPhotoId, CancellationToken ct) =>
+        _repository.AnyAsync(photo => photo.MediaPhotoId == mediaPhotoId, ct);
 }

@@ -22,6 +22,7 @@ public interface IPhotoRepository
     Task<bool> TryClaimShopBatchAsync(IReadOnlyList<Guid> photoIds, Guid ownerId, Guid shopId,
         ShopPhotoAttachmentKind kind, CancellationToken ct = default);
     Task<IAsyncDisposable> AcquireClaimLocksAsync(Guid ownerId, IReadOnlyCollection<string> storageKeys, CancellationToken ct = default);
+    Task LockPhotoForTransactionAsync(Guid photoId, CancellationToken ct);
     Task<List<PhotoMetadata>> GetClaimPhotosAsync(Guid ownerId, IReadOnlyCollection<string> storageKeys, CancellationToken ct = default);
     Task ReleaseClaimAsync(Guid ownerId, Guid checkInId, CancellationToken ct = default);
     Task<PhotoMetadata?> GetCheckInPhotoAsync(Guid checkInId, Guid photoId, Guid ownerId, CancellationToken ct = default);

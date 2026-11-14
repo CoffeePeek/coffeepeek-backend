@@ -109,6 +109,15 @@ public class PhotoRepository(MediaDbContext dbContext) : IPhotoRepository
             || (p.OriginalStorageKey != null && storageKeys.Contains(p.OriginalStorageKey)))).ToList();
     }
 
+    public Task LockPhotoForTransactionAsync(Guid photoId, CancellationToken ct)
+    {
+        if (!dbContext.Database.IsNpgsql()) return Task.CompletedTask;
+        if (dbContext.Database.CurrentTransaction == null)
+            throw new InvalidOperationException("An active transaction is required to lock a photo.");
+        var lockKey = BinaryPrimitives.ReadInt64LittleEndian(photoId.ToByteArray());
+        return dbContext.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({lockKey})", ct);
+    }
+
     private sealed class ClaimLocks(MediaDbContext context) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()

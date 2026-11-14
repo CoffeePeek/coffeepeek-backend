@@ -32,7 +32,7 @@ public static class InfrastructureExtensions
         builder.AddWolverine(
             typeof(InfrastructureExtensions).Assembly,
             [applicationAssembly, infrastructureAssembly],
-            [typeof(AccountDbContext), typeof(IResend)]);
+            [typeof(AccountDbContext), typeof(IResend), typeof(IAvatarUploadConfirmation)]);
         
         builder.Services
             .AddApplication()

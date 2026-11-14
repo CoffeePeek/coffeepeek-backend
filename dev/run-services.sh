@@ -53,6 +53,7 @@ start account CoffeePeek.AccountService \
   ASPNETCORE_URLS=http://localhost:5353 \
   PostgresCpOptions__ConnectionString="$(pg cpaccountdb)" \
   MinIOOptions__BucketName=coffeepeek.avatars \
+  services__coffeepeek-mediaservice__http__0=http://localhost:5025 \
   AdminStatsOptions__ShopsServiceUrl=http://localhost:5243 \
   AdminStatsOptions__ModerationServiceUrl=http://localhost:6453
 

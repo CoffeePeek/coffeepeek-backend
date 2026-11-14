@@ -52,15 +52,11 @@ namespace Internal.Generated.WolverineHandlers
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.MediaService.Handlers.GenerateAvatarUploadHandler");
                 
                 // The actual message execution
-                (var outgoing1, var outgoing2) = await CoffeePeek.MediaService.Handlers.GenerateAvatarUploadHandler.Handle(generateAvatarUploadCommand, minIOStorageService, photoRepository, cancellation).ConfigureAwait(false);
+                var outgoing1 = await CoffeePeek.MediaService.Handlers.GenerateAvatarUploadHandler.Handle(generateAvatarUploadCommand, minIOStorageService, photoRepository, cancellation).ConfigureAwait(false);
 
                 
                 // Outgoing, cascaded message
                 await context.EnqueueCascadingAsync(outgoing1).ConfigureAwait(false);
-
-                
-                // Outgoing, cascaded message
-                await context.EnqueueCascadingAsync(outgoing2).ConfigureAwait(false);
 
                 
                 // Added by EF Core Transaction Middleware

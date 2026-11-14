@@ -2,6 +2,8 @@
 using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Application.Features.Notifications;
 using CoffeePeek.Account.Infrastructure.Notifications;
+using CoffeePeek.Account.Infrastructure.Media;
+using CoffeePeek.Shared.Kernel;
 using Microsoft.Extensions.Http.Resilience;
 using CoffeePeek.Shared.Auth.Constants;
 using CoffeePeek.Shared.Auth.Extensions;
@@ -31,6 +33,12 @@ public static class DependencyInjection
             .RemoveAllResilienceHandlers();
 
         services.AddHeaderUserContext(configuration);
+        services.AddHttpClient<IAvatarUploadConfirmation, MediaAvatarUploadConfirmation>(client =>
+        {
+            client.BaseAddress = new Uri($"http://{AppResources.MediaService}");
+            client.Timeout = TimeSpan.FromSeconds(15);
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllResilienceHandlers();
 
         services.AddAuthorizationBuilder()
             .AddPolicy(RoleConsts.Admin, policy => policy.RequireRole(RoleConsts.Admin))

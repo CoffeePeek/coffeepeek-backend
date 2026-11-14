@@ -47,7 +47,7 @@ namespace Internal.Generated.WolverineHandlers
                 var photoReplacedHandler = new CoffeePeek.MediaService.Consumers.PhotoReplacedHandler(photoRepository);
                 
                 // The actual message execution
-                var outgoing1 = await photoReplacedHandler.Handle(photoReplacedEvent).ConfigureAwait(false);
+                var outgoing1 = await photoReplacedHandler.Handle(photoReplacedEvent, cancellation).ConfigureAwait(false);
 
                 
                 // Outgoing, cascaded message

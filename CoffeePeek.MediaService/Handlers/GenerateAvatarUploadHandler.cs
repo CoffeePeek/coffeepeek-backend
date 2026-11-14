@@ -1,5 +1,4 @@
-﻿using CoffeePeek.Contract.Events;
-using CoffeePeek.MediaService.Commands;
+﻿using CoffeePeek.MediaService.Commands;
 using CoffeePeek.MediaService.Configuration;
 using CoffeePeek.MediaService.Data;
 using CoffeePeek.MediaService.Repositories;
@@ -12,17 +11,20 @@ namespace CoffeePeek.MediaService.Handlers;
 
 public static class GenerateAvatarUploadHandler
 {
-    public static async Task<(Response<GenerateUploadUrlResponse>, PhotoUploadedEvent)> Handle(
+    public static async Task<Response<GenerateUploadUrlResponse>> Handle(
         GenerateAvatarUploadCommand command,
         IStorageService storageService,
         IPhotoRepository repository,
         CancellationToken ct)
     {
-        if (command.SizeBytes > 5 * 1024 * 1024)
-            throw new ValidationException("File size should be less than 5MB");
+        if (command.SizeBytes is <= 0 or > ConfirmAvatarUploadHandler.MaxSizeBytes)
+            throw new ValidationException("Avatar size must be between 1 byte and 5 MiB.");
+        if (string.IsNullOrWhiteSpace(command.FileName) || command.FileName.Length > 255
+            || !ConfirmAvatarUploadHandler.IsAllowedContentType(command.ContentType))
+            throw new ValidationException("An avatar image and its file name are required.");
 
         var presigned = await storageService
-            .GetPresignedUploadUrl(command.FileName, command.ContentType, BucketType.User, ct);
+            .GetPresignedUploadUrl(command.FileName, command.ContentType, BucketType.User, ct, AvatarPhotoStorageKey.UploadPrefix);
 
         var metadata = PhotoMetadata.Pending(
             command.FileName, command.ContentType, presigned.StorageKey,
@@ -30,19 +32,7 @@ public static class GenerateAvatarUploadHandler
 
         repository.Add(metadata);
 
-        var uploadedEvent = new PhotoUploadedEvent(
-            metadata.Id,
-            metadata.StorageKey,
-            metadata.FileName,
-            metadata.ContentType,
-            metadata.SizeBytes,
-            metadata.OwnerType.ToString(),
-            metadata.OwnerId,
-            DateTime.UtcNow);
-
-        var response = Response<GenerateUploadUrlResponse>.Success(
+        return Response<GenerateUploadUrlResponse>.Success(
             new GenerateUploadUrlResponse(metadata.Id, presigned.Url, metadata.StorageKey));
-
-        return (response, uploadedEvent);
     }
 }

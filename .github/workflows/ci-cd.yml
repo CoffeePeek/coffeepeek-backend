@@ -175,7 +175,7 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:18080/health >/dev/null
           dotnet test CoffeePeek.MediaService.Tests/CoffeePeek.MediaService.Tests.csproj --configuration Release --no-build \
-            --filter 'FullyQualifiedName~CheckInPhotoStorageLiveTests|FullyQualifiedName~PhotoVariantQueueLiveTests|FullyQualifiedName~PhotoVariantPipelineLiveTests|FullyQualifiedName~PhotoVariantOutboxLiveTests|FullyQualifiedName~OwnershipEvidenceBindingLiveTests' --verbosity normal
+            --filter 'FullyQualifiedName~CheckInPhotoStorageLiveTests|FullyQualifiedName~PhotoVariantQueueLiveTests|FullyQualifiedName~PhotoVariantPipelineLiveTests|FullyQualifiedName~PhotoVariantOutboxLiveTests|FullyQualifiedName~OwnershipEvidenceBindingLiveTests|FullyQualifiedName~AvatarReplacementLiveTests' --verbosity normal
           mkdir -p .test-results/media-backfill
           dotnet CoffeePeek.MediaService.Tests/bin/Release/net11.0/CoffeePeek.MediaService.Tests.dll \
             -class 'CoffeePeek.MediaService.Tests.PhotoBackfillRunLiveTests' \
@@ -331,7 +331,7 @@ jobs:
           PGPASSFILE="$pgpass_file" \
             dotnet test CoffeePeek.Account.Infrastructure.Tests/CoffeePeek.Account.Infrastructure.Tests.csproj \
               --configuration Release --no-build \
-              --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~PushNotificationsLiveTests' \
+              --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~PushNotificationsLiveTests|FullyQualifiedName~AccountAvatarLiveTests' \
               --verbosity normal
 
       - name: Setup Python

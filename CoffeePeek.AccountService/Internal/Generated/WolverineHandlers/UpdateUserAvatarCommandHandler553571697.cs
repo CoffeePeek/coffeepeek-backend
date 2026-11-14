@@ -28,6 +28,8 @@ namespace Internal.Generated.WolverineHandlers
             var accountDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Account.Persistence.Configuration.AccountDbContext>(serviceScope.ServiceProvider);
             var photoMetadataRepository = new CoffeePeek.Account.Persistence.Repositories.PhotoMetadataRepository(accountDbContext);
             var userRepository = new CoffeePeek.Account.Persistence.Repositories.UserRepository(accountDbContext);
+            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
+            var avatarUploadConfirmation = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Account.Application.Common.Interfaces.IAvatarUploadConfirmation>(serviceScope.ServiceProvider);
             // The actual message body
             var updateUserAvatarCommand = (CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateAvatar.UpdateUserAvatarCommand)context.Envelope.Message;
 
@@ -47,7 +49,7 @@ namespace Internal.Generated.WolverineHandlers
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateAvatar.UpdateUserAvatarRequestHandler");
                 
                 // The actual message execution
-                (var outgoing1, var outgoing2) = await CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateAvatar.UpdateUserAvatarRequestHandler.Handle(updateUserAvatarCommand, userRepository, photoMetadataRepository, cancellation).ConfigureAwait(false);
+                (var outgoing1, var outgoing2) = await CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateAvatar.UpdateUserAvatarRequestHandler.Handle(updateUserAvatarCommand, userRepository, photoMetadataRepository, avatarUploadConfirmation, cancellation).ConfigureAwait(false);
 
                 
                 // Outgoing, cascaded message

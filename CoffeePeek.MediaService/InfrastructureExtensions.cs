@@ -76,6 +76,7 @@ public static class InfrastructureExtensions
         services.AddScoped<ClaimShopPhotosHandler>();
         services.AddScoped<ClaimShelfBagPhotoHandler>();
         services.AddScoped<ClaimCollectionCoverHandler>();
+        services.AddScoped<ConfirmAvatarUploadHandler>();
         services.AddScoped<CollectionCoverCleanup>();
         services.AddHostedService<CollectionCoverCleanupWorker>();
         services.AddScoped<CopyShelfBagCardHandler>();

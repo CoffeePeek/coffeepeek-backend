@@ -360,6 +360,9 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<Guid?>("MediaPhotoId")
+                        .HasColumnType("uuid");
+
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint");
 
@@ -375,6 +378,9 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MediaPhotoId")
+                        .IsUnique();
 
                     b.ToTable("Photos");
                 });
@@ -480,6 +486,7 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.Property<Guid?>("PhotoMetadataId")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("PublicAuthorId")

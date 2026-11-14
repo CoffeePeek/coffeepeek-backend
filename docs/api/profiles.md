@@ -5,6 +5,16 @@
 заблокированный или удалённый профиль возвращает 404. Для разрешения slug требуется
 `PublicAddresses__Enabled` в Account и существующий backfill публичных адресов.
 
+## Замена аватара
+
+1. Вызвать `POST /api/Photos/avatar` с `fileName`, `contentType` и `sizeBytes`. Media возвращает `photoId`, `uploadUrl` и `storageKey`. Поддерживаются изображения до 5 МиБ.
+2. Загрузить файл по `uploadUrl` через `PUT` с исходным `Content-Type` и `x-amz-tagging: is_permanent=False`.
+3. Вызвать `PATCH /api/Users/me/avatar` с телом `{ "uploadedPhoto": { "storageKey": "...", "fileName": "...", "contentType": "...", "size": 123 } }`. Media проверяет владельца и содержимое файла. Account обновляет профиль после этой проверки и отвечает `202`. Фактические размер и тип берутся из Media.
+
+Если файла ещё нет или он не проходит проверку, `PATCH` возвращает `400`. Повторный запрос с ключом текущего аватара безопасен. Ключ уже заменённого аватара возвращает `409`, недоступность Media — `503`.
+
+Для выпуска нужны миграция Account `TrackAvatarMediaPhotoId` и обновление Account и Media в одном релизе.
+
 ## Профиль и счётчики
 
 `GET /api/Users/{slug}` доступен гостю; с JWT учитывает текущего зрителя.

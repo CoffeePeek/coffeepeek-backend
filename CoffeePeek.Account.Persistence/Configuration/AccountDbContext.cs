@@ -61,6 +61,7 @@ public class AccountDbContext(DbContextOptions<AccountDbContext> options, IOptio
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.StorageKey).IsRequired();
+            entity.HasIndex(e => e.MediaPhotoId).IsUnique();
         });
 
         modelBuilder.Entity<RefreshToken>(entity =>

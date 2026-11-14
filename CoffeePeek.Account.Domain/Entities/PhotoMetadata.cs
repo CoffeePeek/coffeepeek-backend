@@ -14,6 +14,8 @@ public class PhotoMetadata : Entity<Guid>
     public string StorageKey { get; private set; } = null!;
     public long SizeBytes { get; private set; }
     public DateTime UploadedAt { get; private set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Guid? MediaPhotoId { get; private set; }
 
     // ReSharper disable once UnusedMember.Local
     private PhotoMetadata() { }
@@ -28,7 +30,7 @@ public class PhotoMetadata : Entity<Guid>
         UploadedAt = DateTime.UtcNow;
     }
 
-    public static PhotoMetadata Create(string fileName, string contentType, string storageKey, long length)
+    public static PhotoMetadata Create(string fileName, string contentType, string storageKey, long length, Guid? mediaPhotoId = null)
     {
         if (string.IsNullOrWhiteSpace(fileName))
             throw new DomainException("File name cannot be empty.");
@@ -39,7 +41,7 @@ public class PhotoMetadata : Entity<Guid>
         if (length <= 0)
             throw new DomainException("File size must be positive.");
 
-        return new PhotoMetadata(fileName, contentType, storageKey, length);
+        return new PhotoMetadata(fileName, contentType, storageKey, length) { MediaPhotoId = mediaPhotoId };
     }
     
     public bool IsLargeFile => SizeBytes > 5 * 1024 * 1024; // > 5MB

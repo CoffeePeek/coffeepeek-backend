@@ -16,13 +16,16 @@ public class DeletePhotoHandler(
 {
     public async Task Handle(DeletePhotoFromStorageEvent message, CancellationToken ct)
     {
+        await photoRepository.LockPhotoForTransactionAsync(message.PhotoId, ct);
         var photo = await photoRepository.GetByIdAsync(message.PhotoId, ct);
-        
+
         if (photo == null) return;
         await variants.CancelPhotoAsync(photo.Id, ct);
         if (photo.Status == PhotoStatus.Deleted) return;
 
         await storageService.Delete(photo.StorageKey, photo.BucketType, ct);
+        if (photo.BucketType == BucketType.User && photo.OriginalStorageKey is { } uploadKey && uploadKey != photo.StorageKey)
+            await storageService.Delete(uploadKey, BucketType.User, ct);
 
         photo.Status = PhotoStatus.Deleted;
         photo.DeletedAt = DateTime.UtcNow;

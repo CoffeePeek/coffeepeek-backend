@@ -157,13 +157,15 @@ public class UsersController(IMessageBus bus, IUserContext userContext) : Contro
     }
 
     /// <summary>
-    /// Update user avatar
+    /// Select an avatar after Media verifies the uploaded file.
     /// </summary>
     [HttpPatch("me/avatar")]
     [Authorize]
     [ProducesResponseType<UpdateEntityResponse<PhotoMetadata>>(StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status503ServiceUnavailable)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> UpdateAvatar([FromBody] UpdateUserAvatarCommand command, CancellationToken cancellationToken)
     {
