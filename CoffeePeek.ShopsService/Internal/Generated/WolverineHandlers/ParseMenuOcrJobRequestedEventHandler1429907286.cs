@@ -15,25 +15,19 @@ namespace Internal.Generated.WolverineHandlers
         private readonly Microsoft.Extensions.DependencyInjection.IServiceScopeFactory _serviceScopeFactory2;
         private readonly Microsoft.Extensions.Logging.ILogger<CoffeePeek.Shops.Infrastructure.Consumers.ParseMenuOcrJobRequestedEventHandler> _loggerOfParseMenuOcrJobRequestedEventHandler;
         private readonly Microsoft.Extensions.Logging.ILogger<CoffeePeek.Shops.Infrastructure.Menu.HttpMenuPhotoDownloader> _loggerOfHttpMenuPhotoDownloader;
-        private readonly Microsoft.Extensions.Logging.ILogger<CoffeePeek.Shops.Infrastructure.Menu.OpenAiMenuVisionParser> _loggerOfOpenAiMenuVisionParser;
         private readonly Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.MediaPublicUrlOptions> _optionsOfMediaPublicUrlOptions;
         private readonly Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.MenuPriceRangeOptions> _optionsOfMenuPriceRangeOptions;
-        private readonly Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.OpenAiOptions> _optionsOfOpenAiOptions;
-        private readonly System.Net.Http.IHttpClientFactory _httpClientFactory1;
-        private readonly System.Net.Http.IHttpClientFactory _httpClientFactory2;
+        private readonly System.Net.Http.IHttpClientFactory _httpClientFactory;
 
-        public ParseMenuOcrJobRequestedEventHandler1429907286(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory __serviceScopeFactory1, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory __serviceScopeFactory2, Microsoft.Extensions.Logging.ILogger<CoffeePeek.Shops.Infrastructure.Consumers.ParseMenuOcrJobRequestedEventHandler> loggerOfParseMenuOcrJobRequestedEventHandler, Microsoft.Extensions.Logging.ILogger<CoffeePeek.Shops.Infrastructure.Menu.HttpMenuPhotoDownloader> loggerOfHttpMenuPhotoDownloader, Microsoft.Extensions.Logging.ILogger<CoffeePeek.Shops.Infrastructure.Menu.OpenAiMenuVisionParser> loggerOfOpenAiMenuVisionParser, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.MediaPublicUrlOptions> optionsOfMediaPublicUrlOptions, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.MenuPriceRangeOptions> optionsOfMenuPriceRangeOptions, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.OpenAiOptions> optionsOfOpenAiOptions, System.Net.Http.IHttpClientFactory __httpClientFactory1, System.Net.Http.IHttpClientFactory __httpClientFactory2)
+        public ParseMenuOcrJobRequestedEventHandler1429907286(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory __serviceScopeFactory1, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory __serviceScopeFactory2, Microsoft.Extensions.Logging.ILogger<CoffeePeek.Shops.Infrastructure.Consumers.ParseMenuOcrJobRequestedEventHandler> loggerOfParseMenuOcrJobRequestedEventHandler, Microsoft.Extensions.Logging.ILogger<CoffeePeek.Shops.Infrastructure.Menu.HttpMenuPhotoDownloader> loggerOfHttpMenuPhotoDownloader, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.MediaPublicUrlOptions> optionsOfMediaPublicUrlOptions, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.MenuPriceRangeOptions> optionsOfMenuPriceRangeOptions, System.Net.Http.IHttpClientFactory httpClientFactory)
         {
             _serviceScopeFactory1 = __serviceScopeFactory1;
             _serviceScopeFactory2 = __serviceScopeFactory2;
             _loggerOfParseMenuOcrJobRequestedEventHandler = loggerOfParseMenuOcrJobRequestedEventHandler;
             _loggerOfHttpMenuPhotoDownloader = loggerOfHttpMenuPhotoDownloader;
-            _loggerOfOpenAiMenuVisionParser = loggerOfOpenAiMenuVisionParser;
             _optionsOfMediaPublicUrlOptions = optionsOfMediaPublicUrlOptions;
             _optionsOfMenuPriceRangeOptions = optionsOfMenuPriceRangeOptions;
-            _optionsOfOpenAiOptions = optionsOfOpenAiOptions;
-            _httpClientFactory1 = __httpClientFactory1;
-            _httpClientFactory2 = __httpClientFactory2;
+            _httpClientFactory = httpClientFactory;
         }
 
 
@@ -44,15 +38,16 @@ namespace Internal.Generated.WolverineHandlers
             Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Wolverine.Runtime.ScopedMessageContextHolder>(serviceScope.ServiceProvider).Context = context;
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var shopsDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Persistance.Configuration.ShopsDbContext>(serviceScope.ServiceProvider);
-            var httpMenuPhotoDownloader = new CoffeePeek.Shops.Infrastructure.Menu.HttpMenuPhotoDownloader(_httpClientFactory2, _loggerOfHttpMenuPhotoDownloader);
+            var httpMenuPhotoDownloader = new CoffeePeek.Shops.Infrastructure.Menu.HttpMenuPhotoDownloader(_httpClientFactory, _loggerOfHttpMenuPhotoDownloader);
             var queryCoffeeDrinkRepository = new CoffeePeek.Shops.Persistance.Repositories.QueryCoffeeDrinkRepository(shopsDbContext);
-            var openAiMenuVisionParser = new CoffeePeek.Shops.Infrastructure.Menu.OpenAiMenuVisionParser(_httpClientFactory1, _optionsOfOpenAiOptions, _loggerOfOpenAiMenuVisionParser);
+            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
+            var menuVisionParser = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Abstractions.IMenuVisionParser>(serviceScope.ServiceProvider);
             // The actual message body
             var parseMenuOcrJobRequestedEvent = (CoffeePeek.Contract.Events.Menu.ParseMenuOcrJobRequestedEvent)context.Envelope.Message;
 
             System.Diagnostics.Activity.Current?.SetTag("message.handler", "CoffeePeek.Shops.Infrastructure.Consumers.ParseMenuOcrJobRequestedEventHandler");
             System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Shops.Infrastructure.Consumers.ParseMenuOcrJobRequestedEventHandler");
-            var parseMenuOcrJobRequestedEventHandler = new CoffeePeek.Shops.Infrastructure.Consumers.ParseMenuOcrJobRequestedEventHandler(_serviceScopeFactory1, _optionsOfMediaPublicUrlOptions, openAiMenuVisionParser, queryCoffeeDrinkRepository, httpMenuPhotoDownloader, _optionsOfMenuPriceRangeOptions, _loggerOfParseMenuOcrJobRequestedEventHandler);
+            var parseMenuOcrJobRequestedEventHandler = new CoffeePeek.Shops.Infrastructure.Consumers.ParseMenuOcrJobRequestedEventHandler(_serviceScopeFactory1, _optionsOfMediaPublicUrlOptions, menuVisionParser, queryCoffeeDrinkRepository, httpMenuPhotoDownloader, _optionsOfMenuPriceRangeOptions, _loggerOfParseMenuOcrJobRequestedEventHandler);
 
             // The actual message execution
             await parseMenuOcrJobRequestedEventHandler.Handle(parseMenuOcrJobRequestedEvent, cancellation).ConfigureAwait(false);

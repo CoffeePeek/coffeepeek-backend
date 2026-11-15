@@ -1,0 +1,127 @@
+using System.Net;
+using System.Text.Json;
+using CoffeePeek.Shared.Kernel.Options;
+using CoffeePeek.Shops.Application.Abstractions;
+using CoffeePeek.Shops.Infrastructure.Menu;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Moq;
+
+namespace CoffeePeek.Shops.Infrastructure.Tests.Menu;
+
+public sealed class GeminiMenuVisionParserTests
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MapsStructuredOutputAndUsesConfiguredCredentialTransport(bool queryKey)
+    {
+        var handler = new StubHandler(async (request, ct) =>
+        {
+            Assert.Equal("https://example.test/v1beta/models/gemini-3.8-flash:generateContent", request.RequestUri!.GetLeftPart(UriPartial.Path));
+            Assert.Equal(queryKey, request.RequestUri.Query.Contains("key=test-key"));
+            Assert.Equal(!queryKey, request.Headers.Contains("x-goog-api-key"));
+            using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var parts = payload.RootElement.GetProperty("contents")[0].GetProperty("parts");
+            Assert.Equal(5, parts.GetArrayLength()); // At most four photos and the final text instruction.
+            Assert.Equal("image/png", parts[0].GetProperty("inline_data").GetProperty("mime_type").GetString());
+            Assert.Equal("AQID", parts[0].GetProperty("inline_data").GetProperty("data").GetString());
+            var config = payload.RootElement.GetProperty("generationConfig");
+            Assert.Equal("application/json", config.GetProperty("responseMimeType").GetString());
+            Assert.True(config.TryGetProperty("responseSchema", out _));
+            return Json(HttpStatusCode.OK, Completion("STOP", """{"drinks":[{"rawName":" Latte ","price":6.5,"confidence":null}]}"""));
+        });
+        var result = await Create(handler, queryKey).ParseAsync(
+            Enumerable.Repeat(new MenuVisionPhoto([1, 2, 3], "image/png; charset=binary"), 5).ToArray(), TestContext.Current.CancellationToken);
+
+        var drink = Assert.Single(Assert.IsType<MenuVisionParsed>(result.Value).Drinks);
+        Assert.Equal("Latte", drink.RawName);
+        Assert.Equal(6.5m, drink.Price);
+        Assert.Null(drink.Confidence);
+    }
+
+    [Theory]
+    [InlineData("MAX_TOKENS", "{\"drinks\":[]}")]
+    [InlineData("SAFETY", "{\"drinks\":[]}")]
+    [InlineData("STOP", "invalid JSON")]
+    public async Task IncompleteOrInvalidOutput_DoesNotBecomeAnEmptySuccessfulMenu(string reason, string content)
+    {
+        var handler = new StubHandler((_, _) => Task.FromResult(Json(HttpStatusCode.OK, Completion(reason, content))));
+        var result = await Create(handler).ParseAsync([new MenuVisionPhoto([1], "image/jpeg")], TestContext.Current.CancellationToken);
+        Assert.IsType<MenuVisionFailure>(result.Value);
+    }
+
+    [Fact]
+    public async Task CredentialIsNotCopiedFromHttpErrorsOrExceptionsToResultOrLogs()
+    {
+        var logs = new Mock<ILogger<GeminiMenuVisionParser>>();
+        foreach (var throws in new[] { false, true })
+        {
+            var handler = new StubHandler((_, _) => throws
+                ? throw new HttpRequestException("https://example.test?key=test-key")
+                : Task.FromResult(Json(HttpStatusCode.Forbidden, "{\"error\":\"test-key\"}")));
+            var result = await Create(handler, true, logs.Object).ParseAsync([new MenuVisionPhoto([1], "image/jpeg")], TestContext.Current.CancellationToken);
+            Assert.DoesNotContain("test-key", Assert.IsType<MenuVisionFailure>(result.Value).Error);
+        }
+        foreach (var call in logs.Invocations.Where(c => c.Method.Name == nameof(ILogger.Log)))
+        {
+            Assert.DoesNotContain("test-key", call.Arguments[2].ToString()!);
+            Assert.Null(call.Arguments[3]);
+        }
+    }
+
+    [Fact]
+    public async Task CallerCancellation_IsPropagated()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var handler = new StubHandler((_, _) => Task.FromCanceled<HttpResponseMessage>(cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Create(handler).ParseAsync([new MenuVisionPhoto([1], "image/jpeg")], cancellation.Token));
+    }
+
+    [Theory]
+    [InlineData("OpenAI", typeof(OpenAiMenuVisionParser))]
+    [InlineData("Gemini", typeof(GeminiMenuVisionParser))]
+    public void ProviderSelection_ResolvesTheConfiguredImplementation(string provider, Type expected)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            { ["MenuVision:Provider"] = provider }).Build();
+        var services = new ServiceCollection().AddLogging();
+        services.AddSingleton<IConfiguration>(config);
+        services.AddInfrastructure(config);
+        using var sp = services.BuildServiceProvider();
+        Assert.IsType(expected, sp.GetRequiredService<IMenuVisionParser>());
+    }
+
+    private static GeminiMenuVisionParser Create(HttpMessageHandler handler, bool queryKey = false,
+        ILogger<GeminiMenuVisionParser>? logger = null)
+    {
+        var clients = new Mock<IHttpClientFactory>();
+        clients.Setup(c => c.CreateClient("gemini")).Returns(() => new HttpClient(handler));
+        return new GeminiMenuVisionParser(clients.Object, Options.Create(new GeminiOptions
+        {
+            ApiKey = "test-key", BaseUrl = "https://example.test/v1beta", UseApiKeyQueryParameter = queryKey
+        }), logger ?? NullLogger<GeminiMenuVisionParser>.Instance);
+    }
+
+    private static string Completion(string reason, string content) => JsonSerializer.Serialize(new
+    {
+        candidates = new[] { new { finishReason = reason, content = new { parts = new object[]
+        {
+            new { text = "internal reasoning", thought = true }, new { text = content }
+        } } } }
+    });
+
+    private static HttpResponseMessage Json(HttpStatusCode status, string body) => new(status)
+        { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+
+    private sealed class StubHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            respond(request, cancellationToken);
+    }
+}

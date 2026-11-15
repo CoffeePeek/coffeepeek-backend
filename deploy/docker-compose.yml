@@ -318,6 +318,12 @@ services:
       OpenAiOptions__BaseUrl: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OpenAiOptions__ProxyUrl: ${OPENAI_PROXY_URL:-}
       OpenAiOptions__TimeoutSeconds: ${OPENAI_TIMEOUT_SECONDS:-90}
+      MenuVision__Provider: ${MENU_VISION_PROVIDER:-OpenAI}
+      GeminiOptions__ApiKey: ${GEMINI_API_KEY:-}
+      GeminiOptions__Model: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GeminiOptions__BaseUrl: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
+      GeminiOptions__TimeoutSeconds: ${GEMINI_TIMEOUT_SECONDS:-90}
+      GeminiOptions__UseApiKeyQueryParameter: ${GEMINI_API_KEY_IN_QUERY:-false}
     mem_limit: 1024m
     memswap_limit: 1024m
 

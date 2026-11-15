@@ -1,0 +1,31 @@
+# Menu photo recognition providers
+
+`MenuVision:Provider` selects `OpenAI` (the existing default) or `Gemini` at service
+startup. Both return the same `IMenuVisionParser` result: drink name, nullable BYN
+price and confidence. Matching, moderation and menu publication remain unchanged.
+Wolverine's generated menu handlers resolve this interface through DI, so production
+does not bake in whichever provider was selected during code generation.
+
+For Gemini, set `MENU_VISION_PROVIDER=Gemini` and `GEMINI_API_KEY` in the VPS `.env`.
+The default model is `gemini-3.8-flash`. Google no longer accepts `gemini-2.5-flash`
+for new users (verified 2026-11-15). Configuration also exposes `GEMINI_BASE_URL`
+and `GEMINI_TIMEOUT_SECONDS` (30–180 seconds, default 90).
+
+The official base URL is `https://generativelanguage.googleapis.com/v1beta`; direct
+requests use the `x-goog-api-key` header. The existing trusted CoffeePeek Worker
+uses `https://coffeepeek-proxy.goloologo.workers.dev/v1beta` and needs
+`GEMINI_API_KEY_IN_QUERY=true`, because its legacy route forwards the query string
+but does not forward the API-key header. Use query credentials only with a trusted
+relay and owner authorization; infrastructure URL logs can contain them. HttpClient
+loggers and outbound tracing are disabled for these requests; application logs and
+user-visible errors do not include raw upstream bodies or exception messages.
+Redirects and automatic retries of billed requests are disabled.
+
+The parser sends at most four inline images, requests structured JSON and accepts
+only a complete `STOP` response. Blocked, truncated or malformed model output is a
+failure, never an empty successful menu. Caller cancellation propagates.
+
+A correct key and a published relay do not prove service availability. Verify from
+the VPS before marking historic OCR incidents resolved. On 2026-11-15 the direct
+Google API rejected the VPS location; use a supported egress or a working trusted
+relay. OpenAI and Gemini credentials are configured separately.

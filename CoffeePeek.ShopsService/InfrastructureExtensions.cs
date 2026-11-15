@@ -48,7 +48,8 @@ public static class InfrastructureExtensions
                 typeof(CoffeePeek.Shops.Application.PublicAddresses.IPublicCheckInProjector),
                 typeof(CoffeePeek.Shops.Application.PublicAddresses.IPublicAddressService),
                 typeof(CoffeePeek.Shops.Application.Abstractions.IProfileAddressLookup),
-                typeof(CoffeePeek.Shared.Kernel.Geocoding.IAddressGeocoder)]);
+                typeof(CoffeePeek.Shared.Kernel.Geocoding.IAddressGeocoder),
+                typeof(CoffeePeek.Shops.Application.Abstractions.IMenuVisionParser)]);
         
         builder.Services
             .AddApplication()

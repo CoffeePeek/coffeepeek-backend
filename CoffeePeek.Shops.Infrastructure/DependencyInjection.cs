@@ -24,6 +24,22 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.AddYandexGeocoding();
+        services.AddOptions<GeminiOptions>().BindConfiguration(nameof(GeminiOptions))
+            .ValidateDataAnnotations()
+            .Validate(o => Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
+                string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment),
+                "Gemini BaseUrl must be HTTPS without credentials, query or fragment.")
+            .ValidateOnStart();
+        var geminiTimeout = configuration.GetValue<int?>("GeminiOptions:TimeoutSeconds") ?? 90;
+        services.AddHttpClient("gemini", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(Math.Clamp(geminiTimeout, 30, 180));
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("CoffeePeek.ShopsService/1.0");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers()
+            // No automatic retries of billed POSTs or pipeline logging of legacy query credentials.
+            .RemoveAllResilienceHandlers();
         services.AddHostedService<CoffeePeek.Shops.Infrastructure.Observability.ShopsDurabilityMetrics>();
         services.AddHostedService<AppDownloadRedirectRetentionService>();
         services.AddHttpClient("account-user-lookup", client =>
@@ -93,7 +109,14 @@ public static class DependencyInjection
         services.AddScoped<MediaCollectionCoverClient>();
         services.AddScoped<CoffeePeek.Shops.Application.Features.Discovery.ICollectionCoverStore, MediaCollectionCoverClient>();
         services.AddScoped<CoffeePeek.Shops.Application.Features.Shelf.IShelfBagPhotoStore, MediaShelfBagPhotoClient>();
-        services.AddScoped<IMenuVisionParser, OpenAiMenuVisionParser>();
+        var visionProvider = configuration["MenuVision:Provider"] ?? "OpenAI";
+        if (visionProvider is not ("OpenAI" or "Gemini"))
+            throw new InvalidOperationException("MenuVision:Provider must be OpenAI or Gemini.");
+        services.AddScoped<OpenAiMenuVisionParser>();
+        services.AddScoped<GeminiMenuVisionParser>();
+        services.AddScoped<IMenuVisionParser>(sp => visionProvider == "Gemini"
+            ? sp.GetRequiredService<GeminiMenuVisionParser>()
+            : sp.GetRequiredService<OpenAiMenuVisionParser>());
         services.AddScoped<IMenuPhotoDownloader, HttpMenuPhotoDownloader>();
         services.AddScoped<ModerationShopApproveHandler>();
         services.AddScoped<ICreateRoasterFromModerationService, CreateRoasterFromModerationService>();
