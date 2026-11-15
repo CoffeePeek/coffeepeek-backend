@@ -57,10 +57,32 @@ public class GatewayRequestLoggingMiddlewareTests
             .And.Contain("SocketException").And.Contain("ConnectionRefused").And.NotContain("private-");
     }
 
-    private sealed class ForwarderFailure : IForwarderErrorFeature
+    [Theory]
+    [InlineData(true, ForwarderError.ResponseBodyCanceled, false)]
+    [InlineData(true, ForwarderError.RequestBodyCanceled, false)]
+    [InlineData(true, ForwarderError.RequestCanceled, false)]
+    [InlineData(false, ForwarderError.ResponseBodyCanceled, true)]
+    [InlineData(true, ForwarderError.Request, true)]
+    public async Task InvokeAsync_OnlyOmitsConfirmedClientCancellation(bool aborted, ForwarderError error, bool expectedLog)
     {
-        public ForwarderError Error => ForwarderError.Request;
-        public Exception Exception { get; } = new HttpRequestException("private-details",
+        var logger = new RecordingLogger();
+        var context = new DefaultHttpContext { RequestAborted = new CancellationToken(aborted) };
+        var middleware = new GatewayRequestLoggingMiddleware(ctx =>
+        {
+            ctx.Response.StatusCode = StatusCodes.Status502BadGateway;
+            ctx.Features.Set<IForwarderErrorFeature>(new ForwarderFailure(error, new TaskCanceledException()));
+            return Task.CompletedTask;
+        }, logger);
+
+        await middleware.InvokeAsync(context);
+
+        Assert.Equal(expectedLog ? 1 : 0, logger.Levels.Count);
+    }
+
+    private sealed class ForwarderFailure(ForwarderError error = ForwarderError.Request, Exception? exception = null) : IForwarderErrorFeature
+    {
+        public ForwarderError Error => error;
+        public Exception Exception { get; } = exception ?? new HttpRequestException("private-details",
             new SocketException((int)SocketError.ConnectionRefused));
     }
 

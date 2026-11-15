@@ -48,8 +48,9 @@ public class TokensController(
     [HttpPost("google/login")]
     [ProducesResponseType<Response<GoogleLoginResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status503ServiceUnavailable)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<IActionResult> GoogleLogin([FromBody] GoogleLoginCommand request)
+    public async Task<IActionResult> GoogleLogin([FromBody] GoogleLoginCommand request, CancellationToken ct = default)
     {
         var command = request with
         {
@@ -57,7 +58,7 @@ public class TokensController(
             IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"
         };
 
-        var response = await bus.InvokeAsync<Response<GoogleLoginResponse>>(command);
+        var response = await bus.InvokeAsync<Response<GoogleLoginResponse>>(command, ct);
 
         if (!response.IsSuccess)
             return StatusCode(response.StatusCode ?? StatusCodes.Status400BadRequest, response);

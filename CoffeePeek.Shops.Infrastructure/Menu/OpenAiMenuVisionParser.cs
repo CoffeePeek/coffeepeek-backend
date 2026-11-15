@@ -36,6 +36,16 @@ public sealed class OpenAiMenuVisionParser(
             return new MenuVisionFailure("No menu photos supplied.");
         }
 
+        var baseUrl = string.IsNullOrWhiteSpace(settings.BaseUrl)
+            ? "https://api.openai.com/v1"
+            : settings.BaseUrl.Trim().TrimEnd('/');
+        if (Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint) &&
+            endpoint.AbsolutePath.Split('/').Contains("v1beta", StringComparer.OrdinalIgnoreCase))
+        {
+            logger.LogError("Menu parse skipped: OpenAI BaseUrl points to the legacy Gemini v1beta API");
+            return new MenuVisionFailure("OpenAI BaseUrl points to Gemini /v1beta. Configure an OpenAI-compatible /v1 endpoint.");
+        }
+
         var content = new List<object>
         {
             new { type = "text", text = Prompt }
@@ -66,9 +76,6 @@ public sealed class OpenAiMenuVisionParser(
             response_format = ResponseFormat
         };
 
-        var baseUrl = string.IsNullOrWhiteSpace(settings.BaseUrl)
-            ? "https://api.openai.com/v1"
-            : settings.BaseUrl.TrimEnd('/');
         var url = $"{baseUrl}/chat/completions";
 
         try

@@ -192,6 +192,52 @@ public sealed class OperationalLogArchiveTests
         }
     }
 
+    [Theory]
+    [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserCommand", "Username already exists", "domain")]
+    [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserCommand", "Username can only contain letters, numbers, dots, and underscores, and must start with a letter.", "domain")]
+    [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.Email.ConfirmEmail.ConfirmEmailCommand", "User not found.", "not-found")]
+    [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.OAuthLogin.GoogleLoginCommand", "An account with this email already exists. Please log in with your email and password and link the external provider from your profile settings.", "unauthorized")]
+    [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.AppleLogin.AppleLoginCommand", "An account with this email already exists. Please log in with your email and password and link the external provider from your profile settings.", "unauthorized")]
+    [InlineData("shops", "CoffeePeek.Shops.Application.Features.CheckIn.CreateUnifiedCheckInCommand", "Check-ins at the same coffee shop can be created once every 3 hours.", "validation")]
+    public void ServiceLogger_OmitsKnownInputDenialsButKeepsInfrastructureAndConsumerFailures(
+        string service, string category, string message, string type)
+    {
+        var path = NewTemporaryDirectory();
+        try
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Configuration["OperationalLogs:Path"] = path;
+            builder.AddSerilogLogging(service);
+            using (var host = builder.Build())
+            {
+                var factory = host.Services.GetRequiredService<ILoggerFactory>();
+                var logger = factory.CreateLogger(category);
+                BaseException denial = type switch
+                {
+                    "not-found" => new NotFoundException(message),
+                    "unauthorized" => new UnauthorizedException(message),
+                    "validation" => new ValidationException(message),
+                    _ => new DomainException(message)
+                };
+                const string invocation = "Invocation of {Message} failed!";
+                logger.LogError(denial, invocation, "expected-rejection");
+                logger.LogError(new DomainException("Default role not found"), invocation, "missing-role");
+                logger.LogError(new DomainException(message, new IOException()), invocation, "wrapped-failure");
+                logger.LogError(new DomainException(message, statusCode: 503), invocation, "server-failure");
+                factory.CreateLogger("CoffeePeek.Contract.Events.Moderation.ModerationShopApprovedEvent")
+                    .LogError(new DomainException(message), "Failed to process message {Message}", "background-failure");
+            }
+            var file = Assert.Single(Directory.EnumerateFiles(path, service + "-*.jsonl"));
+            var log = File.ReadAllText(file);
+            Assert.DoesNotContain("expected-rejection", log);
+            Assert.Contains("missing-role", log);
+            Assert.Contains("wrapped-failure", log);
+            Assert.Contains("server-failure", log);
+            Assert.Contains("background-failure", log);
+        }
+        finally { Directory.Delete(path, true); }
+    }
+
     [Fact]
     public void PruneExpiredFiles_DeletesOnlyOldFilesForSelectedService()
     {

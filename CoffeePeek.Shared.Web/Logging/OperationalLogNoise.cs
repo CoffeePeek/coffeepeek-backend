@@ -5,6 +5,33 @@ namespace CoffeePeek.Shared.Web.Logging;
 
 public static class OperationalLogNoise
 {
+    internal static bool IsExpectedRequestDenial(string service, LogEvent entry)
+    {
+        if (entry.Level != LogEventLevel.Error || entry.MessageTemplate.Text != "Invocation of {Message} failed!" ||
+            entry.Exception is not BaseException { InnerException: null } denial ||
+            denial.StatusCode is >= 500 ||
+            !entry.Properties.TryGetValue("SourceContext", out var source) ||
+            source is not ScalarValue { Value: string category })
+            return false;
+
+        // Match known input/business rejections only. Domain failures in background
+        // consumers (for example a missing menu catalog entry) remain actionable errors.
+        return (service, category, denial) switch
+        {
+            ("account", "CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserCommand", DomainException) =>
+                denial.Message is "Username already exists" or "Email already exists" or
+                    "Username can only contain letters, numbers, dots, and underscores, and must start with a letter.",
+            ("account", "CoffeePeek.Account.Application.Features.Auth.Email.ConfirmEmail.ConfirmEmailCommand", NotFoundException) =>
+                denial.Message == "User not found.",
+            ("account", "CoffeePeek.Account.Application.Features.Auth.AppleLogin.AppleLoginCommand" or
+                "CoffeePeek.Account.Application.Features.Auth.OAuthLogin.GoogleLoginCommand", UnauthorizedException) =>
+                denial.Message == "An account with this email already exists. Please log in with your email and password and link the external provider from your profile settings.",
+            ("shops", "CoffeePeek.Shops.Application.Features.CheckIn.CreateUnifiedCheckInCommand", ValidationException) =>
+                denial.Message == "Check-ins at the same coffee shop can be created once every 3 hours.",
+            _ => false
+        };
+    }
+
     internal static bool IsExpectedAccountAuthenticationDenial(string service, LogEvent entry)
     {
         if (service != "account" || entry.Level != LogEventLevel.Error ||

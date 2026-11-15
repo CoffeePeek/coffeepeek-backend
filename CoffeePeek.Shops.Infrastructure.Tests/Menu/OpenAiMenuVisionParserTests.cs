@@ -12,6 +12,21 @@ namespace CoffeePeek.Shops.Infrastructure.Tests.Menu;
 
 public class OpenAiMenuVisionParserTests
 {
+    [Theory]
+    [InlineData("https://example.test/v1beta")]
+    [InlineData("https://example.test/v1beta/")]
+    [InlineData("https://example.test/proxy/v1beta/ ")]
+    public async Task ParseAsync_LegacyGeminiEndpoint_ReturnsActionableConfigurationFailure(string baseUrl)
+    {
+        var factory = new Mock<IHttpClientFactory>(MockBehavior.Strict);
+        var parser = CreateParser(factory.Object, new OpenAiOptions { ApiKey = "sk-test", BaseUrl = baseUrl });
+
+        var result = await parser.ParseAsync([new MenuVisionPhoto([1], "image/jpeg")]);
+
+        Assert.IsType<MenuVisionFailure>(result.Value).Error.Should().Contain("/v1beta").And.Contain("/v1 endpoint");
+        factory.Verify(f => f.CreateClient(It.IsAny<string>()), Times.Never);
+    }
+
     [Fact]
     public async Task ParseAsync_MissingApiKey_FailsWithoutCallingOpenAi()
     {

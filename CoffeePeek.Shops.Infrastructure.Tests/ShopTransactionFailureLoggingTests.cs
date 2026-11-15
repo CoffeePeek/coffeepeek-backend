@@ -12,6 +12,29 @@ namespace CoffeePeek.Shops.Infrastructure.Tests;
 
 public sealed class ShopTransactionFailureLoggingTests
 {
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task Cancellation_IsOnlyOmittedForACancelledToken(bool exceptionCancelled, bool operationCancelled, bool expectedLog)
+    {
+        var logs = new ErrorLogProvider();
+        using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(logs));
+        var options = new DbContextOptionsBuilder<ShopsDbContext>()
+            .UseNpgsql("Host=localhost;Database=unused").UseLoggerFactory(loggerFactory);
+        Persistance.DependencyInjection.ConfigureShopsDatabase(options);
+        await using var db = new ShopsDbContext(options.Options);
+        using var transaction = Mock.Of<DbTransaction>();
+        var diagnostics = db.GetService<IDiagnosticsLogger<DbLoggerCategory.Database.Transaction>>();
+        var connection = db.GetService<IRelationalConnection>();
+
+        await diagnostics.TransactionErrorAsync(connection, transaction, Guid.NewGuid(), "Commit",
+            new OperationCanceledException(new CancellationToken(exceptionCancelled)), DateTimeOffset.UtcNow,
+            TimeSpan.FromMilliseconds(1), new CancellationToken(operationCancelled));
+
+        Assert.Equal(expectedLog ? 1 : 0, logs.Errors.Count);
+    }
+
     [Fact]
     public async Task EfTransactionErrorRecordsSqlStateWithoutDatabaseErrorText()
     {

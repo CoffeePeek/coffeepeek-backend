@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddOptions<OAuthGoogleOptions>()
             .BindConfiguration(nameof(OAuthGoogleOptions));
         services.AddScoped<IGoogleAuthService, GoogleAuthService>();
+        services.AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>();
         services.AddOptions<OAuthAppleOptions>().BindConfiguration(nameof(OAuthAppleOptions))
             .Validate(o => !string.IsNullOrWhiteSpace(o.ClientId), "Apple ClientId is required").ValidateOnStart();
         services.AddSingleton<Microsoft.IdentityModel.Protocols.IConfigurationManager<Microsoft.IdentityModel.Protocols.OpenIdConnect.OpenIdConnectConfiguration>>(

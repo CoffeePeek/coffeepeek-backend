@@ -1,4 +1,5 @@
 using CoffeePeek.Account.Application.Common.Interfaces;
+using CoffeePeek.Shared.Kernel.Exceptions;
 using Google.Apis.Auth;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -7,7 +8,8 @@ namespace CoffeePeek.Account.Infrastructure.Identity;
 
 public class GoogleAuthService(
     IOptions<OAuthGoogleOptions> options,
-    ILogger<GoogleAuthService> logger) : IGoogleAuthService
+    ILogger<GoogleAuthService> logger,
+    IGoogleIdTokenValidator validator) : IGoogleAuthService
 {
     private readonly OAuthGoogleOptions _options = options.Value;
 
@@ -15,6 +17,7 @@ public class GoogleAuthService(
         string idToken,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(idToken))
         {
             logger.LogDebug("Google ID token is null or empty");
@@ -23,35 +26,41 @@ public class GoogleAuthService(
 
         if (string.IsNullOrWhiteSpace(_options.ClientId))
         {
-            logger.LogError("Google OAuth ClientId is not configured");
-            return null;
+            throw new ServiceUnavailableException("Google sign-in is not configured.");
         }
 
-        try
+        var settings = new GoogleJsonWebSignature.ValidationSettings { Audience = [_options.ClientId] };
+        for (var attempt = 1; ; attempt++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var settings = new GoogleJsonWebSignature.ValidationSettings
+            try
             {
-                Audience = [_options.ClientId]
-            };
+                var payload = await validator.ValidateAsync(idToken, settings, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                logger.LogDebug("Google ID token validated successfully");
+                return payload;
+            }
+            catch (InvalidJwtException)
+            {
+                logger.LogDebug("Invalid Google ID token");
+                return null;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TimeoutException or OperationCanceledException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // Only retry certificate transport failures, never invalid tokens. An
+                // expired wait may still have an in-flight SDK fetch, so don't duplicate it.
+                var transient = ex is HttpRequestException { StatusCode: null or System.Net.HttpStatusCode.RequestTimeout or
+                    System.Net.HttpStatusCode.TooManyRequests or >= System.Net.HttpStatusCode.InternalServerError };
+                if (attempt >= 3 || !transient)
+                    throw new ServiceUnavailableException("Google sign-in is temporarily unavailable. Please try again.", ex);
 
-            var payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
-            cancellationToken.ThrowIfCancellationRequested();
-
-            logger.LogDebug("Google ID token validated successfully");
-            
-            return payload;
-        }
-        catch (InvalidJwtException ex)
-        {
-            logger.LogDebug(ex, "Invalid Google ID token");
-            return null;
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error validating Google ID token");
-            return null;
+                logger.LogWarning("Google certificate request failed on attempt {Attempt}; retrying", attempt);
+                await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), cancellationToken);
+            }
         }
     }
 }

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.Sockets;
 using CoffeePeek.Gateway.Extensions;
 using CoffeePeek.Shared.Web.Logging;
+using Yarp.ReverseProxy.Forwarder;
 using Yarp.ReverseProxy.Model;
 
 namespace CoffeePeek.Gateway.Middleware;
@@ -51,6 +52,13 @@ public class GatewayRequestLoggingMiddleware(RequestDelegate next, ILogger<Gatew
         {
             var forwardingFailure = context.GetForwarderErrorFeature();
             var exception = forwardingFailure?.Exception?.GetBaseException();
+            // A disconnected client can make YARP report 502 while copying the body.
+            // Keep timeouts and upstream failures when the client has not cancelled.
+            if (context.RequestAborted.IsCancellationRequested && exception is OperationCanceledException &&
+                forwardingFailure?.Error is ForwarderError.RequestCanceled or
+                    ForwarderError.RequestBodyCanceled or ForwarderError.ResponseBodyCanceled)
+                return;
+
             logger.LogError(
                 "Gateway [{CorrelationId}] {Method} route={RouteId} cluster={ClusterId} → {StatusCode} ({Elapsed}ms), " +
                 "forwarder={ForwarderError} cause={FailureType} socket={SocketError}",
