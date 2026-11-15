@@ -11,6 +11,7 @@ using CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Wolverine.Attributes;
 
 namespace CoffeePeek.Shops.Infrastructure.Consumers;
 
@@ -22,6 +23,8 @@ public class ParseMenuRequestedEventHandler(
     IOptions<MenuPriceRangeOptions> priceOptions,
     ILogger<ParseMenuRequestedEventHandler> logger)
 {
+    // The outer consumer must outlive the photo downloads and provider request too.
+    [MessageTimeout(300)]
     public async Task<object> Handle(ParseMenuRequestedEvent message, CancellationToken ct)
     {
         // P15 briefly emitted this legacy envelope with JobId. Forward it to the new

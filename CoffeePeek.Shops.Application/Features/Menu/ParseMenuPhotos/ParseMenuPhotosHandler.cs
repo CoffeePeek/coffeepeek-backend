@@ -7,6 +7,7 @@ using CoffeePeek.Shops.Domain;
 using CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Wolverine.Attributes;
 using ContractCategory = CoffeePeek.Contract.Enums.CoffeeDrinkCategory;
 using ContractPriceRange = CoffeePeek.Contract.Enums.PriceRange;
 
@@ -14,6 +15,8 @@ namespace CoffeePeek.Shops.Application.Features.Menu.ParseMenuPhotos;
 
 public static class ParseMenuPhotosHandler
 {
+    // Allow up to four photo downloads and the provider's 180-second request budget.
+    [MessageTimeout(300)]
     public static async Task<Response<ParseMenuPhotosResponse>> Handle(
         ParseMenuPhotosCommand command,
         IMenuVisionParser parser,

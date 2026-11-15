@@ -27,6 +27,7 @@ public sealed class ParseMenuOcrJobRequestedEventHandler(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    [MessageTimeout(300)]
     public async Task Handle(ParseMenuOcrJobRequestedEvent message, CancellationToken ct)
     {
         using var activity = ShopsTelemetry.ActivitySource.StartActivity("shops.ocr.process");

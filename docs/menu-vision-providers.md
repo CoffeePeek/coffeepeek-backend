@@ -25,6 +25,11 @@ The parser sends at most four inline images, requests structured JSON and accept
 only a complete `STOP` response. Blocked, truncated or malformed model output is a
 failure, never an empty successful menu. Caller cancellation propagates.
 
+The three menu OCR handlers have a 300-second Wolverine execution budget so photo
+downloads and a provider call of up to 180 seconds can finish. The framework's
+default 60-second handler timeout would otherwise cancel a valid Gemini request.
+Unrelated message handlers retain their default timeout.
+
 A correct key and a published relay do not prove service availability. Verify from
 the VPS before marking historic OCR incidents resolved. On 2026-11-15 the direct
 Google API rejected the VPS location; use a supported egress or a working trusted
