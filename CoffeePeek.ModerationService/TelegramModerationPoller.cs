@@ -23,6 +23,7 @@ public sealed class TelegramModerationPoller(
             return;
 
         long offset = 0;
+        var failures = 0;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -31,6 +32,11 @@ public sealed class TelegramModerationPoller(
                 var telegram = scope.ServiceProvider.GetRequiredService<TelegramModerationClient>();
                 var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
                 using var updates = await telegram.GetUpdatesAsync(offset, stoppingToken);
+                if (failures > 0)
+                {
+                    logger.LogInformation("Telegram moderation polling recovered after {FailureCount} failed attempts", failures);
+                    failures = 0;
+                }
                 foreach (var update in updates.RootElement.GetProperty("result").EnumerateArray())
                 {
                     await ProcessAsync(update, chatId, settings.ModeratorUserId, bus, telegram, stoppingToken);
@@ -44,7 +50,9 @@ public sealed class TelegramModerationPoller(
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "Telegram moderation polling failed");
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+                failures = Math.Min(failures + 1, 6);
+                try { await Task.Delay(TimeSpan.FromSeconds(5 * failures), stoppingToken); }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             }
         }
     }

@@ -9,6 +9,8 @@ using CoffeePeek.Account.Infrastructure.Identity;
 using CoffeePeek.Shared.Auth.Options;
 using CoffeePeek.Shared.Kernel.Extentions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Http.Resilience;
 using Resend;
 
 namespace CoffeePeek.Account.Infrastructure;
@@ -48,7 +50,17 @@ public static class DependencyInjection
         services.AddOptions<OAuthGoogleOptions>()
             .BindConfiguration(nameof(OAuthGoogleOptions));
         services.AddScoped<IGoogleAuthService, GoogleAuthService>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddHttpClient(GoogleSigningKeys.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(2),
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+            })
+            .RemoveAllResilienceHandlers();
+        services.AddSingleton<GoogleSigningKeys>();
         services.AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>();
+        services.AddHostedService<GoogleSigningKeysRefreshService>();
         services.AddOptions<OAuthAppleOptions>().BindConfiguration(nameof(OAuthAppleOptions))
             .Validate(o => !string.IsNullOrWhiteSpace(o.ClientId), "Apple ClientId is required").ValidateOnStart();
         services.AddSingleton<Microsoft.IdentityModel.Protocols.IConfigurationManager<Microsoft.IdentityModel.Protocols.OpenIdConnect.OpenIdConnectConfiguration>>(

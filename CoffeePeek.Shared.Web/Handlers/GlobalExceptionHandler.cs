@@ -20,11 +20,23 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IWeb
         var traceId = httpContext.TraceIdentifier;
         var statusCode = GetStatusCode(exception);
 
+        if (httpContext.RequestAborted.IsCancellationRequested && exception is OperationCanceledException or IOException)
+        {
+            MarkClientClosed(httpContext);
+            return true;
+        }
+
         if (statusCode >= StatusCodes.Status500InternalServerError)
         {
             logger.LogError(exception, "Request failed with {StatusCode}. TraceId: {TraceId}",
                 statusCode, traceId);
             httpContext.Items["CoffeePeek.ExceptionLogged"] = true;
+        }
+        // Preserve the original server error above even if the caller has disconnected.
+        if (httpContext.RequestAborted.IsCancellationRequested)
+        {
+            MarkClientClosed(httpContext);
+            return true;
         }
         var errorCode = GetErrorCode(exception);
         var fieldErrors = (exception as ValidationException)?.Errors;
@@ -42,9 +54,24 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IWeb
 #endif
         httpContext.Response.StatusCode = statusCode;
         
-        await httpContext.Response.WriteAsJsonAsync(errorResponse, cancellationToken);
+        try
+        {
+            await httpContext.Response.WriteAsJsonAsync(errorResponse, cancellationToken);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException &&
+                                   httpContext.RequestAborted.IsCancellationRequested)
+        {
+            // The client can disconnect between the check above and the response write.
+            MarkClientClosed(httpContext);
+        }
 
         return true;
+    }
+
+    private static void MarkClientClosed(HttpContext context)
+    {
+        if (!context.Response.HasStarted)
+            context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
     }
 
     private static int GetStatusCode(Exception exception) => exception switch

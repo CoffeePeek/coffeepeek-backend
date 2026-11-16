@@ -30,11 +30,13 @@ public class GoogleAuthService(
         }
 
         var settings = new GoogleJsonWebSignature.ValidationSettings { Audience = [_options.ClientId] };
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(10));
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                var payload = await validator.ValidateAsync(idToken, settings, cancellationToken);
+                var payload = await validator.ValidateAsync(idToken, settings, budget.Token);
                 cancellationToken.ThrowIfCancellationRequested();
                 logger.LogDebug("Google ID token validated successfully");
                 return payload;
@@ -51,11 +53,10 @@ public class GoogleAuthService(
             catch (Exception ex) when (ex is HttpRequestException or TimeoutException or OperationCanceledException)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                // Only retry certificate transport failures, never invalid tokens. An
-                // expired wait may still have an in-flight SDK fetch, so don't duplicate it.
-                var transient = ex is HttpRequestException { StatusCode: null or System.Net.HttpStatusCode.RequestTimeout or
+                // Key downloads actually stop on timeout, so a bounded retry is safe.
+                var transient = ex is TimeoutException || ex is HttpRequestException { StatusCode: null or System.Net.HttpStatusCode.RequestTimeout or
                     System.Net.HttpStatusCode.TooManyRequests or >= System.Net.HttpStatusCode.InternalServerError };
-                if (attempt >= 3 || !transient)
+                if (attempt >= 3 || !transient || budget.IsCancellationRequested)
                     throw new ServiceUnavailableException("Google sign-in is temporarily unavailable. Please try again.", ex);
 
                 logger.LogWarning("Google certificate request failed on attempt {Attempt}; retrying", attempt);

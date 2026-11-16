@@ -93,7 +93,10 @@ public class TelegramCheckInNotificationTests
                 request.Headers.TryGetValues("X-User-Id", out var user) ? user.Single() : null));
             return request.RequestUri.Host == "media"
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) }
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"ok\":true}") };
+                : new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"ok\":true,\"result\":{\"message_id\":42,\"chat\":{\"id\":123}}}")
+                };
         }
     }
 }

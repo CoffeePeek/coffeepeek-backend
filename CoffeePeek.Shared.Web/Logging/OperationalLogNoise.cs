@@ -23,6 +23,8 @@ public static class OperationalLogNoise
                     "Username can only contain letters, numbers, dots, and underscores, and must start with a letter.",
             ("account", "CoffeePeek.Account.Application.Features.Auth.Email.ConfirmEmail.ConfirmEmailCommand", NotFoundException) =>
                 denial.Message == "User not found.",
+            ("account", "CoffeePeek.Account.Application.Features.Auth.Email.ConfirmEmail.ConfirmEmailCommand", DomainException) =>
+                denial.Message is "Token expired." or "Invalid token.",
             ("account", "CoffeePeek.Account.Application.Features.Auth.AppleLogin.AppleLoginCommand" or
                 "CoffeePeek.Account.Application.Features.Auth.OAuthLogin.GoogleLoginCommand", UnauthorizedException) =>
                 denial.Message == "An account with this email already exists. Please log in with your email and password and link the external provider from your profile settings.",

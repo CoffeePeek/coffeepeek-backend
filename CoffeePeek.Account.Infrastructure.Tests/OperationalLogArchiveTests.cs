@@ -194,6 +194,8 @@ public sealed class OperationalLogArchiveTests
 
     [Theory]
     [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserCommand", "Username already exists", "domain")]
+    [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.Email.ConfirmEmail.ConfirmEmailCommand", "Token expired.", "domain")]
+    [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.Email.ConfirmEmail.ConfirmEmailCommand", "Invalid token.", "domain")]
     [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserCommand", "Username can only contain letters, numbers, dots, and underscores, and must start with a letter.", "domain")]
     [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.Email.ConfirmEmail.ConfirmEmailCommand", "User not found.", "not-found")]
     [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.OAuthLogin.GoogleLoginCommand", "An account with this email already exists. Please log in with your email and password and link the external provider from your profile settings.", "unauthorized")]

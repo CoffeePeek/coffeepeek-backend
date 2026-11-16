@@ -16,7 +16,9 @@ public class GoogleAuthServiceTests
             ClientId = clientId,
             ClientSecret = clientSecret
         });
-        return new GoogleAuthService(options, NullLogger<GoogleAuthService>.Instance, validator ?? new GoogleIdTokenValidator());
+        var clients = new Mock<IHttpClientFactory>();
+        return new GoogleAuthService(options, NullLogger<GoogleAuthService>.Instance,
+            validator ?? new GoogleIdTokenValidator(new GoogleSigningKeys(clients.Object, TimeProvider.System)));
     }
 
     [Fact]
@@ -80,7 +82,7 @@ public class GoogleAuthServiceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task InvalidTokenOrTimeout_IsNotRetried(bool invalidToken)
+    public async Task InvalidTokenIsNotRetried_BoundedDownloadTimeoutIsRetried(bool invalidToken)
     {
         var validator = new Mock<IGoogleIdTokenValidator>();
         validator.Setup(v => v.ValidateAsync(It.IsAny<string>(), It.IsAny<GoogleJsonWebSignature.ValidationSettings>(),
@@ -94,7 +96,7 @@ public class GoogleAuthServiceTests
             await Assert.ThrowsAsync<ServiceUnavailableException>(() =>
                 sut.ValidateIdTokenAsync("token", TestContext.Current.CancellationToken));
         validator.Verify(v => v.ValidateAsync(It.IsAny<string>(), It.IsAny<GoogleJsonWebSignature.ValidationSettings>(),
-            It.IsAny<CancellationToken>()), Times.Once);
+            It.IsAny<CancellationToken>()), Times.Exactly(invalidToken ? 1 : 3));
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using CoffeePeek.Moderation.Infrastructure.Notifications;
 using CoffeePeek.Shared.Auth.Options;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 
 namespace CoffeePeek.ModerationService.Tests;
 
@@ -15,7 +16,7 @@ public class TelegramModerationClientTests
     [InlineData("test-token")]
     public async Task SendAsync_PostsChatAndSubmissionDetails(string token)
     {
-        var handler = new ReplyHandler(HttpStatusCode.OK, "{\"ok\":true,\"result\":{}} ");
+        var handler = new ReplyHandler(HttpStatusCode.OK, "{\"ok\":true,\"result\":{\"message_id\":42,\"chat\":{\"id\":-123}}}");
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.telegram.org/") };
         var client = CreateClient(http, new TelegramModerationOptions { BotToken = token, ChatId = "-123" });
         var id = Guid.NewGuid();
@@ -38,7 +39,7 @@ public class TelegramModerationClientTests
     {
         const string token = "123456:fake-test-token";
         const string relayUrl = "https://relay.example/telegram/sendMessage";
-        var handler = new ReplyHandler(HttpStatusCode.OK, "{\"ok\":true}");
+        var handler = new ReplyHandler(HttpStatusCode.OK, "{\"ok\":true,\"result\":{\"message_id\":43,\"chat\":{\"id\":-123}}}");
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.telegram.org/") };
         var client = CreateClient(http, new TelegramModerationOptions
         {
@@ -128,6 +129,47 @@ public class TelegramModerationClientTests
     private static TelegramModerationClient CreateClient(HttpClient http, TelegramModerationOptions settings) =>
         new(http, Options.Create(settings), new StubModerationReviewRepository(),
             new TelegramCheckInPhotoClient(new HttpClient(), Options.Create(new GatewayAuthOptions())));
+
+    [Fact]
+    public async Task ConfirmedDeliveryRecordsSubmissionAndTelegramMessageIdWithoutToken()
+    {
+        var handler = new ReplyHandler(HttpStatusCode.OK,
+            "{\"ok\":true,\"result\":{\"message_id\":42,\"chat\":{\"id\":123}}}");
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.telegram.org/") };
+        var logger = new RecordingLogger();
+        var client = new TelegramModerationClient(http,
+            Options.Create(new TelegramModerationOptions { BotToken = "test-token", ChatId = "123" }),
+            new StubModerationReviewRepository(),
+            new TelegramCheckInPhotoClient(new HttpClient(), Options.Create(new GatewayAuthOptions())), logger);
+        var id = Guid.NewGuid();
+        await client.SendAsync(new ModerationSubmissionCreated(ModerationSubmissionKind.Shop, id, null),
+            TestContext.Current.CancellationToken);
+        Assert.Contains(logger.Messages, m => m.Contains(id.ToString()) && m.Contains("delivered: message 42"));
+        Assert.All(logger.Messages, m => Assert.DoesNotContain("test-token", m));
+    }
+
+    private sealed class RecordingLogger : ILogger<TelegramModerationClient>
+    {
+        public List<string> Messages { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+    }
+
+    [Theory]
+    [InlineData("{\"ok\":true}")]
+    [InlineData("{\"ok\":true,\"result\":{\"message_id\":1,\"chat\":{\"id\":999}}}")]
+    [InlineData("{\"ok\":true,\"result\":{\"message_id\":0,\"chat\":{\"id\":123}}}")]
+    public async Task MissingOrWrongChatReceipt_IsNotTreatedAsDelivered(string response)
+    {
+        var handler = new ReplyHandler(HttpStatusCode.OK, response);
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.telegram.org/") };
+        var client = CreateClient(http, new TelegramModerationOptions { BotToken = "test-token", ChatId = "123" });
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.SendAsync(
+            new ModerationSubmissionCreated(ModerationSubmissionKind.Shop, Guid.NewGuid(), null),
+            TestContext.Current.CancellationToken));
+    }
 
     private sealed class ReplyHandler(HttpStatusCode status, string content) : HttpMessageHandler
     {

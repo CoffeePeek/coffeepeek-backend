@@ -5,12 +5,14 @@ using CoffeePeek.Contract.Events.Moderation;
 using CoffeePeek.Moderation.Application.Abstractions;
 using CoffeePeek.Moderation.Domain.Aggregates.ModerationReviewAggregate;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 
 namespace CoffeePeek.Moderation.Infrastructure.Notifications;
 
 public sealed class TelegramModerationClient(HttpClient httpClient, IOptions<TelegramModerationOptions> options,
-    IQueryModerationReviewRepository reviews, TelegramCheckInPhotoClient photos)
+    IQueryModerationReviewRepository reviews, TelegramCheckInPhotoClient photos,
+    ILogger<TelegramModerationClient>? logger = null)
 {
     public async Task SendAsync(ModerationSubmissionCreated submission, CancellationToken ct)
     {
@@ -36,9 +38,11 @@ public sealed class TelegramModerationClient(HttpClient httpClient, IOptions<Tel
             ? (object)new { chat_id = settings.ChatId, text }
             : new { chat_id = settings.ChatId, text, reply_markup = markup };
         using var response = await PostJsonAsync("sendMessage", message, ct);
-        if (review is null) return;
+        var messageId = RequireMessageReceipt(response);
+        logger?.LogInformation("Telegram submission {SubmissionId} text accepted as message {MessageId} via {Transport}",
+            submission.SubmissionId, messageId, string.IsNullOrWhiteSpace(settings.RelayUrl) ? "direct" : "relay");
         var position = 0;
-        foreach (var photo in review.ReviewPhotos.OrderBy(p => p.SortIndex))
+        foreach (var photo in (review?.ReviewPhotos ?? []).OrderBy(p => p.SortIndex))
         {
             using var download = await photos.DownloadAsync(review.UserId, review.CheckInId,
                 photo.CheckInPhotoId!.Value, ct);
@@ -46,6 +50,8 @@ public sealed class TelegramModerationClient(HttpClient httpClient, IOptions<Tel
             await using var stream = await download.Content.ReadAsStreamAsync(ct);
             await SendPhotoAsync(stream, photo.FileName, photo.ContentType, ++position, ct);
         }
+        logger?.LogInformation("Telegram submission {SubmissionId} delivered: message {MessageId}, photos {PhotoCount}",
+            submission.SubmissionId, messageId, position);
     }
 
     public async Task SendPhotoAsync(Stream photo, string fileName, string contentType, int position, CancellationToken ct)
@@ -58,6 +64,8 @@ public sealed class TelegramModerationClient(HttpClient httpClient, IOptions<Tel
         file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         form.Add(file, method == "sendPhoto" ? "photo" : "document", fileName);
         using var response = await PostAsync(method, form, ct);
+        var messageId = RequireMessageReceipt(response);
+        logger?.LogInformation("Telegram check-in photo {Position} accepted as message {MessageId}", position, messageId);
     }
 
     public Task<JsonDocument> GetUpdatesAsync(long offset, CancellationToken ct) =>
@@ -106,7 +114,8 @@ public sealed class TelegramModerationClient(HttpClient httpClient, IOptions<Tel
                 null, response.StatusCode);
         }
         var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-        if (!body.RootElement.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+        if (body.RootElement.ValueKind != JsonValueKind.Object ||
+            !body.RootElement.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
         {
             var description = ErrorDescription(body.RootElement, settings.BotToken);
             body.Dispose();
@@ -130,6 +139,19 @@ public sealed class TelegramModerationClient(HttpClient httpClient, IOptions<Tel
             // A relay can return an HTML error page. Keep its body, which may contain credentials, out of logs.
             return "";
         }
+    }
+
+    private long RequireMessageReceipt(JsonDocument response)
+    {
+        if (!response.RootElement.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object ||
+            !result.TryGetProperty("message_id", out var id) || id.ValueKind != JsonValueKind.Number ||
+            !id.TryGetInt64(out var messageId) || messageId <= 0 ||
+            !result.TryGetProperty("chat", out var chat) || chat.ValueKind != JsonValueKind.Object ||
+            !chat.TryGetProperty("id", out var chatId) || chatId.ValueKind != JsonValueKind.Number ||
+            !chatId.TryGetInt64(out var deliveredChat) ||
+            !long.TryParse(options.Value.ChatId, out var expectedChat) || deliveredChat != expectedChat)
+            throw new HttpRequestException("Telegram did not confirm delivery to the configured moderation chat.");
+        return messageId;
     }
 
     private static string ErrorDescription(JsonElement body, string botToken)
