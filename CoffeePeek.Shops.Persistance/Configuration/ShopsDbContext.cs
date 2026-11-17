@@ -232,6 +232,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
             entity.Property(c => c.ContentRevision).HasDefaultValue(1);
             entity.Property(c => c.ModerationState).HasDefaultValue(Domain.Aggregates.CheckInAggregate.CheckInModerationState.NotSubmitted);
             entity.Property(c => c.RowVersion).IsConcurrencyToken();
+            entity.Property(c => c.DeletionReason).HasMaxLength(Domain.Aggregates.CheckInAggregate.CheckIn.MaxDeletionReasonLength);
             entity.Ignore(c => c.IsPubliclyVisible);
             entity.Ignore(c => c.CountsForLeaderboard);
             entity.Ignore(c => c.LeaderboardStatus);

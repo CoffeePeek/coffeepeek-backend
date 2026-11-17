@@ -285,6 +285,13 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("DeletedByModeratorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeletionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<double?>("DeviceLatitude")
                         .HasColumnType("double precision");
 

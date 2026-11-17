@@ -218,17 +218,17 @@ public class CheckInModerationSnapshotTests
     }
 
     [Fact]
-    public void ModeratorApi_HasOnlyQueueDetailAndStatusActions()
+    public void ModeratorApi_ExposesCurrentCheckInsAndSubmissionActions()
     {
         var controller = typeof(ModerationReviewsController);
         controller.GetCustomAttribute<RouteAttribute>()!.Template.Should().Be("api/v1/moderation/check-ins");
         controller.GetCustomAttribute<AuthorizeAttribute>()!.Policy.Should().Be(RoleConsts.Moderator);
         var methods = controller.GetMethods().Where(m => m.GetCustomAttributes<HttpMethodAttribute>().Any()).ToArray();
-        methods.Should().HaveCount(3);
+        methods.Should().HaveCount(4);
         methods.SelectMany(m => m.GetCustomAttributes<HttpMethodAttribute>()).SelectMany(a => a.HttpMethods)
-            .Should().BeEquivalentTo(["GET", "GET", "PUT"]);
+            .Should().BeEquivalentTo(["GET", "GET", "GET", "PUT"]);
         methods.SelectMany(m => m.GetCustomAttributes<HttpMethodAttribute>()).Select(a => a.Template)
-            .Should().BeEquivalentTo([null, "{id:guid}", null]);
+            .Should().BeEquivalentTo([null, "current", "{id:guid}", null]);
         controller.Assembly.GetType("CoffeePeek.ModerationService.Controllers.InternalModerationReviewsController")
             .Should().BeNull();
     }

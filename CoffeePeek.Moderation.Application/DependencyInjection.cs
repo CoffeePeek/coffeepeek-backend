@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddSingleton<IMapper>(sp =>
             MapsterConfiguration.CreateMapper(sp.GetRequiredService<IOptions<MediaPublicUrlOptions>>().Value));
         services.AddScoped<Services.PublicModerationService>();
+        services.AddScoped<Services.CurrentCheckInReviews>();
         services.AddScoped<IModerationShopCreationService, ModerationShopCreationService>();
         return services;
     }

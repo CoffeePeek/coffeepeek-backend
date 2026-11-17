@@ -43,7 +43,10 @@ public sealed partial class CheckIn : AggregateRoot<Guid>
     public Guid? ModerationSubmissionId { get; private set; }
     public long ModerationDecisionSequence { get; private set; }
     public string? RejectionReason { get; private set; }
+    public const int MaxDeletionReasonLength = 1000;
     public DateTime? DeletedAtUtc { get; private set; }
+    public Guid? DeletedByModeratorId { get; private set; }
+    public string? DeletionReason { get; private set; }
     public int HelpfulCount { get; private set; }
     public DateTime? FirstPublishedAtUtc { get; private set; }
     public Guid RowVersion { get; private set; } = Guid.NewGuid();

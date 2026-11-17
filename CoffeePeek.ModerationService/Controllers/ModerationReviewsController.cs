@@ -1,4 +1,6 @@
+using CoffeePeek.Contract.Dtos.CheckIns;
 using CoffeePeek.Contract.Dtos.CoffeeShop;
+using CoffeePeek.Moderation.Application.Services;
 using CoffeePeek.Contract.Enums;
 using CoffeePeek.Moderation.Application.Features.Review.ChangeStatusModerationReview;
 using CoffeePeek.Moderation.Application.Features.Review.GetAllModerationReviews;
@@ -34,6 +36,12 @@ public class ModerationReviewsController(IMessageBus bus, IUserContext userConte
         }
         return Ok(response);
     }
+
+    [HttpGet("current")]
+    [ProducesResponseType<Response<CurrentCheckInsPage>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCurrent([FromQuery] CurrentCheckInsQuery query,
+        [FromServices] CurrentCheckInReviews reviews, CancellationToken ct) =>
+        Ok(Response<CurrentCheckInsPage>.Success(await reviews.GetPageAsync(query, ct)));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<Response<ModerationReviewDto>>(StatusCodes.Status200OK)]

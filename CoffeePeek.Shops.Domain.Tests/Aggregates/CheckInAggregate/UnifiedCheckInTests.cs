@@ -104,6 +104,32 @@ public class UnifiedCheckInTests
     }
 
     [Fact]
+    public void ModeratorRemovalRequiresReasonAndPreservesTheFirstDeletion()
+    {
+        var checkIn = Create(CheckInVisibility.Public);
+        var moderator = Guid.NewGuid();
+        var submission = Guid.NewGuid();
+        var revision = checkIn.ContentRevision;
+        Assert.True(checkIn.ApplyModerationDecision(revision, submission, 1,
+            CheckInModerationState.Approved, null, DateTime.UtcNow));
+        Assert.Throws<ValidationException>(() => checkIn.DeleteByModerator(moderator, "   "));
+        Assert.Throws<ValidationException>(() => checkIn.DeleteByModerator(moderator, new string('x', 1001)));
+        Assert.True(checkIn.IsPubliclyVisible);
+
+        Assert.True(checkIn.DeleteByModerator(moderator, "  Duplicate  "));
+        Assert.False(checkIn.IsPubliclyVisible);
+        Assert.False(checkIn.CountsForLeaderboard);
+        Assert.False(checkIn.ApplyModerationDecision(revision, submission, 2,
+            CheckInModerationState.Approved, null, DateTime.UtcNow));
+        var deletedAt = Assert.IsType<DateTime>(checkIn.DeletedAtUtc);
+        Assert.Equal(revision + 1, checkIn.ContentRevision);
+        Assert.False(checkIn.DeleteByModerator(Guid.NewGuid(), "Another reason"));
+        Assert.Equal(moderator, checkIn.DeletedByModeratorId);
+        Assert.Equal("Duplicate", checkIn.DeletionReason);
+        Assert.Equal(deletedAt, checkIn.DeletedAtUtc);
+    }
+
+    [Fact]
     public void EditHideDeleteInvalidateApprovalAndChangeRowVersion()
     {
         var checkIn = Create(CheckInVisibility.Public);

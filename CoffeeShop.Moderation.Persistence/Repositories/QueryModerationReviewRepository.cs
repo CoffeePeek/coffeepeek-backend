@@ -17,6 +17,18 @@ public class QueryModerationReviewRepository(ModerationDbContext dbContext) : IQ
             .FirstOrDefaultAsync(r => r.Id == id, ct);
     }
 
+    public async Task<ModerationReview[]> GetMatchingRevisionsAsync(IReadOnlyDictionary<Guid, int> revisions, CancellationToken ct)
+    {
+        if (revisions.Count == 0) return [];
+        var ids = revisions.Keys.ToArray();
+        var allowedRevisions = revisions.Values.Distinct().ToArray();
+        var reviews = await _reviewRepository.AsNoTracking()
+            .Where(r => ids.Contains(r.CheckInId) && allowedRevisions.Contains(r.ContentRevision))
+            .Include(r => r.ReviewPhotos)
+            .ToArrayAsync(ct);
+        return reviews.Where(r => revisions[r.CheckInId] == r.ContentRevision).ToArray();
+    }
+
     public async Task<(ModerationReview[] Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,

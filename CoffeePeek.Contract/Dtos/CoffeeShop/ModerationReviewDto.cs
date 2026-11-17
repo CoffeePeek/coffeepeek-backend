@@ -13,6 +13,11 @@ public record ModerationReviewDto
     public Guid Id { get; init; }
 
     public Guid CheckInId { get; init; }
+    public CheckInCurrentState? CurrentState { get; init; }
+    public DateTime? DeletedAtUtc { get; init; }
+    public Guid? DeletedByModeratorId { get; init; }
+    public string? DeletionReason { get; init; }
+    public bool? HasCurrentSubmission { get; init; }
     public int ContentRevision { get; init; }
     public string LeaderboardGeoStatus { get; init; } = "MissingLocation";
     public double? ShopDistanceMeters { get; init; }

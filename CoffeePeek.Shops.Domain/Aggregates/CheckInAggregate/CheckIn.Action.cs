@@ -97,6 +97,20 @@ public partial class CheckIn
         Touch();
     }
 
+    public bool DeleteByModerator(Guid moderatorId, string? reason)
+    {
+        reason = reason?.Trim();
+        if (moderatorId == Guid.Empty || string.IsNullOrEmpty(reason) || reason.Length > MaxDeletionReasonLength)
+            throw new ValidationException($"Deletion reason must contain 1–{MaxDeletionReasonLength} characters and have a moderator.");
+
+        if (DeletedAtUtc != null) return false;
+
+        Delete();
+        DeletedByModeratorId = moderatorId;
+        DeletionReason = reason;
+        return true;
+    }
+
     public bool ApplyModerationDecision(int revision, Guid submissionId, long sequence,
         CheckInModerationState state, string? reason, DateTime decidedAt, bool? leaderboardOverride = null)
     {

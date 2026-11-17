@@ -6,6 +6,9 @@ namespace CoffeePeek.ModerationService.Tests;
 
 internal sealed class StubModerationReviewRepository(ModerationReview? review = null) : IQueryModerationReviewRepository
 {
+    public Task<ModerationReview[]> GetMatchingRevisionsAsync(IReadOnlyDictionary<Guid, int> revisions, CancellationToken ct)
+        => Task.FromResult(review is not null && revisions.GetValueOrDefault(review.CheckInId) == review.ContentRevision
+            ? new[] { review } : []);
     public Task<ModerationReview?> GetById(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(review?.Id == id ? review : null);
 

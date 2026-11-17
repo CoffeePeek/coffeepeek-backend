@@ -78,6 +78,11 @@ public static class DependencyInjection
             // This client is on interactive submit paths; a slow Shops lookup must fail promptly.
             client.Timeout = TimeSpan.FromSeconds(5);
         });
+        services.AddHttpClient<ICurrentCheckInsClient, CurrentCheckInsClient>(client =>
+        {
+            client.BaseAddress = new Uri($"http://{AppResources.ShopsService}");
+            client.Timeout = TimeSpan.FromSeconds(5);
+        });
         services.AddScoped<IRoasterExistenceLookup, ShopsRoasterExistenceLookup>();
         services.AddScoped<ICityNameLookup, ShopsCityNameLookup>();
         services.AddScoped<CoffeePeek.Shared.Auth.PublicAddressHttpClient>();

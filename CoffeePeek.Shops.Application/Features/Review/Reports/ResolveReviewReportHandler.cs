@@ -21,9 +21,8 @@ public static class ResolveReviewReportHandler
             ? await checkIns.GetTrackedByIdAsync(id, ct) : null;
         if (changed)
         {
-            if (checkIn is not null)
+            if (checkIn?.DeleteByModerator(command.AdminId, "Удалён после рассмотрения жалобы") == true)
             {
-                checkIn.Delete();
                 await bus.PublishAsync(CheckInMapping.ScoreChange(checkIn));
                 await bus.PublishAsync(new CoffeePeek.Contract.Events.CheckInPhotosDeletedEvent(
                     checkIn.Id, checkIn.UserId, checkIn.DeletedAtUtc!.Value));
