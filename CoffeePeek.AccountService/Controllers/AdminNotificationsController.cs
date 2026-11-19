@@ -14,6 +14,20 @@ namespace CoffeePeek.AccountService.Controllers;
 [Route("api/admin/notifications")]
 public sealed class AdminNotificationsController(IPushNotificationStore store, IUserContext user, TimeProvider time) : ControllerBase
 {
+    [HttpGet("broadcasts/audience")]
+    public async Task<IActionResult> BroadcastAudience(CancellationToken ct) =>
+        Ok(await store.GetBroadcastAudienceAsync(ct));
+
+    [HttpGet("broadcasts")]
+    public async Task<IActionResult> Broadcasts(CancellationToken ct) =>
+        Ok(await store.GetBroadcastsAsync(ct));
+
+    [HttpPut("broadcasts/{broadcastId:guid}")]
+    public async Task<IActionResult> Broadcast(Guid broadcastId, SendBroadcastNotificationRequest request,
+        CancellationToken ct) =>
+        Accepted(await store.EnqueueBroadcastAsync(broadcastId, user.GetUserIdOrThrow(),
+            request.Title, request.Body, ct));
+
     [HttpGet("templates")]
     public async Task<IActionResult> Templates(CancellationToken ct) => Ok(await store.GetTemplatesAsync(ct));
 

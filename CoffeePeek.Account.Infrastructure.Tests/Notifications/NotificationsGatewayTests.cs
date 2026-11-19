@@ -123,7 +123,16 @@ public sealed class NotificationsGatewayTests
             Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
             using var templatesDenied = await client.GetAsync("/api/admin/notifications/templates", ct);
             Assert.Equal(HttpStatusCode.Forbidden, templatesDenied.StatusCode);
+            using var broadcastDenied = await client.PutAsJsonAsync("/api/admin/notifications/broadcasts/" + id,
+                new { title = "News", body = "Message" }, ct);
+            Assert.Equal(HttpStatusCode.Forbidden, broadcastDenied.StatusCode);
+            store.Verify(x => x.EnqueueBroadcastAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(),
+                It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(userId, "Admin"));
+            using var broadcastAccepted = await client.PutAsJsonAsync("/api/admin/notifications/broadcasts/" + id,
+                new { title = "News", body = "Message" }, ct);
+            Assert.Equal(HttpStatusCode.Accepted, broadcastAccepted.StatusCode);
+            store.Verify(x => x.EnqueueBroadcastAsync(id, userId, "News", "Message", It.IsAny<CancellationToken>()), Times.Once);
             using var accepted = await client.PutAsJsonAsync("/api/admin/notifications/" + id, message, ct);
             Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
             using var templateSaved = await client.PutAsJsonAsync("/api/admin/notifications/templates/Moderation",

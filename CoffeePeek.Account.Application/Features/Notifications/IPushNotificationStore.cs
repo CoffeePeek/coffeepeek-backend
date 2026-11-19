@@ -5,6 +5,10 @@ namespace CoffeePeek.Account.Application.Features.Notifications;
 
 public interface IPushNotificationStore
 {
+    Task<NotificationAudienceDto> GetBroadcastAudienceAsync(CancellationToken ct);
+    Task<NotificationBroadcastDto> EnqueueBroadcastAsync(Guid id, Guid adminId, string title, string body, CancellationToken ct);
+    Task<IReadOnlyList<NotificationBroadcastDto>> GetBroadcastsAsync(CancellationToken ct);
+    Task<bool> QueueBroadcastBatchAsync(CancellationToken ct);
     Task<NotificationPageDto> GetInboxAsync(Guid userId, Guid? before, int pageSize, CancellationToken ct);
     Task<NotificationDto> GetNotificationAsync(Guid userId, Guid notificationId, CancellationToken ct);
     Task MarkReadAsync(Guid userId, Guid notificationId, CancellationToken ct);

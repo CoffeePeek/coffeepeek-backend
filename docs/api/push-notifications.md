@@ -193,7 +193,25 @@ Content-Type: application/json
 Returns 202 with `notificationId`. Reuse the same UUID for HTTP retries; reusing it with different content returns 409.
 Title and body limits are 120 and 500 characters. The recipient's custom preference is respected. The creator's
 user ID is stored for audit. A 202 means the request is recorded, even if the account has no devices or has opted out.
-New shop publications broadcast to all active accounts. There is no campaign editor or delivery analytics.
+New shop publications broadcast to all active accounts.
+
+### Custom broadcast
+
+The Admin-authorized endpoints use the same notification inbox and device delivery queue as individual messages.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/api/admin/notifications/broadcasts/audience` | Returns `{ "users": 123, "pushUsers": 85 }`. Counts active accounts and those with a registered device and enabled custom push. |
+| PUT | `/api/admin/notifications/broadcasts/{id}` | Accepts `{ "title": "…", "body": "…" }`, returns HTTP 202 with the persisted broadcast. |
+| GET | `/api/admin/notifications/broadcasts` | Returns the latest 20 broadcasts with `totalUsers`, `queuedUsers`, timestamps and `completedAtUtc`. |
+
+The administrator supplies a UUID and reuses it on retry. Reusing it with different text or another administrator returns 409.
+The worker creates notifications in batches of 200 and commits each batch together with its recipient cursor.
+It resumes after a restart. Accounts created after the broadcast, blocked accounts and deleted accounts are excluded.
+Every eligible account receives an inbox entry. Device push follows existing preferences and device registration.
+The title is limited to 120 characters and the body to 500. Whitespace-only messages are rejected.
+Preparation expires after one day. `queuedUsers` counts inbox entries, not accepted FCM deliveries or device displays.
+The Account migration `AddNotificationBroadcasts` must be applied before starting the updated worker.
 
 ## Editable automatic templates
 
@@ -207,9 +225,11 @@ Admin role required:
 - Changes affect newly queued notifications. Queued messages and retries of the same event keep their original text.
   Template updates store the administrator's user ID and UTC update time.
 
-The web admin has **System → Уведомления** (`/notifications`), with a preview, template forms and a custom message
-form. **Уведомление** on a user row opens this form with the recipient prefilled. After an ambiguous send failure,
-retry uses the original ID and payload. It reports queue acceptance rather than claiming delivery.
+The web admin has **System → Уведомления** (`/notifications`), with a preview, template forms and custom messages
+to one user or all users. Broadcasts show audience counts, require confirmation and display preparation progress
+in the latest-broadcast list. **Уведомление** on a user row opens the individual form with the recipient prefilled.
+After an ambiguous send failure, retry uses the original ID and payload. It reports queue acceptance rather than
+claiming delivery.
 
 The customer website has account-wide category switches in Settings and reports foreground activity. It does not
 register a browser for push; delivery targets Android/iOS app installations. The updated mobile client exposes one master switch and the notification inbox instead of category switches.

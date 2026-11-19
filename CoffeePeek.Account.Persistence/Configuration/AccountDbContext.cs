@@ -52,6 +52,7 @@ public class AccountDbContext(DbContextOptions<AccountDbContext> options, IOptio
     public DbSet<CoffeePeek.Account.Domain.Entities.Notifications.PushNotification> PushNotifications { get; set; }
     public DbSet<CoffeePeek.Account.Domain.Entities.Notifications.PushDelivery> PushDeliveries { get; set; }
     public DbSet<CoffeePeek.Account.Domain.Entities.Notifications.PushNotificationTemplate> PushNotificationTemplates { get; set; }
+    public DbSet<CoffeePeek.Account.Domain.Entities.Notifications.NotificationBroadcast> NotificationBroadcasts { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

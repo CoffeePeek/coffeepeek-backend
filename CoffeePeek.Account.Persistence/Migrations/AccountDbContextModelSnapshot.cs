@@ -142,6 +142,50 @@ namespace CoffeePeek.Account.Persistence.Migrations
                     b.ToTable("ActivityScores", (string)null);
                 });
 
+            modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.Notifications.NotificationBroadcast", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AfterUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("QueuedUsers")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int>("TotalUsers")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompletedAtUtc", "CreatedAtUtc");
+
+                    b.ToTable("NotificationBroadcasts");
+                });
+
             modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.Notifications.NotificationPreferences", b =>
                 {
                     b.Property<Guid>("UserId")

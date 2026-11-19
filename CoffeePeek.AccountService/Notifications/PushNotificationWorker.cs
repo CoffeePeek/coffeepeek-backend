@@ -9,7 +9,6 @@ public sealed class PushNotificationWorker(IServiceScopeFactory scopes, IOptions
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.Value.Enabled) return;
         var nextMaintenance = DateTime.MinValue;
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -17,6 +16,12 @@ public sealed class PushNotificationWorker(IServiceScopeFactory scopes, IOptions
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var store = scope.ServiceProvider.GetRequiredService<IPushNotificationStore>();
+                await store.QueueBroadcastBatchAsync(stoppingToken);
+                if (!options.Value.Enabled)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(5), time, stoppingToken);
+                    continue;
+                }
                 if (time.GetUtcNow().UtcDateTime >= nextMaintenance)
                 {
                     await store.PurgeAsync(stoppingToken);
