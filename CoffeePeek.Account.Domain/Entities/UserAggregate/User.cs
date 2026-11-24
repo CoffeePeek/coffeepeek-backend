@@ -143,28 +143,59 @@ public class User : AggregateRoot<Guid>, IPublicSlugOwner
     }
 
     /// <summary>
-    /// Expired or unknown tokens do not affect other sessions. Reuse of an unexpired revoked token
-    /// revokes every session; the caller must commit that revocation before returning an error.
+    /// A short retry from the same client returns the current successor without extending its expiry.
+    /// Suspicious reuse revokes only this token's descendants; expiry never affects another session.
+    /// The persistence layer must compare IsRevoked when saving the rotation atomically.
     /// </summary>
-    public RefreshTokenRotationStatus RotateRefreshToken(string oldRefreshToken, string newRefreshToken,
-        TimeSpan ttl, string device, string ip, DateTime? nowUtc = null)
+    public RefreshTokenRotationResult RotateRefreshToken(
+        string oldRefreshToken, string newRefreshToken, TimeSpan ttl, string device, string ip, DateTime? nowUtc = null)
     {
         var now = nowUtc ?? DateTime.UtcNow;
         var existing = _refreshTokens.FirstOrDefault(t => t.Token == oldRefreshToken);
         if (existing is null)
-            return RefreshTokenRotationStatus.Invalid;
+            return new(RefreshTokenRotationStatus.Invalid);
+
+        var chain = GetRefreshTokenChain(existing);
+        var successor = chain[^1];
+        if (existing.RotatedAtUtc is { } rotatedAt && now >= rotatedAt &&
+            now < rotatedAt.Add(BusinessConstants.RefreshTokenReplayWindow) &&
+            successor != existing && successor.IsActiveAt(now) &&
+            successor.DeviceName == device && successor.IpAddress == ip)
+            return new(RefreshTokenRotationStatus.Replayed, successor);
+
         if (existing.IsExpiredAt(now))
-            return RefreshTokenRotationStatus.Expired;
+            return new(RefreshTokenRotationStatus.Expired);
+
         if (existing.IsRevoked)
         {
-            RevokeAllSessions();
-            return RefreshTokenRotationStatus.Reused;
+            RevokeRefreshTokenChain(existing);
+            return new(RefreshTokenRotationStatus.Reused);
         }
 
-        existing.Revoke();
-        _refreshTokens.Add(RefreshToken.Create(Id, newRefreshToken, ttl, device, ip,
-            existing.SessionExpiresAtUtc, now));
-        return RefreshTokenRotationStatus.Success;
+        var replacement = RefreshToken.Create(Id, newRefreshToken, ttl, device, ip, existing.SessionExpiresAtUtc, now);
+        existing.ReplaceWith(replacement, now);
+        _refreshTokens.Add(replacement);
+        return new(RefreshTokenRotationStatus.Success, replacement);
+    }
+
+    private List<RefreshToken> GetRefreshTokenChain(RefreshToken token)
+    {
+        var chain = new List<RefreshToken> { token };
+        var visited = new HashSet<Guid> { token.Id };
+        while (token.ReplacedByTokenId is { } nextId && visited.Add(nextId))
+        {
+            var next = _refreshTokens.FirstOrDefault(t => t.Id == nextId);
+            if (next is null) break;
+            chain.Add(next);
+            token = next;
+        }
+        return chain;
+    }
+
+    private void RevokeRefreshTokenChain(RefreshToken token)
+    {
+        foreach (var descendant in GetRefreshTokenChain(token))
+            descendant.Revoke();
     }
 
     public void RevokeAllSessions() => _refreshTokens.ForEach(t => t.Revoke());
@@ -175,12 +206,16 @@ public class User : AggregateRoot<Guid>, IPublicSlugOwner
         if (session is null)
             return false;
 
-        session.Revoke();
+        RevokeRefreshTokenChain(session);
         return true;
     }
 
-    public void Logout(string tokenValue) =>
-        _refreshTokens.FirstOrDefault(t => t.Token == tokenValue)?.Revoke();
+    public void Logout(string tokenValue)
+    {
+        var token = _refreshTokens.FirstOrDefault(t => t.Token == tokenValue);
+        if (token is not null)
+            RevokeRefreshTokenChain(token);
+    }
 
     public void AssignRole(Role role)
     {

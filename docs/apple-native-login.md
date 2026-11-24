@@ -14,14 +14,14 @@ Browser login and deployment settings are documented in [Sign in with Apple](app
 
 ## Contract
 
-1. `POST /api/Tokens/apple/challenge` (no body, anonymous):
+1. `POST /api/tokens/apple/challenge` (no body, anonymous):
    `{ "isSuccess": true, "data": { "challengeId": "uuid", "nonce": "random", "expiresAt": "ISO-8601" } }`
 2. The native ASAuthorizationAppleIDRequest sets `nonce` to the returned nonce
    and `state` to `challengeId`, requests email scope, and verifies returned state.
-3. `POST /api/Tokens/apple/login` with `{ "challengeId": "uuid", "idToken": "Apple JWT" }`:
+3. `POST /api/tokens/apple/login` with `{ "challengeId": "uuid", "idToken": "Apple JWT" }`:
    `{ "isSuccess": true, "data": { "accessToken": "CoffeePeek JWT", "refreshToken": "opaque", "accessTokenExpiresAt": "ISO-8601" } }`.
 
-`POST /api/Tokens/apple/native` is an alias with the same challenge ID request and JSON response;
+`POST /api/tokens/apple/native` is an alias with the same challenge ID request and JSON response;
 neither native route sets a browser refresh cookie.
 
 The native session store must securely persist both CoffeePeek tokens. Apple ID

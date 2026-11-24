@@ -58,7 +58,7 @@ public sealed class AccountSessionLifetimeTests : IClassFixture<AccountSessionMi
         jwt.Setup(x => x.GenerateAccessToken(It.IsAny<User>())).Returns("access");
 
         var result = await RefreshTokenHandler.Handle(new("near-limit"), new UserRepository(db), jwt.Object,
-            MsOptions.Create(new JWTOptions()), Mock.Of<IRevokedUserStore>(),
+            MsOptions.Create(new JWTOptions()),
             new UnitOfWork<AccountDbContext>(db), Ct);
 
         result.IsSuccess.Should().BeTrue();
@@ -89,12 +89,12 @@ public sealed class AccountSessionLifetimeTests : IClassFixture<AccountSessionMi
         var uow = new UnitOfWork<AccountDbContext>(db);
 
         var expired = await RefreshTokenHandler.Handle(new("expired"), repository, jwt.Object,
-            options, revoked.Object, uow, Ct);
+            options, uow, Ct);
         expired.StatusCode.Should().Be(401);
         expired.Message.Should().Be(RefreshTokenHandler.TokenExpiredMessage);
         db.ChangeTracker.Clear();
         var other = await RefreshTokenHandler.Handle(new("other-device"), repository, jwt.Object,
-            options, revoked.Object, uow, Ct);
+            options, uow, Ct);
 
         other.IsSuccess.Should().BeTrue();
         revoked.Invocations.Should().BeEmpty();

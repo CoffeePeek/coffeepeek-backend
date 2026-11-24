@@ -451,7 +451,14 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .HasColumnType("character varying(70)");
 
                     b.Property<bool>("IsRevoked")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
+
+                    b.Property<Guid?>("ReplacedByTokenId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RotatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("SessionExpiresAtUtc")
                         .HasColumnType("timestamp with time zone");

@@ -192,7 +192,7 @@ public class UserTests
         var rotated = user.RotateRefreshToken("invalid_token", "new_token", TimeSpan.FromDays(7), "device", "ip");
 
         // Assert
-        rotated.Should().Be(RefreshTokenRotationStatus.Invalid);
+        rotated.Status.Should().Be(RefreshTokenRotationStatus.Invalid);
         user.RefreshTokens.Should().OnlyContain(t => t.IsActive);
         user.RefreshTokens.Should().NotContain(t => t.Token == "new_token");
     }

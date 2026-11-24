@@ -40,7 +40,7 @@ class FakeProduction:
             return None
         if path.startswith("/api/Users/me/email-confirmation?"):
             return None
-        if path == "/api/Tokens":
+        if path == "/api/tokens":
             claim = {"sub": str(uuid.uuid4()) if self.wrong_identity else self.owner, "exp": int(time.time()) + 3600}
             encoded = base64.urlsafe_b64encode(json.dumps(claim).encode()).decode().rstrip("=")
             return {"accessToken": "header." + encoded + ".signature"}

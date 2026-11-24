@@ -21,8 +21,8 @@ TOKEN=$(docker exec "$PG_CONTAINER" psql -U coffeepeek -d cpaccountdb -t -A \
   -c "SELECT \"EmailConfirmationToken\" FROM \"Users\" WHERE \"Email\"='$EMAIL';")
 curl -sS -X PUT "$GW/api/Users/me/email-confirmation?token=$TOKEN" -w "\nHTTP %{http_code}\n"
 
-line "3. Log in  (POST $GW/api/Tokens) -> JWT"
-RESP=$(curl -sS -X POST "$GW/api/Tokens" -H 'Content-Type: application/json' \
+line "3. Log in  (POST $GW/api/tokens) -> JWT"
+RESP=$(curl -sS -X POST "$GW/api/tokens" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}")
 ACCESS=$(echo "$RESP" | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
 echo "access token acquired (${#ACCESS} chars)"

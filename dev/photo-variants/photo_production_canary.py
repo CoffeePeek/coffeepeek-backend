@@ -170,7 +170,7 @@ def prepare(path, client):
 
 
 def login(state, path, client):
-    token = client.api("POST", "/api/Tokens", data={"email": state["email"], "password": state["password"]})["accessToken"]
+    token = client.api("POST", "/api/tokens", data={"email": state["email"], "password": state["password"]})["accessToken"]
     require(isinstance(token, str) and len(token) < 16384)
     payload = token.split(".")[1]
     claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))

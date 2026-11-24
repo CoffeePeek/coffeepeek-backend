@@ -8,12 +8,13 @@ using CoffeePeek.AccountService.Controllers.Contracts;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using CoffeePeek.AccountService.Routing;
 
 namespace CoffeePeek.AccountService.Controllers;
 
 [ApiController]
 [AllowAnonymous]
-[Route("api/Tokens/apple")]
+[Route(TokenEndpointPaths.Root + "/apple")]
 [Tags("Tokens management")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AppleWebTokensController(IMessageBus bus) : ControllerBase
@@ -78,7 +79,7 @@ public sealed class AppleWebTokensController(IMessageBus bus) : ControllerBase
         HttpOnly = true,
         Secure = true,
         SameSite = SameSiteMode.Strict,
-        Path = "/api/tokens",
+        Path = TokenEndpointPaths.Root,
         Expires = new DateTimeOffset(expiresAtUtc)
     };
 

@@ -1,8 +1,9 @@
-﻿using CoffeePeek.Account.Application.Features.Auth.Login;
+using CoffeePeek.Account.Application.Features.Auth.Login;
 using CoffeePeek.Account.Application.Features.Auth.Logout;
 using CoffeePeek.Account.Application.Features.Auth.OAuthLogin;
 using CoffeePeek.Account.Application.Features.Auth.RefreshToken;
 using CoffeePeek.AccountService.Controllers.Contracts;
+using CoffeePeek.AccountService.Routing;
 using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shared.Kernel.Response;
@@ -13,7 +14,7 @@ using Wolverine;
 namespace CoffeePeek.AccountService.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route(TokenEndpointPaths.Root)]
 [Tags("Tokens management")]
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 public class TokensController(
@@ -198,7 +199,7 @@ public class TokensController(
         HttpOnly = true,
         Secure = true,
         SameSite = SameSiteMode.Strict,
-        Path = "/api/tokens",
+        Path = TokenEndpointPaths.Root,
         Expires = new DateTimeOffset(expiresAtUtc)
     };
 
@@ -208,7 +209,7 @@ public class TokensController(
             HttpOnly = true,
             Secure = true,
             SameSite = SameSiteMode.Strict,
-            Path = "/api/tokens"
+            Path = TokenEndpointPaths.Root
         });
 
     private static Response<NativeTokenResponse> ToNativeResponse(

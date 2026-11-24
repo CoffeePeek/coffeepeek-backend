@@ -9,7 +9,7 @@ namespace CoffeePeek.AccountService.Controllers;
 
 [ApiController]
 [AllowAnonymous]
-[Route("api/Tokens/apple")]
+[Route(CoffeePeek.AccountService.Routing.TokenEndpointPaths.Root + "/apple")]
 [Tags("Tokens management")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AppleTokensController(IAppleLoginChallengeStore challenges, IMessageBus bus) : ControllerBase

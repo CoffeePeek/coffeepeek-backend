@@ -32,7 +32,7 @@ public sealed class SessionLifetimeTests
 
         var status = user.RotateRefreshToken("original", "rotated", IdleLifetime, "device", "ip", now);
 
-        status.Should().Be(RefreshTokenRotationStatus.Success);
+        status.Status.Should().Be(RefreshTokenRotationStatus.Success);
         original.IsRevoked.Should().BeTrue();
         var rotated = user.RefreshTokens.Single(t => t.Token == "rotated");
         rotated.ExpiryDate.Should().Be(now.AddDays(90));
@@ -51,7 +51,7 @@ public sealed class SessionLifetimeTests
 
         var status = user.RotateRefreshToken("expired", "new", IdleLifetime, "old-device", "ip", now);
 
-        status.Should().Be(RefreshTokenRotationStatus.Expired);
+        status.Status.Should().Be(RefreshTokenRotationStatus.Expired);
         other.IsActive.Should().BeTrue();
         user.RefreshTokens.Should().HaveCount(2);
     }
@@ -66,7 +66,7 @@ public sealed class SessionLifetimeTests
         foreach (var day in new[] { 80, 160, 240, 320, 364 })
         {
             var next = $"day-{day}";
-            user.RotateRefreshToken(previous, next, IdleLifetime, "device", "ip", start.AddDays(day))
+            user.RotateRefreshToken(previous, next, IdleLifetime, "device", "ip", start.AddDays(day)).Status
                 .Should().Be(RefreshTokenRotationStatus.Success);
             previous = next;
         }
@@ -75,7 +75,7 @@ public sealed class SessionLifetimeTests
         user.RefreshTokens.Should().OnlyContain(t => t.SessionExpiresAtUtc == start.AddDays(365));
         var other = user.AddSession("other-device", IdleLifetime, "other", "ip");
 
-        user.RotateRefreshToken(previous, "too-late", IdleLifetime, "device", "ip", start.AddDays(365))
+        user.RotateRefreshToken(previous, "too-late", IdleLifetime, "device", "ip", start.AddDays(365)).Status
             .Should().Be(RefreshTokenRotationStatus.Expired);
 
         other.IsActive.Should().BeTrue();
@@ -83,7 +83,7 @@ public sealed class SessionLifetimeTests
     }
 
     [Fact]
-    public void ReusedUnexpiredToken_StillRevokesSessions()
+    public void ReusedTokenOutsideWindow_RevokesOnlyItsOwnSession()
     {
         var user = CreateUser();
         var now = DateTime.UtcNow;
@@ -91,9 +91,10 @@ public sealed class SessionLifetimeTests
         user.RotateRefreshToken("original", "rotated", IdleLifetime, "device", "ip", now);
         user.AddSession("other", IdleLifetime, "other-device", "ip");
 
-        user.RotateRefreshToken("original", "replay", IdleLifetime, "device", "ip", now)
+        user.RotateRefreshToken("original", "replay", IdleLifetime, "device", "ip", now.AddSeconds(31)).Status
             .Should().Be(RefreshTokenRotationStatus.Reused);
 
-        user.RefreshTokens.Should().OnlyContain(t => t.IsRevoked);
+        user.RefreshTokens.Single(t => t.Token == "rotated").IsRevoked.Should().BeTrue();
+        user.RefreshTokens.Single(t => t.Token == "other").IsActive.Should().BeTrue();
     }
 }

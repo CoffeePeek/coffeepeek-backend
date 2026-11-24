@@ -7,6 +7,7 @@ public static class BusinessConstants
     public const int MaxIpAddressLength = 70;
 
     public const int MaxActiveSessions = 5;
+    public static readonly TimeSpan RefreshTokenReplayWindow = TimeSpan.FromSeconds(30);
 
     public const int MaxUserNameLength = 30;
     public const int MaxUsernameChangesPerWeek = 3;
