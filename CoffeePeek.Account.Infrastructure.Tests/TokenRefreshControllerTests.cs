@@ -2,14 +2,13 @@ using System.Net;
 using CoffeePeek.Account.Application.Features.Auth.RefreshToken;
 using CoffeePeek.AccountService.Controllers;
 using CoffeePeek.AccountService.Controllers.Contracts;
+using CoffeePeek.AccountService.Cookies;
 using CoffeePeek.AccountService.Routing;
 using CoffeePeek.Shared.Auth;
-using CoffeePeek.Shared.Auth.Options;
 using CoffeePeek.Shared.Kernel.Response;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using MsOptions = Microsoft.Extensions.Options.Options;
 using Moq;
 
 namespace CoffeePeek.Account.Infrastructure.Tests;
@@ -17,42 +16,42 @@ namespace CoffeePeek.Account.Infrastructure.Tests;
 public sealed class TokenRefreshControllerTests
 {
     [Theory]
-    [InlineData("PUT", "/api/Tokens", "/api/tokens")]
-    [InlineData("POST", "/api/Tokens/apple/callback", "/api/tokens/apple/callback")]
-    [InlineData("DELETE", "/API/TOKENS/native", "/api/tokens/native")]
-    public async Task MixedCaseTokenPath_RedirectsBeforeReadingCookiesAndPreservesMethod(string method, string path, string canonical)
+    [InlineData("/api/tokens")]
+    [InlineData("/api/Tokens")]
+    [InlineData("/api/tokens/google/login")]
+    [InlineData("/api/Tokens/native")]
+    public void RefreshCookie_IsAvailableAtBothSupportedPathsWithoutRedirects(string path)
     {
-        var invoked = false;
-        var middleware = new CanonicalTokenPathMiddleware(_ => { invoked = true; return Task.CompletedTask; });
         var context = new DefaultHttpContext();
-        context.Request.Method = method;
-        context.Request.Path = path;
-        context.Request.QueryString = new QueryString("?test=1");
-
-        await middleware.InvokeAsync(context);
-
-        invoked.Should().BeFalse();
-        context.Response.StatusCode.Should().Be(StatusCodes.Status307TemporaryRedirect);
-        context.Response.Headers.Location.ToString().Should().Be(canonical + "?test=1");
+        RefreshTokenCookies.Append(context.Response, "value", DateTime.UtcNow.AddDays(1));
         var jar = new CookieContainer();
-        jar.Add(new Uri("https://example.test"), new Cookie("refreshToken", "value", TokenEndpointPaths.Root));
-        jar.GetCookieHeader(new Uri("https://example.test" + canonical)).Should().Contain("refreshToken=value");
+        foreach (var header in context.Response.Headers.SetCookie)
+            jar.SetCookies(new Uri("https://example.test"), header!);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
+        context.Response.Headers.Location.Should().BeEmpty();
+        context.Response.Headers.SetCookie.Should().HaveCount(2);
+        jar.GetCookieHeader(new Uri("https://example.test" + path)).Should().Be("refreshToken=value");
+        jar.GetCookieHeader(new Uri("https://example.test/api/users/me")).Should().BeEmpty();
     }
 
-    [Theory]
-    [InlineData("/api/tokens")]
-    [InlineData("/api/tokens/native")]
-    [InlineData("/api/tokens-other")]
-    [InlineData("/api/Users/me")]
-    public async Task CanonicalOrUnrelatedPath_ContinuesWithoutRedirect(string path)
+    [Fact]
+    public void CookieDeletion_RemovesBothAliasesSoAnotherCasingCannotRestoreTheSession()
     {
-        var invoked = false;
-        var middleware = new CanonicalTokenPathMiddleware(_ => { invoked = true; return Task.CompletedTask; });
-        var context = new DefaultHttpContext();
-        context.Request.Path = path;
-        await middleware.InvokeAsync(context);
-        invoked.Should().BeTrue();
-        context.Response.Headers.Location.Should().BeEmpty();
+        var login = new DefaultHttpContext();
+        RefreshTokenCookies.Append(login.Response, "old-value", DateTime.UtcNow.AddDays(1));
+        var jar = new CookieContainer();
+        foreach (var header in login.Response.Headers.SetCookie)
+            jar.SetCookies(new Uri("https://example.test"), header!);
+        var logout = new DefaultHttpContext();
+
+        RefreshTokenCookies.Delete(logout.Response);
+
+        logout.Response.Headers.SetCookie.Should().HaveCount(2);
+        foreach (var header in logout.Response.Headers.SetCookie)
+            jar.SetCookies(new Uri("https://example.test"), header!);
+        jar.GetCookieHeader(new Uri("https://example.test/api/tokens")).Should().BeEmpty();
+        jar.GetCookieHeader(new Uri("https://example.test/api/Tokens")).Should().BeEmpty();
     }
 
     [Theory]
@@ -81,11 +80,15 @@ public sealed class TokenRefreshControllerTests
         else
         {
             (await controller.Refresh()).Should().BeOfType<OkObjectResult>();
-            var cookie = Microsoft.Net.Http.Headers.SetCookieHeaderValue.Parse(controller.Response.Headers.SetCookie.Single());
-            cookie.Path.ToString().Should().Be(TokenEndpointPaths.Root);
-            cookie.Expires!.Value.UtcDateTime.Should().BeCloseTo(expiry, TimeSpan.FromSeconds(1));
-            cookie.Secure.Should().BeTrue();
-            cookie.HttpOnly.Should().BeTrue();
+            var cookies = controller.Response.Headers.SetCookie
+                .Select(c => Microsoft.Net.Http.Headers.SetCookieHeaderValue.Parse(c!)).ToArray();
+            cookies.Select(c => c.Path.ToString()).Should().BeEquivalentTo(TokenEndpointPaths.Root, TokenEndpointPaths.LegacyRoot);
+            foreach (var cookie in cookies)
+            {
+                cookie.Expires!.Value.UtcDateTime.Should().BeCloseTo(expiry, TimeSpan.FromSeconds(1));
+                cookie.Secure.Should().BeTrue();
+                cookie.HttpOnly.Should().BeTrue();
+            }
         }
     }
 }

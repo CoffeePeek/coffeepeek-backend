@@ -3,6 +3,7 @@ using CoffeePeek.Account.Application.Features.Auth.Logout;
 using CoffeePeek.Account.Application.Features.Auth.OAuthLogin;
 using CoffeePeek.Account.Application.Features.Auth.RefreshToken;
 using CoffeePeek.AccountService.Controllers.Contracts;
+using CoffeePeek.AccountService.Cookies;
 using CoffeePeek.AccountService.Routing;
 using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Kernel.Exceptions;
@@ -38,7 +39,7 @@ public class TokensController(
 
         var response = await bus.InvokeAsync<Response<LoginResponse>>(command);
 
-        Response.Cookies.Append("refreshToken", response.Data.RefreshToken, CreateRefreshTokenCookieOptions(response.Data.RefreshTokenExpiresAt));
+        RefreshTokenCookies.Append(Response, response.Data.RefreshToken, response.Data.RefreshTokenExpiresAt);
 
         return Ok(response);
     }
@@ -65,7 +66,7 @@ public class TokensController(
             return StatusCode(response.StatusCode ?? StatusCodes.Status400BadRequest, response);
 
         if (response.IsSuccess && response.Data is not null)
-            Response.Cookies.Append("refreshToken", response.Data.RefreshToken, CreateRefreshTokenCookieOptions(response.Data.RefreshTokenExpiresAt));
+            RefreshTokenCookies.Append(Response, response.Data.RefreshToken, response.Data.RefreshTokenExpiresAt);
 
         return Ok(response);
     }
@@ -141,16 +142,16 @@ public class TokensController(
             if (response is not { IsSuccess: true, Data: not null })
             {
                 // Expiration and token reuse both require this client to sign in again.
-                DeleteRefreshTokenCookie();
+                RefreshTokenCookies.Delete(Response);
                 return StatusCode(response.StatusCode ?? StatusCodes.Status401Unauthorized, response);
             }
 
-            Response.Cookies.Append("refreshToken", response.Data.RefreshToken, CreateRefreshTokenCookieOptions(response.Data.RefreshTokenExpiresAt));
+            RefreshTokenCookies.Append(Response, response.Data.RefreshToken, response.Data.RefreshTokenExpiresAt);
             return Ok(response);
         }
         catch (UnauthorizedException)
         {
-            DeleteRefreshTokenCookie();
+            RefreshTokenCookies.Delete(Response);
             throw;
         }
     }
@@ -173,7 +174,7 @@ public class TokensController(
 
         await bus.InvokeAsync(request);
 
-        DeleteRefreshTokenCookie();
+        RefreshTokenCookies.Delete(Response);
         return NoContent();
     }
 
@@ -193,24 +194,6 @@ public class TokensController(
 
         return NoContent();
     }
-
-    private static CookieOptions CreateRefreshTokenCookieOptions(DateTime expiresAtUtc) => new()
-    {
-        HttpOnly = true,
-        Secure = true,
-        SameSite = SameSiteMode.Strict,
-        Path = TokenEndpointPaths.Root,
-        Expires = new DateTimeOffset(expiresAtUtc)
-    };
-
-    private void DeleteRefreshTokenCookie() =>
-        Response.Cookies.Delete("refreshToken", new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = TokenEndpointPaths.Root
-        });
 
     private static Response<NativeTokenResponse> ToNativeResponse(
         string accessToken,

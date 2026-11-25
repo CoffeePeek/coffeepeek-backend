@@ -9,6 +9,7 @@ using CoffeePeek.Shared.Kernel.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using CoffeePeek.AccountService.Routing;
+using CoffeePeek.AccountService.Cookies;
 
 namespace CoffeePeek.AccountService.Controllers;
 
@@ -70,18 +71,9 @@ public sealed class AppleWebTokensController(IMessageBus bus) : ControllerBase
         if (response is not { IsSuccess: true, Data: not null })
             return StatusCode(response.StatusCode ?? StatusCodes.Status401Unauthorized, response);
 
-        Response.Cookies.Append("refreshToken", response.Data.RefreshToken, CreateRefreshTokenCookieOptions(response.Data.RefreshTokenExpiresAt));
+        RefreshTokenCookies.Append(Response, response.Data.RefreshToken, response.Data.RefreshTokenExpiresAt);
         return Redirect(webClientUrl);
     }
-
-    private static CookieOptions CreateRefreshTokenCookieOptions(DateTime expiresAtUtc) => new()
-    {
-        HttpOnly = true,
-        Secure = true,
-        SameSite = SameSiteMode.Strict,
-        Path = TokenEndpointPaths.Root,
-        Expires = new DateTimeOffset(expiresAtUtc)
-    };
 
     private static CookieOptions AppleStateCookieOptions() => new()
     {

@@ -41,8 +41,8 @@ public sealed class TokenExpiryControllerTests
         }
         else
         {
-            context.Response.Headers.SetCookie.Should().ContainSingle().Which.Should()
-                .Contain("expires=" + expiresAt.ToString("R", CultureInfo.InvariantCulture));
+            context.Response.Headers.SetCookie.Should().HaveCount(2).And.OnlyContain(c =>
+                c != null && c.Contains("expires=" + expiresAt.ToString("R", CultureInfo.InvariantCulture)));
         }
     }
 
@@ -63,6 +63,6 @@ public sealed class TokenExpiryControllerTests
         var result = await controller.Refresh();
 
         result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(401);
-        context.Response.Headers.SetCookie.Should().ContainSingle().Which.Should().StartWith("refreshToken=;");
+        context.Response.Headers.SetCookie.Should().HaveCount(2).And.OnlyContain(c => c != null && c.StartsWith("refreshToken=;"));
     }
 }

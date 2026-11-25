@@ -35,10 +35,11 @@ revocation marker; already issued access tokens retain their normal expiry, as w
 ordinary session logout. Administrative account blocking, password changes and
 explicit global revocation retain their existing behavior.
 
-The canonical browser cookie path and all token routes use `/api/tokens`. Token
-requests with another prefix casing, such as `/api/Tokens`, receive **307** to the
-canonical path before cookie parsing or authentication. The redirect preserves method,
-body and query. Browser refresh failures clear the cookie at the same canonical path.
+Token APIs accept both `/api/tokens` and the existing `/api/Tokens` directly, without
+redirecting to change the path casing. Mobile clients do not need redirect support for login, Apple/Google
+sign-in or refresh. Browser responses synchronize identical Secure, HttpOnly,
+SameSite=Strict refresh cookies at these two narrow paths; either URL casing sends
+one applicable cookie. Refresh failure and logout clear both path variants.
 
 ## Deployment and verification
 
@@ -50,7 +51,7 @@ Deploy Account as a single version; older writers do not enforce the new concurr
 condition or persist replacement metadata.
 
 Coverage includes domain replay/expiry/revocation rules, handler responses, persisted
-expiry, cookie-path canonicalization and EF concurrency conflicts. PostgreSQL tests in
+expiry, both cookie paths and mobile requests with redirects disabled, and EF concurrency conflicts. PostgreSQL tests in
 `RefreshTokenRotationLiveTests` verify transaction rollback, competing consumption and
 replay after reloading. They require the repository's `COFFEEPEEK_LIVE_PG` test setup.
 The existing PostgreSQL CI gate includes this class.

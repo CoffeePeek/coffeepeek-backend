@@ -69,9 +69,13 @@ public sealed class AppleWebTokensControllerTests
             _webAuth.Object, _configuration, TestContext.Current.CancellationToken);
 
         result.Should().BeOfType<RedirectResult>().Which.Url.Should().Be("https://coffeepeek.by");
-        var refreshCookie = controller.Response.Headers.SetCookie.Single(c => c!.StartsWith("refreshToken="))!;
-        refreshCookie.Should().StartWith("refreshToken=refresh-secret").And.Contain("path=/api/tokens")
-            .And.Contain("secure").And.Contain("httponly").And.Contain("samesite=strict").And.Contain("expires=");
+        var refreshCookies = controller.Response.Headers.SetCookie.Where(c => c!.StartsWith("refreshToken=")).ToArray();
+        refreshCookies.Should().HaveCount(2);
+        refreshCookies.Should().Contain(c => c!.Contains("path=/api/tokens"));
+        refreshCookies.Should().Contain(c => c!.Contains("path=/api/Tokens"));
+        foreach (var cookie in refreshCookies)
+            cookie.Should().StartWith("refreshToken=refresh-secret").And.Contain("secure")
+                .And.Contain("httponly").And.Contain("samesite=strict").And.Contain("expires=");
         controller.Response.Headers.SetCookie.Should().Contain(c => c!.StartsWith("__Host-cp-apple-state=;") && c.Contains("expires="));
         _bus.VerifyAll();
     }

@@ -2,7 +2,6 @@
 using CoffeePeek.Account.Application.Features.Auth.RegisterUser;
 using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.AccountService.Realtime;
-using CoffeePeek.AccountService.Routing;
 using CoffeePeek.Account.Infrastructure;
 using CoffeePeek.Account.Infrastructure.Options;
 using CoffeePeek.Account.Infrastructure.Support;
@@ -56,7 +55,6 @@ public static class InfrastructureExtensions
         app.UseCoffeePeekRequestLogging();
         
         app.UseExceptionHandler();
-        app.UseMiddleware<CanonicalTokenPathMiddleware>();
 
         app.UseAuthentication();
         app.UseAuthorization();
