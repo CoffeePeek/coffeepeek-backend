@@ -114,6 +114,7 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
         var preferences = await db.NotificationPreferences.FindAsync([n.UserId], ct);
         if (n.Category == PushNotificationCategory.NewShop)
         {
+            if (preferences?.AcceptsNewShop(n.CityId) != true) return;
             // Inbox snapshots follow insertion time, even when a publication event arrives late.
             n.CreatedAtUtc = Now;
             n.ExpiresAtUtc = n.CreatedAtUtc.AddDays(7);
@@ -173,6 +174,7 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
         var preferences = await db.NotificationPreferences.FindAsync([n.UserId], ct);
         if (device is null || device.UserId != n.UserId || device.Revision != delivery.DeviceRevision
             || !await ActiveUserAsync(n.UserId, ct) || !Allowed(preferences, n.Category)
+            || (n.Category == PushNotificationCategory.NewShop && preferences?.AcceptsNewShop(n.CityId) != true)
             || n.ExpiresAtUtc <= now || delivery.Attempts >= 8
             || (n.Category == PushNotificationCategory.Inactivity && preferences is not null
                 && (preferences.LastSeenAtUtc > n.CreatedAtUtc || preferences.LastCheckInAtUtc > n.CreatedAtUtc)))

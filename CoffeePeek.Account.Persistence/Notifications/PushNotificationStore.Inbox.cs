@@ -87,13 +87,17 @@ public sealed partial class PushNotificationStore
         await db.SaveChangesAsync(ct);
     }, ct);
 
-    public async Task<Guid?> QueueNewShopBatchAsync(Guid shopId, string name, DateTime publishedAtUtc, Guid? afterUserId, CancellationToken ct)
+    public async Task<Guid?> QueueNewShopBatchAsync(Guid shopId, string name, DateTime publishedAtUtc, Guid? afterUserId, CancellationToken ct,
+        Guid? cityId = null)
     {
         if (shopId == Guid.Empty || string.IsNullOrWhiteSpace(name) || name.Length > 300 || publishedAtUtc.Kind != DateTimeKind.Utc)
             throw new ValidationException("Invalid published shop notification.");
-        var users = db.Users.AsNoTracking().Where(x => !x.IsBlocked && !x.IsSoftDelete);
-        if (afterUserId is { } after) users = users.Where(x => x.Id.CompareTo(after) > 0);
-        var recipients = await users.OrderBy(x => x.Id).Select(x => x.Id).Take(200).ToArrayAsync(ct);
+        // Old queued events have no city. Never fall back to the former global audience.
+        if (cityId is null || cityId == Guid.Empty) return null;
+        var users = db.NotificationPreferences.Where(x => x.CityId == cityId
+            && db.Users.Any(u => u.Id == x.UserId && !u.IsBlocked && !u.IsSoftDelete));
+        if (afterUserId is { } after) users = users.Where(x => x.UserId.CompareTo(after) > 0);
+        var recipients = await users.OrderBy(x => x.UserId).Select(x => x.UserId).Take(200).ToArrayAsync(ct);
         var message = NotificationTemplateRenderer.Render(await GetTemplateAsync(PushNotificationCategory.NewShop, ct), shopName: name);
         foreach (var userId in recipients)
         {
@@ -103,7 +107,7 @@ public sealed partial class PushNotificationStore
             {
                 Id = id, UserId = userId, Category = PushNotificationCategory.NewShop,
                 Title = message.Title, Body = message.Body,
-                EntityType = "Shop", EntityId = shopId, Status = "Published",
+                EntityType = "Shop", EntityId = shopId, CityId = cityId, Status = "Published",
                 CreatedAtUtc = publishedAtUtc, ExpiresAtUtc = publishedAtUtc.AddDays(7)
             }, ct);
         }

@@ -15,7 +15,9 @@ public interface IPushNotificationStore
     Task MarkAllReadAsync(Guid userId, Guid throughId, CancellationToken ct);
     Task<PushSettingsDto> GetPushSettingsAsync(Guid userId, CancellationToken ct);
     Task SetPushEnabledAsync(Guid userId, bool enabled, CancellationToken ct);
-    Task<Guid?> QueueNewShopBatchAsync(Guid shopId, string name, DateTime publishedAtUtc, Guid? afterUserId, CancellationToken ct);
+    Task SetCityAsync(Guid userId, Guid? cityId, CancellationToken ct);
+    Task<Guid?> QueueNewShopBatchAsync(Guid shopId, string name, DateTime publishedAtUtc, Guid? afterUserId, CancellationToken ct,
+        Guid? cityId = null);
     Task RegisterDeviceAsync(Guid userId, Guid installationId, string token, CancellationToken ct);
     Task RemoveDeviceAsync(Guid userId, Guid installationId, CancellationToken ct);
     Task<NotificationPreferencesDto> GetPreferencesAsync(Guid userId, CancellationToken ct);

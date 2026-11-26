@@ -6,12 +6,16 @@ public sealed class NotificationPreferences
 {
     public Guid UserId { get; set; }
     public bool PushEnabled { get; set; } = true;
+    public Guid? CityId { get; set; }
+
     public bool Moderation { get; set; } = true;
     public bool Inactivity { get; set; }
     public bool Custom { get; set; } = true;
     public DateTime LastSeenAtUtc { get; set; }
     public DateTime? LastCheckInAtUtc { get; set; }
     public DateTime? LastReminderAtUtc { get; set; }
+
+    public bool AcceptsNewShop(Guid? cityId) => cityId is { } id && id != Guid.Empty && CityId == id;
 
     public void RecordActivity(DateTime atUtc, bool checkIn)
     {

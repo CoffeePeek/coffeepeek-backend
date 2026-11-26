@@ -47,6 +47,7 @@ from the authenticated context; these endpoints do not accept another user's ID.
 
 | Method | Gateway path | Body / behavior |
 | --- | --- | --- |
+| PUT | `/api/v1/me/notifications/city` | `{"citySlug":"minsk"}` or `{"citySlug":null}`; sets/clears this account's new-shop city, returns 204 |
 | PUT | `/api/v1/me/notifications/devices/{installationId}` | `{"token":"FCM_REGISTRATION_TOKEN"}`; returns 204 |
 | DELETE | `/api/v1/me/notifications/devices/{installationId}` | Unregister this account's installation; idempotent 204 |
 | GET | `/api/v1/me/notifications/preferences` | Returns `{"moderation":true,"inactivity":false,"custom":true}` by default |
@@ -100,7 +101,7 @@ and never accept a recipient user ID:
 
 | Method | Path under /api/v1/me/notifications | Behavior |
 | --- | --- | --- |
-| GET | /?pageSize=30&before={id} | items, nextCursor, unreadCount; newest first; page size 1–100 |
+| GET | /?pageSize=30&before={id} | items, nextCursor, unreadCount; newest first; page size 1вЂ“100 |
 | GET | /{id}/destination | Resolve the owned notification to a current destination; 204 when none applies |
 | PUT | /{id}/read | Mark one owned notification read; idempotent 204 |
 | PUT | /read | {"throughId":"newest-visible-id"}; mark that snapshot and older rows read |
@@ -147,10 +148,40 @@ Reading history or changing read state does not change push delivery eligibility
 
 Shops emits ShopPublished only after a new moderated/imported shop has map coordinates.
 The event shares the existing publication transaction/outbox and is skipped for duplicate
-publication attempts and drafts without coordinates. Account fans out to all active accounts
-in durable batches of 200. Per-shop/per-recipient deterministic IDs make retries idempotent;
+publication attempts and drafts without coordinates. The event snapshots the shop's city UUID.
+Account selects active accounts whose notification city matches, in durable batches of 200.
+Per-shop/per-recipient deterministic IDs make retries idempotent;
 blocked/deleted accounts are excluded. Every recipient gets an inbox entry; push delivery
 also respects the master and existing custom-category preferences.
+
+## New-shop city audience
+
+The authenticated account owns one notification city. `PUT /api/v1/me/notifications/city`
+requires the `citySlug` property: a canonical public city slug selects the city; explicit
+null clears it. A missing property, malformed slug or UUID in place of a slug returns 400;
+a valid but unknown city returns 404. Account resolves slugs (including existing aliases)
+through Shops' trusted internal public-address client and stores only the UUID, without a
+cross-database foreign key. Lookup failures return 503 without changing the previous city.
+The last successful account write applies to all its installations.
+
+The city is independent of device registration, OS permission, the master push switch and
+category preferences. Older `/devices`, `/push` and `/preferences` requests do not change it.
+New-shop history is created only for matching active accounts, including accounts without
+push permission or devices. No city means no new-shop announcements; it never means all cities.
+Other notification categories retain their existing audiences and preference behavior.
+
+The recipient's city is rechecked under its account lock at enqueue and again at delivery
+claim. Changing or clearing a city suppresses queued announcements for the previous city;
+already accepted or in-flight provider requests cannot be recalled. Existing inbox history
+is retained. Pre-upgrade publication events, batch messages and queued notifications without
+a city are skipped instead of using the former global audience. No city is inferred or
+backfilled from account activity, IP addresses, check-ins or device tokens.
+
+Apply the additive Account migration `AddNotificationCityAudience` before starting updated
+Account consumers. Deploy Account before the updated Shops producers, then deploy clients
+that synchronize their city. Old clients keep all other notification behavior and receive
+new-shop announcements only after a notification city has been set for their account.
+No provider push is required to verify this contract; unit/HTTP tests use synthetic data.
 
 ## Triggers
 
@@ -187,13 +218,13 @@ PUT /api/admin/notifications/89a0506b-11dc-4bb8-826c-a9e210ba3e86
 Authorization: Bearer <admin-access-token>
 Content-Type: application/json
 
-{"userId":"recipient-uuid","title":"Новости CoffeePeek","body":"У нас появились новые кофейни!"}
+{"userId":"recipient-uuid","title":"РќРѕРІРѕСЃС‚Рё CoffeePeek","body":"РЈ РЅР°СЃ РїРѕСЏРІРёР»РёСЃСЊ РЅРѕРІС‹Рµ РєРѕС„РµР№РЅРё!"}
 ```
 
 Returns 202 with `notificationId`. Reuse the same UUID for HTTP retries; reusing it with different content returns 409.
 Title and body limits are 120 and 500 characters. The recipient's custom preference is respected. The creator's
 user ID is stored for audit. A 202 means the request is recorded, even if the account has no devices or has opted out.
-New shop publications broadcast to all active accounts.
+New shop publications are limited to active accounts with the same selected notification city.
 
 ### Custom broadcast
 
@@ -202,7 +233,7 @@ The Admin-authorized endpoints use the same notification inbox and device delive
 | Method | Path | Behavior |
 | --- | --- | --- |
 | GET | `/api/admin/notifications/broadcasts/audience` | Returns `{ "users": 123, "pushUsers": 85 }`. Counts active accounts and those with a registered device and enabled custom push. |
-| PUT | `/api/admin/notifications/broadcasts/{id}` | Accepts `{ "title": "…", "body": "…" }`, returns HTTP 202 with the persisted broadcast. |
+| PUT | `/api/admin/notifications/broadcasts/{id}` | Accepts `{ "title": "вЂ¦", "body": "вЂ¦" }`, returns HTTP 202 with the persisted broadcast. |
 | GET | `/api/admin/notifications/broadcasts` | Returns the latest 20 broadcasts with `totalUsers`, `queuedUsers`, timestamps and `completedAtUtc`. |
 
 The administrator supplies a UUID and reuses it on retry. Reusing it with different text or another administrator returns 409.
@@ -218,16 +249,16 @@ The Account migration `AddNotificationBroadcasts` must be applied before startin
 Admin role required:
 
 - `GET /api/admin/notifications/templates` returns the Moderation, Inactivity and NewShop templates, with defaults when not overridden.
-- `PUT /api/admin/notifications/templates/Moderation`, `/Inactivity` or `/NewShop` accepts `{"title":"…","body":"…"}` and returns 204.
+- `PUT /api/admin/notifications/templates/Moderation`, `/Inactivity` or `/NewShop` accepts `{"title":"вЂ¦","body":"вЂ¦"}` and returns 204.
 - NewShop supports `{name}` for the published shop name (up to 300 characters). Validation reserves that maximum length before saving. Changes affect new notifications; replays preserve already queued text.
-- Moderation supports `{subject}` (чекина, кофейни, обжарщика, исправления, жалобы) and `{status}` (localized decision).
+- Moderation supports `{subject}` (С‡РµРєРёРЅР°, РєРѕС„РµР№РЅРё, РѕР±Р¶Р°СЂС‰РёРєР°, РёСЃРїСЂР°РІР»РµРЅРёСЏ, Р¶Р°Р»РѕР±С‹) and `{status}` (localized decision).
   Inactivity has no placeholders. Unknown placeholders and text exceeding 120/500 characters after expansion are rejected.
 - Changes affect newly queued notifications. Queued messages and retries of the same event keep their original text.
   Template updates store the administrator's user ID and UTC update time.
 
-The web admin has **System → Уведомления** (`/notifications`), with a preview, template forms and custom messages
+The web admin has **System в†’ РЈРІРµРґРѕРјР»РµРЅРёСЏ** (`/notifications`), with a preview, template forms and custom messages
 to one user or all users. Broadcasts show audience counts, require confirmation and display preparation progress
-in the latest-broadcast list. **Уведомление** on a user row opens the individual form with the recipient prefilled.
+in the latest-broadcast list. **РЈРІРµРґРѕРјР»РµРЅРёРµ** on a user row opens the individual form with the recipient prefilled.
 After an ambiguous send failure, retry uses the original ID and payload. It reports queue acceptance rather than
 claiming delivery.
 
@@ -253,7 +284,7 @@ enqueueing/claims/reminders, template changes and retention; admin form validati
 idempotent send retry; both web production builds; Android Direct APK/Play compilation and shared notification tests.
 On 2026-10-20, actual Android delivery was verified on a Pixel 9 (API 37), using an isolated
 `com.coffeepeek.pushdebug` app so the differently signed existing installation and its data were preserved.
-Two custom messages were submitted from the real local web admin through Gateway → Account → PostgreSQL queue → FCM.
+Two custom messages were submitted from the real local web admin through Gateway в†’ Account в†’ PostgreSQL queue в†’ FCM.
 Both were accepted on attempt one and appeared as Android system notifications: one while the app was open
 (also confirmed by the device owner), one after the owner sent it to the background. The automatic moderation
 template was also edited and saved from the admin UI against the real local API. No production deployment was performed.
@@ -273,3 +304,29 @@ The earlier full .NET suite had two existing Gateway Dockerfile assertions faili
 Sources: [FCM HTTP v1 authorization and sending](https://firebase.google.com/docs/cloud-messaging/send/v1-api),
 [FCM error codes](https://firebase.google.com/docs/cloud-messaging/error-codes),
 [Apple client setup](https://firebase.google.com/docs/cloud-messaging/ios/get-started).
+
+### City audience verification — 2026-11-26
+
+Source: `codex/migration-412-notification-city`, based on main `98589e8534ce89e8712d4a47de70f6aec2166193`.
+.NET SDK 11.0.100; MSBuild concurrency limited to two workers.
+
+- CI solution Release build passed with zero errors; existing nullable/XML/xUnit warnings remain.
+- Account notification unit and local Gateway HTTP contracts: 70 passed, zero failed/skipped.
+  Coverage includes required/null/invalid city bodies, authenticated ownership with forged
+  headers, unavailable lookups, city-only recipient batches, replay, legacy messages,
+  city changes before claim, history retention and unchanged other categories.
+- Import/moderation shop publication unit tests: 14 passed, zero failed/skipped;
+  emitted events carry the actual shop city, and duplicate/unmapped publications stay suppressed.
+- EF generated the additive migration and upgrade SQL; model/snapshot consistency passed.
+  The SQL adds two nullable UUID columns and the city/recipient index. It was not applied.
+- Account and Shops Wolverine `codegen write` completed with synthetic configuration;
+  unrelated whitespace, declaration ordering and equivalent scope-factory numbering were excluded.
+- NuGet vulnerability audit of the CI solution (including transitive dependencies) reported no vulnerable packages.
+- Secret scan of all 1,204 reachable commits found no leaks. Changed code preserves
+  cancellation, uses authenticated account identity and does not log tokens or location data.
+
+The first test build failed on a namespace collision in the new lookup fixture; it was
+corrected before the passing runs. The first codegen attempt stopped on an unset dummy
+Redis port; the corrected isolated configuration succeeded. No test case failed.
+Live PostgreSQL migration/concurrency tests, running-service OpenAPI, real accounts and
+FCM/APNs delivery were not exercised. No database update, provider request or deployment ran.

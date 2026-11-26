@@ -13,5 +13,6 @@ public sealed class NotificationPreferencesConfiguration : IEntityTypeConfigurat
         b.Property(x => x.PushEnabled).HasDefaultValue(true);
         b.HasOne<User>().WithOne().HasForeignKey<NotificationPreferences>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(x => new { x.Inactivity, x.LastSeenAtUtc });
+        b.HasIndex(x => new { x.CityId, x.UserId });
     }
 }

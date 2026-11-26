@@ -10,6 +10,7 @@ public sealed class PushNotification
     public string Body { get; set; } = "";
     public string? EntityType { get; set; }
     public Guid? EntityId { get; set; }
+    public Guid? CityId { get; set; }
     public string? Status { get; set; }
     public DateTime? ReadAtUtc { get; set; }
     public NotificationType Type => (Category, EntityType, Status) switch

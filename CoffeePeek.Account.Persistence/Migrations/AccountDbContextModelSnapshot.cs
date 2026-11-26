@@ -191,6 +191,9 @@ namespace CoffeePeek.Account.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CityId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("Custom")
                         .HasColumnType("boolean");
 
@@ -215,6 +218,8 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .HasDefaultValue(true);
 
                     b.HasKey("UserId");
+
+                    b.HasIndex("CityId", "UserId");
 
                     b.HasIndex("Inactivity", "LastSeenAtUtc");
 
@@ -316,6 +321,9 @@ namespace CoffeePeek.Account.Persistence.Migrations
 
                     b.Property<int>("Category")
                         .HasColumnType("integer");
+
+                    b.Property<Guid?>("CityId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");

@@ -50,6 +50,20 @@ public sealed class NotificationsController(IPushNotificationStore store, IUserC
         return NoContent();
     }
 
+    /// <summary>Sets the current account's city for newly published shops; null clears it.</summary>
+    [HttpPut("city")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> SetCity(SetNotificationCityRequest request,
+        [FromServices] INotificationCityPreferences cities, CancellationToken ct)
+    {
+        await cities.SetAsync(user.GetUserIdOrThrow(), request.CitySlug, ct);
+        return NoContent();
+    }
+
     [HttpPut("devices/{installationId:guid}")]
     public async Task<IActionResult> RegisterDevice(Guid installationId, RegisterPushDeviceRequest request, CancellationToken ct)
     {

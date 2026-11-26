@@ -93,7 +93,7 @@ public class CreateShopFromImportServiceTests
         added.Schedules.Single().Intervals.Single().OpenTime.Should().Be(TimeSpan.FromHours(5));
         added.ProfileRevision.Should().Be(1);
         _bus.Verify(b => b.PublishAsync(It.Is<CoffeePeek.Contract.Events.Shops.ShopPublished>(
-            e => e.ShopId == shopId && e.Name == item.Name)), Times.Once);
+            e => e.ShopId == shopId && e.Name == item.Name && e.CityId == item.CityId)), Times.Once);
         _bus.Verify(b => b.PublishAsync(It.Is<ShopProfileCacheInvalidationRequested>(
             e => e.ShopId == shopId)), Times.Once);
     }

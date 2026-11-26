@@ -61,9 +61,11 @@ public sealed class NotificationTemplateTests
         var user = ProfileSocialStoreTests.NewUser("ShopTemplateOwner");
         db.Users.Add(user); await db.SaveChangesAsync(Ct);
         var store = new PushNotificationStore(db, TimeProvider.System);
+        var cityId = Guid.NewGuid();
+        await store.SetCityAsync(user.Id, cityId, Ct);
         var shopId = Guid.NewGuid();
         var publishedAt = DateTime.UtcNow;
-        await store.QueueNewShopBatchAsync(shopId, "Кофе {и} друзья", publishedAt, null, Ct);
+        await store.QueueNewShopBatchAsync(shopId, "Кофе {и} друзья", publishedAt, null, Ct, cityId);
         var originalBody = (await db.PushNotifications.SingleAsync(Ct)).Body;
         Assert.Contains("Кофе {и} друзья", originalBody);
         await store.SetTemplateAsync(new()
@@ -71,10 +73,10 @@ public sealed class NotificationTemplateTests
             Category = PushNotificationCategory.NewShop, Title = "Новое место",
             Body = "Попробуйте кофе в «{name}»!", UpdatedByUserId = user.Id
         }, Ct);
-        await store.QueueNewShopBatchAsync(shopId, "Кофе {и} друзья", publishedAt, null, Ct);
+        await store.QueueNewShopBatchAsync(shopId, "Кофе {и} друзья", publishedAt, null, Ct, cityId);
         Assert.Equal(originalBody, (await db.PushNotifications.SingleAsync(Ct)).Body);
         var nextShopId = Guid.NewGuid();
-        await store.QueueNewShopBatchAsync(nextShopId, "Кофе {и} друзья", publishedAt, null, Ct);
+        await store.QueueNewShopBatchAsync(nextShopId, "Кофе {и} друзья", publishedAt, null, Ct, cityId);
         var next = await db.PushNotifications.SingleAsync(x => x.EntityId == nextShopId, Ct);
         Assert.Equal("Новое место", next.Title);
         Assert.Equal("Попробуйте кофе в «Кофе {и} друзья»!", next.Body);
