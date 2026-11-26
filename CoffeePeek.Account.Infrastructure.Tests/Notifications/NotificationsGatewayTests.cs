@@ -163,7 +163,7 @@ public sealed class NotificationsGatewayTests
             using var accepted = await client.PutAsJsonAsync("/api/admin/notifications/" + id, message, ct);
             Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
             using var templateSaved = await client.PutAsJsonAsync("/api/admin/notifications/templates/Moderation",
-                new { title = "Р РµС€РµРЅРёРµ: {status}", body = "РџСЂРѕРІРµСЂРєР° {subject} Р·Р°РІРµСЂС€РµРЅР°" }, ct);
+                new { title = "Решение: {status}", body = "Проверка {subject} завершена" }, ct);
             Assert.Equal(HttpStatusCode.NoContent, templateSaved.StatusCode);
             store.Verify(x => x.SetTemplateAsync(It.Is<PushNotificationTemplate>(t => t.Category == PushNotificationCategory.Moderation
                 && t.UpdatedByUserId == userId), It.IsAny<CancellationToken>()), Times.Once);

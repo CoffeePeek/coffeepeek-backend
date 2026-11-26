@@ -101,7 +101,7 @@ and never accept a recipient user ID:
 
 | Method | Path under /api/v1/me/notifications | Behavior |
 | --- | --- | --- |
-| GET | /?pageSize=30&before={id} | items, nextCursor, unreadCount; newest first; page size 1вЂ“100 |
+| GET | /?pageSize=30&before={id} | items, nextCursor, unreadCount; newest first; page size 1–100 |
 | GET | /{id}/destination | Resolve the owned notification to a current destination; 204 when none applies |
 | PUT | /{id}/read | Mark one owned notification read; idempotent 204 |
 | PUT | /read | {"throughId":"newest-visible-id"}; mark that snapshot and older rows read |
@@ -218,7 +218,7 @@ PUT /api/admin/notifications/89a0506b-11dc-4bb8-826c-a9e210ba3e86
 Authorization: Bearer <admin-access-token>
 Content-Type: application/json
 
-{"userId":"recipient-uuid","title":"РќРѕРІРѕСЃС‚Рё CoffeePeek","body":"РЈ РЅР°СЃ РїРѕСЏРІРёР»РёСЃСЊ РЅРѕРІС‹Рµ РєРѕС„РµР№РЅРё!"}
+{"userId":"recipient-uuid","title":"Новости CoffeePeek","body":"У нас появились новые кофейни!"}
 ```
 
 Returns 202 with `notificationId`. Reuse the same UUID for HTTP retries; reusing it with different content returns 409.
@@ -233,7 +233,7 @@ The Admin-authorized endpoints use the same notification inbox and device delive
 | Method | Path | Behavior |
 | --- | --- | --- |
 | GET | `/api/admin/notifications/broadcasts/audience` | Returns `{ "users": 123, "pushUsers": 85 }`. Counts active accounts and those with a registered device and enabled custom push. |
-| PUT | `/api/admin/notifications/broadcasts/{id}` | Accepts `{ "title": "вЂ¦", "body": "вЂ¦" }`, returns HTTP 202 with the persisted broadcast. |
+| PUT | `/api/admin/notifications/broadcasts/{id}` | Accepts `{ "title": "…", "body": "…" }`, returns HTTP 202 with the persisted broadcast. |
 | GET | `/api/admin/notifications/broadcasts` | Returns the latest 20 broadcasts with `totalUsers`, `queuedUsers`, timestamps and `completedAtUtc`. |
 
 The administrator supplies a UUID and reuses it on retry. Reusing it with different text or another administrator returns 409.
@@ -249,16 +249,16 @@ The Account migration `AddNotificationBroadcasts` must be applied before startin
 Admin role required:
 
 - `GET /api/admin/notifications/templates` returns the Moderation, Inactivity and NewShop templates, with defaults when not overridden.
-- `PUT /api/admin/notifications/templates/Moderation`, `/Inactivity` or `/NewShop` accepts `{"title":"вЂ¦","body":"вЂ¦"}` and returns 204.
+- `PUT /api/admin/notifications/templates/Moderation`, `/Inactivity` or `/NewShop` accepts `{"title":"…","body":"…"}` and returns 204.
 - NewShop supports `{name}` for the published shop name (up to 300 characters). Validation reserves that maximum length before saving. Changes affect new notifications; replays preserve already queued text.
-- Moderation supports `{subject}` (С‡РµРєРёРЅР°, РєРѕС„РµР№РЅРё, РѕР±Р¶Р°СЂС‰РёРєР°, РёСЃРїСЂР°РІР»РµРЅРёСЏ, Р¶Р°Р»РѕР±С‹) and `{status}` (localized decision).
+- Moderation supports `{subject}` (чекина, кофейни, обжарщика, исправления, жалобы) and `{status}` (localized decision).
   Inactivity has no placeholders. Unknown placeholders and text exceeding 120/500 characters after expansion are rejected.
 - Changes affect newly queued notifications. Queued messages and retries of the same event keep their original text.
   Template updates store the administrator's user ID and UTC update time.
 
-The web admin has **System в†’ РЈРІРµРґРѕРјР»РµРЅРёСЏ** (`/notifications`), with a preview, template forms and custom messages
+The web admin has **System → Уведомления** (`/notifications`), with a preview, template forms and custom messages
 to one user or all users. Broadcasts show audience counts, require confirmation and display preparation progress
-in the latest-broadcast list. **РЈРІРµРґРѕРјР»РµРЅРёРµ** on a user row opens the individual form with the recipient prefilled.
+in the latest-broadcast list. **Уведомление** on a user row opens the individual form with the recipient prefilled.
 After an ambiguous send failure, retry uses the original ID and payload. It reports queue acceptance rather than
 claiming delivery.
 
@@ -284,7 +284,7 @@ enqueueing/claims/reminders, template changes and retention; admin form validati
 idempotent send retry; both web production builds; Android Direct APK/Play compilation and shared notification tests.
 On 2026-10-20, actual Android delivery was verified on a Pixel 9 (API 37), using an isolated
 `com.coffeepeek.pushdebug` app so the differently signed existing installation and its data were preserved.
-Two custom messages were submitted from the real local web admin through Gateway в†’ Account в†’ PostgreSQL queue в†’ FCM.
+Two custom messages were submitted from the real local web admin through Gateway → Account → PostgreSQL queue → FCM.
 Both were accepted on attempt one and appeared as Android system notifications: one while the app was open
 (also confirmed by the device owner), one after the owner sent it to the background. The automatic moderation
 template was also edited and saved from the admin UI against the real local API. No production deployment was performed.
