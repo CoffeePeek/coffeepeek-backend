@@ -47,6 +47,7 @@ from the authenticated context; these endpoints do not accept another user's ID.
 
 | Method | Gateway path | Body / behavior |
 | --- | --- | --- |
+| PUT | `/api/v1/me/notifications/city` | `{"citySlug":"minsk"}` or `{"citySlug":null}`; sets/clears this account's new-shop city, returns 204 |
 | PUT | `/api/v1/me/notifications/devices/{installationId}` | `{"token":"FCM_REGISTRATION_TOKEN"}`; returns 204 |
 | DELETE | `/api/v1/me/notifications/devices/{installationId}` | Unregister this account's installation; idempotent 204 |
 | GET | `/api/v1/me/notifications/preferences` | Returns `{"moderation":true,"inactivity":false,"custom":true}` by default |
@@ -147,10 +148,40 @@ Reading history or changing read state does not change push delivery eligibility
 
 Shops emits ShopPublished only after a new moderated/imported shop has map coordinates.
 The event shares the existing publication transaction/outbox and is skipped for duplicate
-publication attempts and drafts without coordinates. Account fans out to all active accounts
-in durable batches of 200. Per-shop/per-recipient deterministic IDs make retries idempotent;
+publication attempts and drafts without coordinates. The event snapshots the shop's city UUID.
+Account selects active accounts whose notification city matches, in durable batches of 200.
+Per-shop/per-recipient deterministic IDs make retries idempotent;
 blocked/deleted accounts are excluded. Every recipient gets an inbox entry; push delivery
 also respects the master and existing custom-category preferences.
+
+## New-shop city audience
+
+The authenticated account owns one notification city. `PUT /api/v1/me/notifications/city`
+requires the `citySlug` property: a canonical public city slug selects the city; explicit
+null clears it. A missing property, malformed slug or UUID in place of a slug returns 400;
+a valid but unknown city returns 404. Account resolves slugs (including existing aliases)
+through Shops' trusted internal public-address client and stores only the UUID, without a
+cross-database foreign key. Lookup failures return 503 without changing the previous city.
+The last successful account write applies to all its installations.
+
+The city is independent of device registration, OS permission, the master push switch and
+category preferences. Older `/devices`, `/push` and `/preferences` requests do not change it.
+New-shop history is created only for matching active accounts, including accounts without
+push permission or devices. No city means no new-shop announcements; it never means all cities.
+Other notification categories retain their existing audiences and preference behavior.
+
+The recipient's city is rechecked under its account lock at enqueue and again at delivery
+claim. Changing or clearing a city suppresses queued announcements for the previous city;
+already accepted or in-flight provider requests cannot be recalled. Existing inbox history
+is retained. Pre-upgrade publication events, batch messages and queued notifications without
+a city are skipped instead of using the former global audience. No city is inferred or
+backfilled from account activity, IP addresses, check-ins or device tokens.
+
+Apply the additive Account migration `AddNotificationCityAudience` before starting updated
+Account consumers. Deploy Account before the updated Shops producers, then deploy clients
+that synchronize their city. Old clients keep all other notification behavior and receive
+new-shop announcements only after a notification city has been set for their account.
+No provider push is required to verify this contract; unit/HTTP tests use synthetic data.
 
 ## Triggers
 
@@ -193,7 +224,7 @@ Content-Type: application/json
 Returns 202 with `notificationId`. Reuse the same UUID for HTTP retries; reusing it with different content returns 409.
 Title and body limits are 120 and 500 characters. The recipient's custom preference is respected. The creator's
 user ID is stored for audit. A 202 means the request is recorded, even if the account has no devices or has opted out.
-New shop publications broadcast to all active accounts.
+New shop publications are limited to active accounts with the same selected notification city.
 
 ### Custom broadcast
 
@@ -273,3 +304,29 @@ The earlier full .NET suite had two existing Gateway Dockerfile assertions faili
 Sources: [FCM HTTP v1 authorization and sending](https://firebase.google.com/docs/cloud-messaging/send/v1-api),
 [FCM error codes](https://firebase.google.com/docs/cloud-messaging/error-codes),
 [Apple client setup](https://firebase.google.com/docs/cloud-messaging/ios/get-started).
+
+### City audience verification — 2026-11-26
+
+Source: `codex/migration-412-notification-city`, based on main `98589e8534ce89e8712d4a47de70f6aec2166193`.
+.NET SDK 11.0.100; MSBuild concurrency limited to two workers.
+
+- CI solution Release build passed with zero errors; existing nullable/XML/xUnit warnings remain.
+- Account notification unit and local Gateway HTTP contracts: 70 passed, zero failed/skipped.
+  Coverage includes required/null/invalid city bodies, authenticated ownership with forged
+  headers, unavailable lookups, city-only recipient batches, replay, legacy messages,
+  city changes before claim, history retention and unchanged other categories.
+- Import/moderation shop publication unit tests: 14 passed, zero failed/skipped;
+  emitted events carry the actual shop city, and duplicate/unmapped publications stay suppressed.
+- EF generated the additive migration and upgrade SQL; model/snapshot consistency passed.
+  The SQL adds two nullable UUID columns and the city/recipient index. It was not applied.
+- Account and Shops Wolverine `codegen write` completed with synthetic configuration;
+  unrelated whitespace, declaration ordering and equivalent scope-factory numbering were excluded.
+- NuGet vulnerability audit of the CI solution (including transitive dependencies) reported no vulnerable packages.
+- Secret scan of all 1,204 reachable commits found no leaks. Changed code preserves
+  cancellation, uses authenticated account identity and does not log tokens or location data.
+
+The first test build failed on a namespace collision in the new lookup fixture; it was
+corrected before the passing runs. The first codegen attempt stopped on an unset dummy
+Redis port; the corrected isolated configuration succeeded. No test case failed.
+Live PostgreSQL migration/concurrency tests, running-service OpenAPI, real accounts and
+FCM/APNs delivery were not exercised. No database update, provider request or deployment ran.

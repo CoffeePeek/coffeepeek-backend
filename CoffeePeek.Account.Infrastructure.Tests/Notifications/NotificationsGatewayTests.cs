@@ -12,6 +12,7 @@ using CoffeePeek.Gateway.Extensions;
 using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Auth.Constants;
 using CoffeePeek.Shared.Auth.Extensions;
+using CoffeePeek.Shared.Web.Handlers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -36,17 +37,26 @@ public sealed class NotificationsGatewayTests
             .ReturnsAsync(new NotificationPageDto([], null, 0));
         store.Setup(x => x.GetPushSettingsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PushSettingsDto(true));
+        var cityId = Guid.NewGuid();
+        var cities = new Mock<INotificationCityLookup>();
+        cities.Setup(x => x.ResolveAsync("minsk", It.IsAny<CancellationToken>())).ReturnsAsync(cityId);
+        cities.Setup(x => x.ResolveAsync("offline", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new CoffeePeek.Shared.Kernel.Exceptions.ServiceUnavailableException("Unavailable"));
         var backendBuilder = Host();
         backendBuilder.Configuration["GatewayAuth:SecretKey"] = Secret;
         backendBuilder.Services.AddHeaderUserContext(backendBuilder.Configuration);
         backendBuilder.Services.AddAuthorizationBuilder().AddPolicy("Admin", p => p.RequireRole("Admin"));
         backendBuilder.Services.AddSingleton(store.Object);
+        backendBuilder.Services.AddSingleton(cities.Object);
+        backendBuilder.Services.AddScoped<INotificationCityPreferences, NotificationCityPreferences>();
+        backendBuilder.Services.AddProblemDetails();
+        backendBuilder.Services.AddExceptionHandler<GlobalExceptionHandler>();
         backendBuilder.Services.AddSingleton(Mock.Of<INotificationShopAddressLookup>());
         backendBuilder.Services.AddScoped<NotificationDestinationResolver>();
         backendBuilder.Services.AddSingleton(TimeProvider.System);
         backendBuilder.Services.AddControllers().AddApplicationPart(typeof(NotificationsController).Assembly);
         await using var backend = backendBuilder.Build();
-        backend.UseAuthentication(); backend.UseAuthorization(); backend.MapControllers();
+        backend.UseExceptionHandler(); backend.UseAuthentication(); backend.UseAuthorization(); backend.MapControllers();
         await backend.StartAsync(ct);
 
         var gatewayBuilder = Host();
@@ -75,6 +85,8 @@ public sealed class NotificationsGatewayTests
             const string root = "/api/v1/me/notifications";
             using var anonymous = await client.GetAsync(root + "/preferences", ct);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+            using var anonymousCity = await client.PutAsJsonAsync(root + "/city", new { citySlug = "minsk" }, ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousCity.StatusCode);
             var notificationId = Guid.NewGuid();
             var changeId = Guid.NewGuid();
             using var anonymousDestination = await client.GetAsync(root + $"/{notificationId}/destination", ct);
@@ -99,6 +111,21 @@ public sealed class NotificationsGatewayTests
             store.Verify(x => x.SetPushEnabledAsync(userId, false, It.IsAny<CancellationToken>()), Times.Once);
             using var missingPushValue = await client.PutAsJsonAsync(root + "/push", new { }, ct);
             Assert.Equal(HttpStatusCode.BadRequest, missingPushValue.StatusCode);
+            using var citySaved = await client.PutAsJsonAsync(root + "/city", new { citySlug = "minsk" }, ct);
+            Assert.Equal(HttpStatusCode.NoContent, citySaved.StatusCode);
+            store.Verify(x => x.SetCityAsync(userId, cityId, It.IsAny<CancellationToken>()), Times.Once);
+            using var cityCleared = await client.PutAsJsonAsync(root + "/city", new { citySlug = (string?)null }, ct);
+            Assert.Equal(HttpStatusCode.NoContent, cityCleared.StatusCode);
+            store.Verify(x => x.SetCityAsync(userId, null, It.IsAny<CancellationToken>()), Times.Once);
+            using var missingCityValue = await client.PutAsJsonAsync(root + "/city", new { }, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, missingCityValue.StatusCode);
+            using var invalidCity = await client.PutAsJsonAsync(root + "/city", new { citySlug = "bad/path" }, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, invalidCity.StatusCode);
+            using var unknownCity = await client.PutAsJsonAsync(root + "/city", new { citySlug = "missing" }, ct);
+            Assert.Equal(HttpStatusCode.NotFound, unknownCity.StatusCode);
+            using var unavailableCity = await client.PutAsJsonAsync(root + "/city", new { citySlug = "offline" }, ct);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailableCity.StatusCode);
+            store.Verify(x => x.SetCityAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
             var readId = Guid.NewGuid();
             using var read = await client.PutAsync(root + "/" + readId + "/read", null, ct);
             Assert.Equal(HttpStatusCode.NoContent, read.StatusCode);

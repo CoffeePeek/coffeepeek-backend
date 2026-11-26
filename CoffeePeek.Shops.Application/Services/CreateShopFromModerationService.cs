@@ -126,7 +126,7 @@ public class CreateShopFromModerationService(
         await bus.PublishAsync(new ShopProfileCacheInvalidationRequested(shop.Id));
         if (!shop.IsHidden && shop.Location is { Latitude: not null, Longitude: not null })
         {
-            await bus.PublishAsync(new CoffeePeek.Contract.Events.Shops.ShopPublished(shop.Id, shop.Name, DateTime.UtcNow));
+            await bus.PublishAsync(new CoffeePeek.Contract.Events.Shops.ShopPublished(shop.Id, shop.Name, DateTime.UtcNow, shop.Location.CityId));
             if (creatorId is { } author)
                 await bus.PublishAsync(new CoffeePeek.Contract.Events.Leaderboards.ActivityScoreChanged(
                     CoffeePeek.Shared.Kernel.Leaderboards.LeaderboardActivityKind.ShopAdded,

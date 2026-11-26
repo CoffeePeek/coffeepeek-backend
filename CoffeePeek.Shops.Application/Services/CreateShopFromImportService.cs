@@ -82,7 +82,7 @@ public class CreateShopFromImportService(
 
         await bus.PublishAsync(new ShopProfileCacheInvalidationRequested(shop.Id));
         if (!shop.IsHidden && shop.Location is { Latitude: not null, Longitude: not null })
-            await bus.PublishAsync(new CoffeePeek.Contract.Events.Shops.ShopPublished(shop.Id, shop.Name, DateTime.UtcNow));
+            await bus.PublishAsync(new CoffeePeek.Contract.Events.Shops.ShopPublished(shop.Id, shop.Name, DateTime.UtcNow, shop.Location.CityId));
 
         logger.LogInformation(
             "Prepared shop {ShopId} from import candidate {CandidateId} for transaction commit",

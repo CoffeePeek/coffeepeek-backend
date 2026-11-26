@@ -32,7 +32,9 @@ public sealed class PushNotificationsLiveTests : IClassFixture<AccountLiveDataba
             Title = "Older", Body = "Body", CreatedAtUtc = DateTime.UtcNow.AddMinutes(-1), ExpiresAtUtc = DateTime.UtcNow.AddDays(1)
         };
         await store.EnqueueAsync(old, Ct);
-        await store.QueueNewShopBatchAsync(Guid.NewGuid(), "Новая кофейня", DateTime.UtcNow, null, Ct);
+        var cityId = Guid.NewGuid();
+        await store.SetCityAsync(user, cityId, Ct);
+        await store.QueueNewShopBatchAsync(Guid.NewGuid(), "Новая кофейня", DateTime.UtcNow, null, Ct, cityId);
         db.ChangeTracker.Clear();
         var first = await store.GetInboxAsync(user, null, 1, Ct);
         Assert.Equal("NewShop", first.Items[0].Type);

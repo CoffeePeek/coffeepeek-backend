@@ -76,9 +76,11 @@ public sealed class NotificationInboxTests
         var user = ProfileSocialStoreTests.NewUser("LatePublication");
         db.Users.Add(user); await db.SaveChangesAsync(Ct);
         var store = new PushNotificationStore(db, TimeProvider.System);
+        var cityId = Guid.NewGuid();
+        await store.SetCityAsync(user.Id, cityId, Ct);
         var anchor = Notification(user.Id, DateTime.UtcNow);
         await store.EnqueueAsync(anchor, Ct);
-        await store.QueueNewShopBatchAsync(Guid.NewGuid(), "Новая кофейня", DateTime.UtcNow.AddDays(-1), null, Ct);
+        await store.QueueNewShopBatchAsync(Guid.NewGuid(), "Новая кофейня", DateTime.UtcNow.AddDays(-1), null, Ct, cityId);
         await store.MarkAllReadAsync(user.Id, anchor.Id, Ct);
         var publication = await db.PushNotifications.SingleAsync(x => x.Category == PushNotificationCategory.NewShop, Ct);
         Assert.Null(publication.ReadAtUtc);
@@ -87,28 +89,38 @@ public sealed class NotificationInboxTests
     }
 
     [Fact]
-    public async Task NewShopBroadcastUsesBatchesExcludesInactiveAccountsAndIsIdempotent()
+    public async Task NewShopCityAudienceUsesBatchesExcludesOtherAndInactiveAccountsAndIsIdempotent()
     {
         await using var db = ProfileSocialStoreTests.Db();
         var users = Enumerable.Range(0, 201).Select(i => ProfileSocialStoreTests.NewUser("User" + i)).ToArray();
         var blocked = ProfileSocialStoreTests.NewUser("Blocked");
         blocked.SetBlocked(true);
-        db.Users.AddRange(users); db.Users.Add(blocked); await db.SaveChangesAsync(Ct);
+        var deleted = ProfileSocialStoreTests.NewUser("Deleted");
+        deleted.SetSoftDelete();
+        var anotherCity = ProfileSocialStoreTests.NewUser("AnotherCity");
+        var unknownCity = ProfileSocialStoreTests.NewUser("UnknownCity");
+        db.Users.AddRange(users); db.Users.AddRange(blocked, deleted, anotherCity, unknownCity);
+        var cityId = Guid.NewGuid();
+        db.NotificationPreferences.AddRange(users.Append(blocked).Append(deleted).Select(u =>
+            new NotificationPreferences { UserId = u.Id, CityId = cityId }));
+        db.NotificationPreferences.Add(new NotificationPreferences { UserId = anotherCity.Id, CityId = Guid.NewGuid() });
+        await db.SaveChangesAsync(Ct);
         var store = new PushNotificationStore(db, TimeProvider.System);
         await store.RegisterDeviceAsync(users[0].Id, Guid.NewGuid(), "token", Ct);
         await store.SetPushEnabledAsync(users[0].Id, false, Ct);
         var shop = Guid.NewGuid(); var published = DateTime.UtcNow;
-        var after = await store.QueueNewShopBatchAsync(shop, "Новая кофейня", published, null, Ct);
+        var after = await store.QueueNewShopBatchAsync(shop, "Новая кофейня", published, null, Ct, cityId);
         Assert.NotNull(after);
-        Assert.Null(await store.QueueNewShopBatchAsync(shop, "Новая кофейня", published, after, Ct));
-        await store.QueueNewShopBatchAsync(shop, "Новая кофейня", published, null, Ct);
+        Assert.Null(await store.QueueNewShopBatchAsync(shop, "Новая кофейня", published, after, Ct, cityId));
+        await store.QueueNewShopBatchAsync(shop, "Новая кофейня", published, null, Ct, cityId);
         Assert.Equal(201, await db.PushNotifications.CountAsync(Ct));
         Assert.Empty(db.PushDeliveries);
         Assert.All(await db.PushNotifications.ToArrayAsync(Ct), n =>
         {
             Assert.Equal(NotificationType.NewShop, n.Type);
             Assert.Equal(shop, n.EntityId);
-            Assert.NotEqual(blocked.Id, n.UserId);
+            Assert.Equal(cityId, n.CityId);
+            Assert.Contains(users, u => u.Id == n.UserId);
         });
     }
 
@@ -131,9 +143,12 @@ public sealed class NotificationInboxTests
         var id = Guid.NewGuid(); var at = DateTime.UtcNow;
         var inboxSql = db.PushNotifications.Where(x => x.CreatedAtUtc < at ||
             (x.CreatedAtUtc == at && x.Id.CompareTo(id) < 0)).OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id).ToQueryString();
-        var recipientsSql = db.Users.Where(x => x.Id.CompareTo(id) > 0).OrderBy(x => x.Id).Take(200).ToQueryString();
+        var recipientsSql = db.NotificationPreferences.Where(x => x.CityId == id && x.UserId.CompareTo(id) > 0
+            && db.Users.Any(u => u.Id == x.UserId && !u.IsBlocked && !u.IsSoftDelete))
+            .OrderBy(x => x.UserId).Select(x => x.UserId).Take(200).ToQueryString();
         Assert.Contains("ORDER BY", inboxSql);
         Assert.Contains("LIMIT", recipientsSql);
+        Assert.Contains("CityId", recipientsSql);
         Assert.False(db.Database.HasPendingModelChanges());
     }
 

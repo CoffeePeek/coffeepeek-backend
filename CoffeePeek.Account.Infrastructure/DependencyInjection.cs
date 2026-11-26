@@ -86,6 +86,10 @@ public static class DependencyInjection
         services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.INotificationShopAddressLookup,
             CoffeePeek.Account.Infrastructure.Notifications.NotificationShopAddressLookup>();
         services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.NotificationDestinationResolver>();
+        services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.INotificationCityLookup,
+            CoffeePeek.Account.Infrastructure.Notifications.NotificationCityLookup>();
+        services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.INotificationCityPreferences,
+            CoffeePeek.Account.Application.Features.Notifications.NotificationCityPreferences>();
 
         services.AddOptions<CoffeePeek.Account.Infrastructure.Notifications.PushNotificationOptions>()
             .BindConfiguration("PushNotifications")

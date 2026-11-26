@@ -1,0 +1,29 @@
+@gateway = http://localhost:8080
+
+### Select a city for the authenticated account (supply a local test accessToken variable).
+PUT {{gateway}}/api/v1/me/notifications/city
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"citySlug":"minsk"}
+
+### Clear only the new-shop city audience.
+PUT {{gateway}}/api/v1/me/notifications/city
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"citySlug":null}
+
+### Invalid public slug: 400; preserves the existing selection.
+PUT {{gateway}}/api/v1/me/notifications/city
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"citySlug":"bad/path"}
+
+### Missing explicit selection: 400.
+PUT {{gateway}}/api/v1/me/notifications/city
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{}

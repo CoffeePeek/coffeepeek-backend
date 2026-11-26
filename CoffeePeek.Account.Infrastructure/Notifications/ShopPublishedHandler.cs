@@ -6,5 +6,5 @@ namespace CoffeePeek.Account.Infrastructure.Notifications;
 public static class ShopPublishedHandler
 {
     public static NewShopNotificationBatch Handle(ShopPublished message) =>
-        new(message.ShopId, message.Name, message.PublishedAtUtc, null);
+        new(message.ShopId, message.Name, message.PublishedAtUtc, null, message.CityId);
 }
