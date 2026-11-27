@@ -4,6 +4,8 @@ using CoffeePeek.Shops.Application.Observability;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
+using CoffeePeek.Shops.Application.Features.Attribution;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace CoffeePeek.ShopsService.Controllers;
 
@@ -31,11 +33,11 @@ public class DownloadRedirectsController(IMessageBus bus, ILogger<DownloadRedire
 
         var userAgent = Request.Headers.UserAgent.ToString();
         if (userAgent.Contains("Android", StringComparison.OrdinalIgnoreCase))
-            return Redirect(AppDownloadRoutes.AndroidUrl);
+            return Redirect(PreserveHandoff(AppDownloadRoutes.AndroidUrl));
 
         if (userAgent.Contains("iPhone", StringComparison.OrdinalIgnoreCase) ||
             userAgent.Contains("iPad", StringComparison.OrdinalIgnoreCase))
-            return Redirect(AppDownloadRoutes.IosUrl);
+            return Redirect(PreserveHandoff(AppDownloadRoutes.IosUrl));
 
         return Redirect(AppDownloadRoutes.DownloadPageUrl);
     }
@@ -45,7 +47,9 @@ public class DownloadRedirectsController(IMessageBus bus, ILogger<DownloadRedire
         SetRedirectCacheHeaders();
 
         var userAgent = Request.Headers.UserAgent.ToString();
-        var referer = Request.Headers.Referer.ToString();
+        var rawReferer = Request.Headers.Referer.ToString();
+        var referer = Uri.TryCreate(rawReferer, UriKind.Absolute, out var referrerUri) && referrerUri.Scheme is "https" or "http"
+            ? referrerUri.GetLeftPart(UriPartial.Authority) : null;
         var country = Request.Headers.TryGetValue("CF-IPCountry", out var countryHeader)
             ? countryHeader.FirstOrDefault()
             : null;
@@ -87,7 +91,23 @@ public class DownloadRedirectsController(IMessageBus bus, ILogger<DownloadRedire
             }
         }
 
-        return Redirect(response.Data);
+        var destination = response.Data;
+        var handoff = Request.Query["handoff"].ToString();
+        if (handoff.Length is > 0 and <= 4096)
+        {
+            try
+            {
+                destination = await bus.InvokeAsync<string>(new ApplyDownloadHandoffQuery(channel, handoff, destination), ct);
+            }
+            catch (AttributionException) { /* Invalid/expired analytics context never blocks a configured download. */ }
+        }
+        return Redirect(destination);
+    }
+
+    private string PreserveHandoff(string path)
+    {
+        var token = Request.Query["handoff"].ToString();
+        return token.Length is > 0 and <= 4096 ? QueryHelpers.AddQueryString(path, "handoff", token) : path;
     }
 
     private void SetRedirectCacheHeaders()
@@ -95,5 +115,6 @@ public class DownloadRedirectsController(IMessageBus bus, ILogger<DownloadRedire
         Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
         Response.Headers.Pragma = "no-cache";
         Response.Headers.Expires = "0";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
     }
 }

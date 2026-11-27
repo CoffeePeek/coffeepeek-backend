@@ -36,7 +36,7 @@ public static class InfrastructureExtensions
         builder.AddWolverine(
             typeof(InfrastructureExtensions).Assembly,
             [applicationAssembly, infrastructureAssembly],
-            [typeof(ShopsDbContext), typeof(CoffeePeek.Shared.Kernel.Drinks.IDrinkCatalog), typeof(CoffeePeek.Shops.Domain.Aggregates.MenuAggregate.ICoffeeDrinkRepository), typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.IPublicCoffeeCatalogReader), typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeCatalogTagWriter),
+            [typeof(ShopsDbContext), typeof(CoffeePeek.Shops.Application.Features.Attribution.IAttributionPrivacyStore), typeof(CoffeePeek.Shops.Application.Features.Attribution.IAttributionStore), typeof(CoffeePeek.Shared.Kernel.Drinks.IDrinkCatalog), typeof(CoffeePeek.Shops.Domain.Aggregates.MenuAggregate.ICoffeeDrinkRepository), typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.IPublicCoffeeCatalogReader), typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeCatalogTagWriter),
                 typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeProductWriter),
                 typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeImportWriter),
                 typeof(CoffeePeek.Shops.Application.Features.Discovery.IDiscoveryFavoritesStore),
@@ -50,7 +50,7 @@ public static class InfrastructureExtensions
                 typeof(CoffeePeek.Shops.Application.Abstractions.IProfileAddressLookup),
                 typeof(CoffeePeek.Shared.Kernel.Geocoding.IAddressGeocoder),
                 typeof(CoffeePeek.Shops.Application.Abstractions.IMenuVisionParser)]);
-        
+
         builder.Services
             .AddApplication()
             .AddPersistence(builder)

@@ -322,3 +322,9 @@ addresses explicitly, including loopback proxies for local development. Do not e
 with `ASPNETCORE_FORWARDEDHEADERS_ENABLED`. A CDN before Caddy needs its own explicit trust configuration.
 Existing session IPs cannot be recovered; a new login or refresh records the corrected IP in the new
 session, which is returned by `GET /api/admin/users/{id}/sessions`.
+
+### Attribution core
+
+[Shared attribution contract](docs/ATTRIBUTION-CONTRACT.md) · [Backend scope, API and rollout](docs/attribution-core.md) · [HTTP examples](CoffeePeek.ShopsService/Attribution.http).
+
+[PostHog outbox delivery, permissions and retention](docs/attribution-delivery.md).

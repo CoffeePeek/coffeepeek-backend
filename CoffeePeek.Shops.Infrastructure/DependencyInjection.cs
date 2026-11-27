@@ -42,6 +42,7 @@ public static class DependencyInjection
             .RemoveAllResilienceHandlers();
         services.AddHostedService<CoffeePeek.Shops.Infrastructure.Observability.ShopsDurabilityMetrics>();
         services.AddHostedService<AppDownloadRedirectRetentionService>();
+        CoffeePeek.Shops.Infrastructure.Attribution.AttributionDeliveryModule.AddAttributionDelivery(services);
         services.AddHttpClient("account-user-lookup", client =>
         {
             client.BaseAddress = new Uri($"http://{AppResources.AccountService}");
@@ -96,6 +97,13 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(20);
         });
 
+        services.AddHttpClient("attribution-account", client =>
+        {
+            client.BaseAddress = new Uri($"http://{AppResources.AccountService}");
+            client.Timeout = TimeSpan.FromSeconds(5);
+        }).RemoveAllLoggers().RemoveAllResilienceHandlers();
+        services.AddScoped<CoffeePeek.Shops.Application.Features.Attribution.IAttributionAccountLookup,
+            CoffeePeek.Shops.Infrastructure.Attribution.AttributionAccountLookup>();
         services.AddScoped<IUserExistenceLookup, AccountUserExistenceLookup>();
         services.AddScoped<CoffeePeek.Shared.Auth.PublicAddressHttpClient>();
         services.AddScoped<IProfileAddressLookup, AccountProfileAddressLookup>();

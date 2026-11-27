@@ -21,7 +21,7 @@ namespace CoffeePeek.Account.Persistence;
 
 public static class DependencyInjection
 {
-    
+
     public static IServiceCollection AddPersistence(this IServiceCollection services, WebApplicationBuilder builder)
     {
         // Singleton options read by AccountDbContext (safe with Aspire's pooled context). Unset means disabled.
@@ -46,9 +46,10 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IUnitOfWork, UnitOfWork<AccountDbContext>>();
+        services.AddScoped<CoffeePeek.Account.Application.Features.Analytics.IAttributionAccountReader, CoffeePeek.Account.Persistence.Analytics.AttributionAccountReader>();
         services.AddScoped<CoffeePeek.Account.Application.Features.Analytics.IAnalyticsPreferenceStore,
             CoffeePeek.Account.Persistence.Analytics.AnalyticsPreferenceStore>();
-        
+
         // 2. Repository Implementations
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IQueryUserRepository, QueryUserRepository>();

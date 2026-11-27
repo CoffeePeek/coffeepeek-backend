@@ -31,6 +31,7 @@ public class TableOwnershipTests
             ],
             ["Discovery"] = ["DiscoveryFavorites", "FavoriteCollections", "FavoriteCollectionItems", "SavedCollections", "SavedCollectionItems", "SavedCollectionPreferences", "SavedCollectionCoverUses"],
             ["Shelf"] = ["ShelfBags", "ShelfProfilePreferences"],
+            ["Attribution"] = ["AcquisitionPublishers", "AcquisitionCampaigns", "AcquisitionLinks", "AcquisitionShares", "AttributionObservers", "AttributionClicks", "AttributionTouches", "AttributionInstallations", "AccountAttributions", "AttributionConversionSnapshots", "AttributionOutbox", "AttributionIdempotency", "AttributionAudit"],
             ["AppDistribution"] =
                 ["AndroidReleases", "AppDistributionSettings", "AppDistributionAuditLogs", "AppDownloadRedirectEvents"]
         };

@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddDiscoveryModule();
         services.AddShelfModule();
         services.AddAppDistributionModule();
+        services.AddAttributionModule();
         services.AddCacheModule();
 
         return services;

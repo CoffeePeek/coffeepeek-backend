@@ -29,9 +29,11 @@ namespace Internal.Generated.WolverineHandlers
             var unitOfWorkOfShopsDbContext = new CoffeePeek.Shared.Persistence.Data.UnitOfWork<CoffeePeek.Shops.Persistance.Configuration.ShopsDbContext>(shopsDbContext);
             var shelfBagRepository = new CoffeePeek.Shops.Persistance.Shelf.ShelfBagRepository(shopsDbContext);
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
-            var shelfProfileStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Shelf.IShelfProfileStore>(serviceScope.ServiceProvider);
-            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var savedCollectionsStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Discovery.ISavedCollectionsStore>(serviceScope.ServiceProvider);
+            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
+            var attributionPrivacyStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Attribution.IAttributionPrivacyStore>(serviceScope.ServiceProvider);
+            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
+            var shelfProfileStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Shelf.IShelfProfileStore>(serviceScope.ServiceProvider);
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var favoriteCollectionsStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Discovery.IFavoriteCollectionsStore>(serviceScope.ServiceProvider);
             // The actual message body
@@ -64,6 +66,10 @@ namespace Internal.Generated.WolverineHandlers
 
                 // The actual message execution
                 await CoffeePeek.Shops.Application.Features.Discovery.DeleteAccountSavedCollectionsHandler.Handle(accountDeletionRequestedV1, savedCollectionsStore, cancellation).ConfigureAwait(false);
+
+
+                // The actual message execution
+                await CoffeePeek.Shops.Application.Features.Attribution.DeleteAccountAttributionHandler.Handle(accountDeletionRequestedV1, attributionPrivacyStore, cancellation).ConfigureAwait(false);
 
 
                 // Added by EF Core Transaction Middleware

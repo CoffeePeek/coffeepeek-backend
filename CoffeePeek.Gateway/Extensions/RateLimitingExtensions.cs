@@ -18,6 +18,17 @@ public static class RateLimitingExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = async (context, ct) =>
+            {
+                var path = context.HttpContext.Request.Path;
+                if (!path.StartsWithSegments("/api/v1/attribution") && !path.StartsWithSegments("/api/v1/share-links") &&
+                    !path.Value!.StartsWith("/api/admin/v1/acquisition-", StringComparison.Ordinal) && !path.StartsWithSegments("/l"))
+                    return;
+                var seconds = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retry) ? Math.Max(1, (int)Math.Ceiling(retry.TotalSeconds)) : 60;
+                context.HttpContext.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                context.HttpContext.Response.Headers.CacheControl = "no-store";
+                await context.HttpContext.Response.WriteAsJsonAsync(new CoffeePeek.Shared.Kernel.Response.ErrorResponse("Too many attribution requests.", "RATE_LIMITED") { StatusCode = 429 }, ct);
+            };
 
             // Every named policy is partitioned per client: an unpartitioned limiter is one bucket shared by all users.
             options.AddPolicy(GlobalPolicy, ctx => PerClient(ctx, TimeSpan.FromMinutes(1), 6, 200));

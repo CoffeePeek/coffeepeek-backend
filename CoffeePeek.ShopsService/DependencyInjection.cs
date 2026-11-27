@@ -26,15 +26,21 @@ public static class DependencyInjection
                 return Task.CompletedTask;
             });
         });
-        
+
         services.AddControllersModule();
+        services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new CoffeePeek.Contract.Dtos.Attribution.AttributionUnionConverterFactory()));
         services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(options =>
             options.Filters.Add<CoffeePeek.ShopsService.Discovery.DiscoveryExceptionFilter>());
         services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
         {
             var previous = options.InvalidModelStateResponseFactory;
+            // Attribution v1 never returns deserializer messages containing request values.
+
             options.InvalidModelStateResponseFactory = context =>
             {
+                if (context.ActionDescriptor is ControllerActionDescriptor action &&
+                    typeof(CoffeePeek.ShopsService.Controllers.AttributionControllerBase).IsAssignableFrom(action.ControllerTypeInfo))
+                    return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new CoffeePeek.Shared.Kernel.Response.ErrorResponse("Invalid attribution request.", "VALIDATION_FAILED"));
                 if (!CoffeePeek.ShopsService.Discovery.DiscoveryExceptionFilter.IsDiscoveryAction(context.ActionDescriptor))
                     return previous(context);
                 var errors = context.ModelState.Where(e => e.Value?.Errors.Count > 0).ToDictionary(e => e.Key,
@@ -42,7 +48,10 @@ public static class DependencyInjection
                 var code = context.ActionDescriptor is ControllerActionDescriptor { ControllerName: "SavedCollections" }
                     ? "INVALID_COLLECTION" : "INVALID_FILTER";
                 return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new CoffeePeek.Shared.Kernel.Response.ErrorResponse(
-                    "Invalid request.", code, errors) { StatusCode = 400 });
+                    "Invalid request.", code, errors)
+                {
+                    StatusCode = 400
+                });
             };
         });
         services.AddOptions<CoffeePeek.Shared.Kernel.Options.CoffeeImportAuthOptions>()

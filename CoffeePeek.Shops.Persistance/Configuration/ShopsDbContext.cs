@@ -80,14 +80,18 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
             throw new ConflictException("Profile or ownership changed; reload and retry.", statusCode: 409);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-                   { SqlState: PostgresErrorCodes.UniqueViolation,
-                     ConstraintName: "IX_BusinessOwnershipClaims_PendingApplicant" })
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_BusinessOwnershipClaims_PendingApplicant"
+        })
         {
             throw new ConflictException("You already have a pending ownership claim for this business.", statusCode: 409);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-                   { SqlState: PostgresErrorCodes.UniqueViolation,
-                     ConstraintName: "IX_ShopMenus_CoffeeShopId" })
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_ShopMenus_CoffeeShopId"
+        })
         {
             ShopsTelemetry.MenuWriteConflict();
             // Two requests may both observe that a shop has no menu. The database keeps
@@ -95,63 +99,143 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
             throw new ConflictException("Shop menu was created concurrently; reload and retry.", statusCode: 409);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-                   { SqlState: PostgresErrorCodes.UniqueViolation,
-                     ConstraintName: "IX_CoffeeDrinkDefinitions_Slug" })
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_CoffeeDrinkDefinitions_Slug"
+        })
         {
             // The slug pre-check is only advisory when two administrators create concurrently.
             // The database unique index remains authoritative at Wolverine's final save.
             throw new ConflictException("Drink slug already exists.", statusCode: 409);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-                   { SqlState: PostgresErrorCodes.UniqueViolation,
-                     ConstraintName: "PK_Roasters" or "PK_RoasterPhotos" })
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "PK_Roasters" or "PK_RoasterPhotos"
+        })
         {
             throw new ConflictException("Roaster or photo was attached concurrently; reload and retry.", statusCode: 409);
         }
     }
     //category
-    public virtual DbSet<BrewMethod> BrewMethods { get; set; }
+    public virtual DbSet<BrewMethod> BrewMethods
+    {
+        get; set;
+    }
 
-    public virtual DbSet<CoffeeBean> CoffeeBeans { get; set; }
+    public virtual DbSet<CoffeeBean> CoffeeBeans
+    {
+        get; set;
+    }
 
-    public virtual DbSet<CoffeePeek.Shops.Domain.Aggregates.ReviewAggregate.ReviewReport> ReviewReports { get; set; }
-    public virtual DbSet<CheckIn> CheckIns { get; set; }
+    public virtual DbSet<CoffeePeek.Shops.Domain.Aggregates.ReviewAggregate.ReviewReport> ReviewReports
+    {
+        get; set;
+    }
+    public virtual DbSet<CheckIn> CheckIns
+    {
+        get; set;
+    }
     public DbSet<Domain.Aggregates.ShelfAggregate.ShelfBag> ShelfBags => Set<Domain.Aggregates.ShelfAggregate.ShelfBag>();
     public DbSet<Domain.Aggregates.CheckInAggregate.CheckInPhoto> CheckInPhotos => Set<Domain.Aggregates.CheckInAggregate.CheckInPhoto>();
     public DbSet<Community.CheckInPhotoVariantManifest> CheckInPhotoVariantManifests => Set<Community.CheckInPhotoVariantManifest>();
-    public virtual DbSet<Domain.Aggregates.CheckInAggregate.CheckInHelpfulVote> CheckInHelpfulVotes { get; set; }
+    public virtual DbSet<Domain.Aggregates.CheckInAggregate.CheckInHelpfulVote> CheckInHelpfulVotes
+    {
+        get; set;
+    }
 
-    public virtual DbSet<Roaster> Roasters { get; set; }
+    public virtual DbSet<Roaster> Roasters
+    {
+        get; set;
+    }
 
-    public virtual DbSet<CoffeeShop> Shops { get; set; }
+    public virtual DbSet<CoffeeShop> Shops
+    {
+        get; set;
+    }
 
-    public virtual DbSet<ShopPhoto> ShopPhotos { get; set; }
-    public virtual DbSet<AppliedShopChangeRequest> AppliedShopChangeRequests { get; set; }
+    public virtual DbSet<ShopPhoto> ShopPhotos
+    {
+        get; set;
+    }
+    public virtual DbSet<AppliedShopChangeRequest> AppliedShopChangeRequests
+    {
+        get; set;
+    }
 
-    public virtual DbSet<RoasterPhoto> RoasterPhotos { get; set; }
+    public virtual DbSet<RoasterPhoto> RoasterPhotos
+    {
+        get; set;
+    }
 
-    public virtual DbSet<City> Cities { get; set; }
-    public virtual DbSet<CoffeeZone> CoffeeZones { get; set; }
-    public virtual DbSet<CoffeeZoneMembershipOverride> CoffeeZoneMembershipOverrides { get; set; }
+    public virtual DbSet<City> Cities
+    {
+        get; set;
+    }
+    public virtual DbSet<CoffeeZone> CoffeeZones
+    {
+        get; set;
+    }
+    public virtual DbSet<CoffeeZoneMembershipOverride> CoffeeZoneMembershipOverrides
+    {
+        get; set;
+    }
 
-    public virtual DbSet<EquipmentCategory> EquipmentCategories { get; set; }
-    public virtual DbSet<Equipment> Equipments { get; set; }
-    public virtual DbSet<ShopEquipment> ShopEquipments { get; set; }
+    public virtual DbSet<EquipmentCategory> EquipmentCategories
+    {
+        get; set;
+    }
+    public virtual DbSet<Equipment> Equipments
+    {
+        get; set;
+    }
+    public virtual DbSet<ShopEquipment> ShopEquipments
+    {
+        get; set;
+    }
 
-    public virtual DbSet<ShopTag> ShopTags { get; set; }
-    public virtual DbSet<CoffeeShopTag> CoffeeShopTags { get; set; }
-    public virtual DbSet<CoffeeDrinkDefinition> CoffeeDrinkDefinitions { get; set; }
-    public virtual DbSet<ShopMenu> ShopMenus { get; set; }
-    public virtual DbSet<MenuOcrJob> MenuOcrJobs { get; set; }
-    public virtual DbSet<AppDistributionSettings> AppDistributionSettings { get; set; }
-    public virtual DbSet<AndroidRelease> AndroidReleases { get; set; }
-    public virtual DbSet<AppDistributionAuditLog> AppDistributionAuditLogs { get; set; }
-    public virtual DbSet<AppDownloadRedirectEvent> AppDownloadRedirectEvents { get; set; }
+    public virtual DbSet<ShopTag> ShopTags
+    {
+        get; set;
+    }
+    public virtual DbSet<CoffeeShopTag> CoffeeShopTags
+    {
+        get; set;
+    }
+    public virtual DbSet<CoffeeDrinkDefinition> CoffeeDrinkDefinitions
+    {
+        get; set;
+    }
+    public virtual DbSet<ShopMenu> ShopMenus
+    {
+        get; set;
+    }
+    public virtual DbSet<MenuOcrJob> MenuOcrJobs
+    {
+        get; set;
+    }
+    public virtual DbSet<AppDistributionSettings> AppDistributionSettings
+    {
+        get; set;
+    }
+    public virtual DbSet<AndroidRelease> AndroidReleases
+    {
+        get; set;
+    }
+    public virtual DbSet<AppDistributionAuditLog> AppDistributionAuditLogs
+    {
+        get; set;
+    }
+    public virtual DbSet<AppDownloadRedirectEvent> AppDownloadRedirectEvents
+    {
+        get; set;
+    }
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         CoffeeCatalogConfiguration.Configure(modelBuilder);
+        AttributionModelConfiguration.Configure(modelBuilder);
         modelBuilder.ApplyConfiguration(new FavoriteCollectionConfiguration());
         modelBuilder.ApplyConfiguration(new FavoriteCollectionItemConfiguration());
         modelBuilder.ApplyConfiguration(new SavedCollectionConfiguration());

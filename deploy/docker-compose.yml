@@ -303,6 +303,20 @@ services:
       media:
         condition: service_healthy
     environment:
+      Attribution__AnalyticsEnabled: ${ATTRIBUTION_ANALYTICS_ENABLED:-false}
+      Attribution__PublicBaseUrl: ${ATTRIBUTION_PUBLIC_BASE_URL:-https://coffeepeek.by}
+      Attribution__ServerVersion: ${IMAGE_TAG:-unknown}
+      AttributionDelivery__Enabled: ${ATTRIBUTION_DELIVERY_ENABLED:-false}
+      AttributionDelivery__Host: ${POSTHOG_HOST:-}
+      AttributionDelivery__ProjectToken: ${POSTHOG_PROJECT_TOKEN:-}
+      AttributionDelivery__BatchSize: ${ATTRIBUTION_BATCH_SIZE:-50}
+      AttributionDelivery__PollSeconds: ${ATTRIBUTION_POLL_SECONDS:-5}
+      AttributionDelivery__LeaseSeconds: ${ATTRIBUTION_LEASE_SECONDS:-180}
+      AttributionDelivery__RequestTimeoutSeconds: ${ATTRIBUTION_HTTP_TIMEOUT_SECONDS:-10}
+      AttributionRetention__Enabled: ${ATTRIBUTION_RETENTION_ENABLED:-true}
+      AttributionRetention__PollMinutes: ${ATTRIBUTION_RETENTION_POLL_MINUTES:-60}
+      AttributionRetention__BatchSize: ${ATTRIBUTION_RETENTION_BATCH_SIZE:-500}
+      AttributionRetention__MaxBatchesPerCycle: ${ATTRIBUTION_RETENTION_MAX_BATCHES:-20}
       CheckInPhotoDeliveryOptions__ServeVariants: ${CHECKIN_VARIANTS_SERVE_ENABLED:-false}
       OperationalLogs__Path: /app/logs
       CheckInPhotoDeliveryOptions__AdvertiseVariants: ${CHECKIN_VARIANTS_ADVERTISE_ENABLED:-false}
