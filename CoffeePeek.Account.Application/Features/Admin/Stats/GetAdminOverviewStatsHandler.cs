@@ -1,11 +1,15 @@
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Contract.Dtos.Admin;
 using CoffeePeek.Shared.Kernel.Response;
+using Wolverine.Attributes;
 
 namespace CoffeePeek.Account.Application.Features.Admin.Stats;
 
 public static class GetAdminOverviewStatsHandler
 {
+    // This read aggregates remote HTTP responses; it must not hold an Account transaction
+    // open or attempt to commit one after the caller has disconnected.
+    [NonTransactional]
     public static async Task<Response<AdminOverviewStatsDto>> Handle(
         GetAdminOverviewStatsQuery _,
         IAdminUserQueryRepository userRepository,
