@@ -14,6 +14,12 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
+        services.AddHttpClient("shops-menu-catalog", client =>
+        {
+            client.BaseAddress = new Uri($"http://{AppResources.ShopsService}");
+            client.Timeout = TimeSpan.FromSeconds(5);
+        }).RemoveAllResilienceHandlers();
+        services.AddScoped<IMenuDrinkCatalog, ShopsMenuDrinkCatalog>();
         services.AddOptions<TelegramModerationOptions>()
             .BindConfiguration("TelegramModeration")
             .Validate(options => string.IsNullOrWhiteSpace(options.BotToken) == string.IsNullOrWhiteSpace(options.ChatId),

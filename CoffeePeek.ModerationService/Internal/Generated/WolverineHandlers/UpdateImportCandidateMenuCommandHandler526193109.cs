@@ -31,6 +31,8 @@ namespace Internal.Generated.WolverineHandlers
             var moderationDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeeShop.Moderation.Persistence.Configuration.ModerationDbContext>(serviceScope.ServiceProvider);
             var unitOfWorkOfModerationDbContext = new CoffeePeek.Shared.Persistence.Data.UnitOfWork<CoffeeShop.Moderation.Persistence.Configuration.ModerationDbContext>(moderationDbContext);
             var shopImportCandidateRepository = new CoffeeShop.Moderation.Persistence.Repositories.ShopImportCandidateRepository(moderationDbContext);
+            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
+            var menuDrinkCatalog = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Moderation.Application.Abstractions.IMenuDrinkCatalog>(serviceScope.ServiceProvider);
             // The actual message body
             var updateImportCandidateMenuCommand = (CoffeePeek.Moderation.Application.Features.Import.Menu.UpdateImportCandidateMenuCommand)context.Envelope.Message;
 
@@ -50,7 +52,7 @@ namespace Internal.Generated.WolverineHandlers
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Moderation.Application.Features.Import.Menu.UpdateImportCandidateMenuHandler");
                 
                 // The actual message execution
-                (var outgoing1, var outgoing2) = await CoffeePeek.Moderation.Application.Features.Import.Menu.UpdateImportCandidateMenuHandler.Handle(updateImportCandidateMenuCommand, shopImportCandidateRepository, unitOfWorkOfModerationDbContext, _optionsOfMediaPublicUrlOptions, cancellation).ConfigureAwait(false);
+                (var outgoing1, var outgoing2) = await CoffeePeek.Moderation.Application.Features.Import.Menu.UpdateImportCandidateMenuHandler.Handle(updateImportCandidateMenuCommand, shopImportCandidateRepository, unitOfWorkOfModerationDbContext, _optionsOfMediaPublicUrlOptions, menuDrinkCatalog, cancellation).ConfigureAwait(false);
 
                 
                 // Outgoing, cascaded message

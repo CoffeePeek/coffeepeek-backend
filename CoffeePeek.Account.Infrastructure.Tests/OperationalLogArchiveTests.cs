@@ -201,6 +201,8 @@ public sealed class OperationalLogArchiveTests
     [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.OAuthLogin.GoogleLoginCommand", "An account with this email already exists. Please log in with your email and password and link the external provider from your profile settings.", "unauthorized")]
     [InlineData("account", "CoffeePeek.Account.Application.Features.Auth.AppleLogin.AppleLoginCommand", "An account with this email already exists. Please log in with your email and password and link the external provider from your profile settings.", "unauthorized")]
     [InlineData("shops", "CoffeePeek.Shops.Application.Features.CheckIn.CreateUnifiedCheckInCommand", "Check-ins at the same coffee shop can be created once every 3 hours.", "validation")]
+    [InlineData("shops", "CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedQuery", "Feed author not found.", "not-found")]
+    [InlineData("shops", "CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedQuery", "Feed filter not found.", "not-found")]
     public void ServiceLogger_OmitsKnownInputDenialsButKeepsInfrastructureAndConsumerFailures(
         string service, string category, string message, string type)
     {

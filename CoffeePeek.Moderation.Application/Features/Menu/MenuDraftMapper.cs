@@ -17,7 +17,12 @@ public static class MenuDraftMapper
             return null;
 
         var bySlug = draft.Items.ToDictionary(i => i.Slug, StringComparer.OrdinalIgnoreCase);
-        var items = StandardCoffeeDrinks.All.Select(drink =>
+        var catalog = StandardCoffeeDrinks.All.Concat(draft.Items
+            .Where(item => !StandardCoffeeDrinks.All.Any(drink =>
+                string.Equals(drink.Slug, item.Slug, StringComparison.OrdinalIgnoreCase)))
+            .Select(item => new CoffeeDrinkDefinitionDto(item.Slug, item.NameRu, item.NameEn,
+                (CoffeeDrinkCategory)item.Category, int.MaxValue)));
+        var items = catalog.Select(drink =>
         {
             if (!bySlug.TryGetValue(drink.Slug, out var item))
             {
@@ -114,28 +119,33 @@ public static class MenuDraftMapper
             Confidence = u.Confidence
         }).ToArray();
 
-    public static IReadOnlyList<MenuDraftItem> ToDraftItems(IReadOnlyList<UpdateShopMenuItemRequest> items)
+    public static IReadOnlyList<MenuDraftItem> ToDraftItems(IReadOnlyList<UpdateShopMenuItemRequest> items,
+        IReadOnlyList<CoffeeDrinkDefinitionDto>? definitions = null)
     {
         if (items is null || items.Any(item => item is null))
             throw new CoffeePeek.Shared.Kernel.Exceptions.DomainException("Menu items are required and cannot contain null entries.");
-        return items.Select(i =>
+        var mapped = items.Select(i =>
         {
             if (string.IsNullOrWhiteSpace(i.Slug))
                 throw new CoffeePeek.Shared.Kernel.Exceptions.DomainException("Menu item slug is required.");
-            var catalog = StandardCoffeeDrinks.All.FirstOrDefault(d =>
+            var catalog = (definitions ?? StandardCoffeeDrinks.All).FirstOrDefault(d =>
                 string.Equals(d.Slug, i.Slug.Trim(), StringComparison.OrdinalIgnoreCase));
             if (catalog is null)
                 throw new CoffeePeek.Shared.Kernel.Exceptions.DomainException($"Coffee drink '{i.Slug}' was not found.");
+            CoffeePeek.Shared.Kernel.Menu.MenuItemValues.Validate((int)i.Availability, i.Price);
             return new MenuDraftItem
             {
                 Slug = catalog.Slug,
-                NameRu = catalog?.NameRu ?? i.Slug,
-                NameEn = catalog?.NameEn ?? i.Slug,
-                Category = (int)(catalog?.Category ?? CoffeeDrinkCategory.Espresso),
+                NameRu = catalog.NameRu,
+                NameEn = catalog.NameEn,
+                Category = (int)catalog.Category,
                 Availability = (int)i.Availability,
                 Price = i.Price,
                 Source = (int)MenuItemSource.Manual
             };
         }).ToArray();
+        if (mapped.Select(item => item.Slug).Distinct(StringComparer.OrdinalIgnoreCase).Count() != mapped.Length)
+            throw new CoffeePeek.Shared.Kernel.Exceptions.DomainException("Menu item slugs must be unique.");
+        return mapped;
     }
 }

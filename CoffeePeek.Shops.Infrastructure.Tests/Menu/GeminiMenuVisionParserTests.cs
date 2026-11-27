@@ -108,6 +108,69 @@ public sealed class GeminiMenuVisionParserTests
         }), logger ?? NullLogger<GeminiMenuVisionParser>.Instance);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task ExplicitTemporaryRejection_IsRetriedAndCanRecover(HttpStatusCode status)
+    {
+        var attempts = 0;
+        var handler = new StubHandler(async (request, ct) =>
+        {
+            Assert.True(request.Headers.Contains("x-goog-api-key"));
+            Assert.Contains("inline_data", await request.Content!.ReadAsStringAsync(ct));
+            if (++attempts == 1)
+            {
+                var unavailable = Json(status, "{\"error\":\"temporarily unavailable\"}");
+                unavailable.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
+                return unavailable;
+            }
+            return Json(HttpStatusCode.OK, Completion("STOP", """{"drinks":[{"rawName":"Latte","price":6,"confidence":null}]}"""));
+        });
+
+        var result = await Create(handler).ParseAsync([new([1], "image/png")], TestContext.Current.CancellationToken);
+
+        Assert.Single(Assert.IsType<MenuVisionParsed>(result.Value).Drinks);
+        Assert.Equal(2, attempts);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, 3)]
+    [InlineData(HttpStatusCode.BadRequest, 1)]
+    [InlineData(HttpStatusCode.Forbidden, 1)]
+    [InlineData(HttpStatusCode.GatewayTimeout, 1)]
+    public async Task RetriesAreBoundedAndPermanentRejectionsAreNotRetried(HttpStatusCode status, int expected)
+    {
+        var attempts = 0;
+        var handler = new StubHandler((_, _) =>
+        {
+            attempts++;
+            var response = Json(status, "{\"error\":\"test-key\"}");
+            response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
+            return Task.FromResult(response);
+        });
+
+        var result = await Create(handler).ParseAsync([new([1], "image/jpeg")], TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain("test-key", Assert.IsType<MenuVisionFailure>(result.Value).Error);
+        Assert.Equal(expected, attempts);
+    }
+
+    [Fact]
+    public async Task AmbiguousTimeout_IsNotRetried()
+    {
+        var attempts = 0;
+        var handler = new StubHandler((_, _) =>
+        {
+            attempts++;
+            throw new TaskCanceledException("upstream timeout");
+        });
+
+        var result = await Create(handler).ParseAsync([new([1], "image/jpeg")], TestContext.Current.CancellationToken);
+
+        Assert.Contains("timed out", Assert.IsType<MenuVisionFailure>(result.Value).Error);
+        Assert.Equal(1, attempts);
+    }
+
     private static string Completion(string reason, string content) => JsonSerializer.Serialize(new
     {
         candidates = new[] { new { finishReason = reason, content = new { parts = new object[]

@@ -19,10 +19,16 @@ public static class ShopChangeRequestPayload
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public static string Serialize(ShopChangeSection section, ShopChangePayloadDto payload)
+    public static string Serialize(ShopChangeSection section, ShopChangePayloadDto payload,
+        IReadOnlyList<CoffeePeek.Contract.Dtos.Menu.CoffeeDrinkDefinitionDto>? drinks = null)
     {
         ArgumentNullException.ThrowIfNull(payload);
-        Validate(section, payload);
+        Validate(section, payload, drinks);
+        if (section == ShopChangeSection.Menu && payload.Menu is { } menu)
+            payload = payload with { Menu = menu with
+            {
+                Items = menu.Items.Select(item => item with { Slug = item.Slug.Trim().ToLowerInvariant() }).ToArray()
+            } };
         return JsonSerializer.Serialize(payload, JsonOptions);
     }
 
@@ -43,7 +49,8 @@ public static class ShopChangeRequestPayload
         request.CreatedAtUtc,
         request.UpdatedAtUtc);
 
-    private static void Validate(ShopChangeSection section, ShopChangePayloadDto payload)
+    private static void Validate(ShopChangeSection section, ShopChangePayloadDto payload,
+        IReadOnlyList<CoffeePeek.Contract.Dtos.Menu.CoffeeDrinkDefinitionDto>? drinks)
     {
         if (section != ShopChangeSection.Description && payload.Description is not null)
             throw new ArgumentException("Payload contains unrelated section fields.");
@@ -84,7 +91,7 @@ public static class ShopChangeRequestPayload
                 break;
             case ShopChangeSection.Menu:
                 RequireOnly(payload.Menu, otherCount, 1, "Menu");
-                ValidateMenu(payload.Menu!);
+                ValidateMenu(payload.Menu!, drinks);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(section));
@@ -126,13 +133,14 @@ public static class ShopChangeRequestPayload
         ValidatePhotos(gallery.NewPhotos);
     }
 
-    private static void ValidateMenu(ShopChangeMenuDto menu)
+    private static void ValidateMenu(ShopChangeMenuDto menu,
+        IReadOnlyList<CoffeePeek.Contract.Dtos.Menu.CoffeeDrinkDefinitionDto>? drinks)
     {
         if (menu.ExpectedInputRevision is null or < 0)
             throw new ArgumentException("Expected menu revision is required and cannot be negative.");
         ArgumentNullException.ThrowIfNull(menu.Items);
         CoffeePeek.Moderation.Domain.Aggregates.MenuDraftAggregate.MenuDraft.CreateEmpty()
-            .ApplyManualItems(Features.Menu.MenuDraftMapper.ToDraftItems(menu.Items), DateTime.UtcNow);
+            .ApplyManualItems(Features.Menu.MenuDraftMapper.ToDraftItems(menu.Items, drinks), DateTime.UtcNow);
         ArgumentNullException.ThrowIfNull(menu.RetainedPhotoIds);
         ArgumentNullException.ThrowIfNull(menu.NewPhotos);
         if (menu.Items.Select(x => x.Slug).Distinct(StringComparer.OrdinalIgnoreCase).Count() != menu.Items.Count)

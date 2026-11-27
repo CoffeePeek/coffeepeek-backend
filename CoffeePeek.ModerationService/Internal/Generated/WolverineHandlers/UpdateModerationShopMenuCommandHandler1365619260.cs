@@ -31,6 +31,8 @@ namespace Internal.Generated.WolverineHandlers
             var moderationDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeeShop.Moderation.Persistence.Configuration.ModerationDbContext>(serviceScope.ServiceProvider);
             var unitOfWorkOfModerationDbContext = new CoffeePeek.Shared.Persistence.Data.UnitOfWork<CoffeeShop.Moderation.Persistence.Configuration.ModerationDbContext>(moderationDbContext);
             var moderationShopRepository = new CoffeeShop.Moderation.Persistence.Repositories.ModerationShopRepository(moderationDbContext);
+            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
+            var menuDrinkCatalog = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Moderation.Application.Abstractions.IMenuDrinkCatalog>(serviceScope.ServiceProvider);
             // The actual message body
             var updateModerationShopMenuCommand = (CoffeePeek.Moderation.Application.Features.Shop.Menu.UpdateModerationShopMenuCommand)context.Envelope.Message;
 
@@ -50,7 +52,7 @@ namespace Internal.Generated.WolverineHandlers
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Moderation.Application.Features.Shop.Menu.UpdateModerationShopMenuHandler");
                 
                 // The actual message execution
-                (var outgoing1, var outgoing2) = await CoffeePeek.Moderation.Application.Features.Shop.Menu.UpdateModerationShopMenuHandler.Handle(updateModerationShopMenuCommand, moderationShopRepository, unitOfWorkOfModerationDbContext, _mapper, cancellation).ConfigureAwait(false);
+                (var outgoing1, var outgoing2) = await CoffeePeek.Moderation.Application.Features.Shop.Menu.UpdateModerationShopMenuHandler.Handle(updateModerationShopMenuCommand, moderationShopRepository, unitOfWorkOfModerationDbContext, _mapper, menuDrinkCatalog, cancellation).ConfigureAwait(false);
 
                 
                 // Outgoing, cascaded message
