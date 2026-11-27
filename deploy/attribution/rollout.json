@@ -1,5 +1,5 @@
 {
-  "operation": "enable",
+  "operation": "status",
   "expected_revision": "6bcc048f950542489a32d44bad072de40034d0c5",
   "posthog_project_id": 306763
 }
