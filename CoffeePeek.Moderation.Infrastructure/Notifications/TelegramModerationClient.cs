@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CoffeePeek.Contract.Events.Moderation;
@@ -57,10 +58,32 @@ public sealed class TelegramModerationClient(HttpClient httpClient, IOptions<Tel
     public async Task SendPhotoAsync(Stream photo, string fileName, string contentType, int position, CancellationToken ct)
     {
         var method = contentType is "image/jpeg" or "image/png" ? "sendPhoto" : "sendDocument";
+        using var buffer = new MemoryStream();
+        await photo.CopyToAsync(buffer, ct);
+        var bytes = buffer.ToArray();
+        try
+        {
+            await SendFileAsync(method, bytes, fileName, contentType, position, ct);
+        }
+        catch (HttpRequestException ex) when (method == "sendPhoto" &&
+            ex.StatusCode == HttpStatusCode.BadRequest &&
+            (ex.Message.Contains("IMAGE_PROCESS_FAILED", StringComparison.Ordinal) ||
+             ex.Message.Contains("PHOTO_INVALID_DIMENSIONS", StringComparison.Ordinal)))
+        {
+            // Telegram may reject an otherwise valid uploaded photo during image processing.
+            // Send the original bytes as a document; other 400s and network failures still fail.
+            logger?.LogWarning("Telegram could not process check-in photo {Position}; sending the original file", position);
+            await SendFileAsync("sendDocument", bytes, fileName, contentType, position, ct);
+        }
+    }
+
+    private async Task SendFileAsync(string method, byte[] bytes, string fileName, string contentType,
+        int position, CancellationToken ct)
+    {
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent(options.Value.ChatId), "chat_id");
         form.Add(new StringContent($"Фото чек-ина {position}"), "caption");
-        using var file = new StreamContent(photo);
+        using var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         form.Add(file, method == "sendPhoto" ? "photo" : "document", fileName);
         using var response = await PostAsync(method, form, ct);

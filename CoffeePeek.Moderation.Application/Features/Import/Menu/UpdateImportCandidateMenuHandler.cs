@@ -3,6 +3,7 @@ using CoffeePeek.Contract.Dtos.Import;
 using CoffeePeek.Contract.Dtos.Menu;
 using CoffeePeek.Contract.Events.Menu;
 using CoffeePeek.Moderation.Application.Features.Menu;
+using CoffeePeek.Moderation.Application.Abstractions;
 using CoffeePeek.Moderation.Domain.Aggregates.ShopImportCandidateAggregate;
 using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Exceptions;
@@ -19,6 +20,7 @@ public static class UpdateImportCandidateMenuHandler
         IShopImportCandidateRepository repository,
         IUnitOfWork unitOfWork,
         IOptions<MediaPublicUrlOptions> mediaOptions,
+        IMenuDrinkCatalog drinks,
         CancellationToken ct)
     {
         var candidate = await repository.GetByIdAsync(command.CandidateId, ct);
@@ -28,7 +30,14 @@ public static class UpdateImportCandidateMenuHandler
             return (Response<ShopImportCandidateDto>.Error(System.Net.HttpStatusCode.BadRequest,
                 "Published menu update requires ExpectedInputRevision from the current published menu."), null);
 
-        candidate.ReplaceMenuItems(MenuDraftMapper.ToDraftItems(command.Items), DateTime.UtcNow);
+        try
+        {
+            candidate.ReplaceMenuItems(MenuDraftMapper.ToDraftItems(command.Items, await drinks.GetActiveAsync(ct)), DateTime.UtcNow);
+        }
+        catch (DomainException ex)
+        {
+            return (Response<ShopImportCandidateDto>.Error(System.Net.HttpStatusCode.BadRequest, ex.Message), null);
+        }
         await unitOfWork.SaveChangesAsync(ct);
 
         ApplyShopMenuSnapshotEvent? outbound = null;
