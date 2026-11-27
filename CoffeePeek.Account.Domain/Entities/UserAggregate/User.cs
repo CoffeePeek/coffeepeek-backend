@@ -29,6 +29,7 @@ public class User : AggregateRoot<Guid>, IPublicSlugOwner
 
 
     public Username Username { get; private set; }
+    public bool UsernameSelectionRequired { get; private set; }
     public DateTime? UsernameChangedAtUtc { get; private set; }
     public DateTime[] UsernameChangeHistoryUtc { get; private set; } = [];
     public PhoneNumber? PhoneNumber { get; private set; }
@@ -106,6 +107,7 @@ public class User : AggregateRoot<Guid>, IPublicSlugOwner
         {
             Id = userId,
             Username = Username.Create(username),
+            UsernameSelectionRequired = true,
             Credentials = UserCredential.CreateExternal(email, provider, providerId),
             Statistics = UserStatistics.Empty()
         };
@@ -271,7 +273,11 @@ public class User : AggregateRoot<Guid>, IPublicSlugOwner
     
     public void UpdateUsername(Username userName, DateTime? nowUtc = null)
     {
-        if (userName == Username) return;
+        if (userName == Username)
+        {
+            UsernameSelectionRequired = false;
+            return;
+        }
         var now = nowUtc ?? DateTime.UtcNow;
         if (now.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC time is required.", nameof(nowUtc));
         var recentChanges = UsernameChangeHistoryUtc
@@ -283,8 +289,20 @@ public class User : AggregateRoot<Guid>, IPublicSlugOwner
             throw new ConflictException($"Username can be changed {BusinessConstants.MaxUsernameChangesPerWeek} times every {BusinessConstants.UsernameChangeWindowDays} days. Try again after {nextChangeAtUtc:O}.");
         }
         Username = userName;
+        UsernameSelectionRequired = false;
         UsernameChangedAtUtc = now;
         UsernameChangeHistoryUtc = [.. recentChanges, now];
+    }
+
+    /// <summary>One explicit OAuth name selection, independent of the ordinary rename quota.</summary>
+    public void SelectUsername(Username username)
+    {
+        if (!UsernameSelectionRequired && username != Username)
+            throw new ConflictException("Username selection is already complete. Use profile editing to change it.",
+                "USERNAME_SELECTION_ALREADY_COMPLETED");
+
+        Username = username;
+        UsernameSelectionRequired = false;
     }
 
     public void ConfirmEmail(string token)
