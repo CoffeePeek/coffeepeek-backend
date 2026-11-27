@@ -26,6 +26,8 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired();
 
         builder.HasIndex(u => u.Username).IsUnique();
+        builder.Property(u => u.UsernameSelectionRequired).HasDefaultValue(false)
+            .ValueGeneratedNever().IsConcurrencyToken();
         builder.Property(u => u.UsernameChangedAtUtc).IsConcurrencyToken();
         builder.Property(u => u.UsernameChangeHistoryUtc)
             .HasColumnType("timestamp with time zone[]")

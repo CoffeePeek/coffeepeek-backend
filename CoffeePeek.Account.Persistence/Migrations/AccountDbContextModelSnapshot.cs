@@ -582,6 +582,11 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("UsernameSelectionRequired")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.HasKey("Id");
 
                     b.HasIndex("PhotoMetadataId");

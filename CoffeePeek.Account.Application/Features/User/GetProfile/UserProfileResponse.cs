@@ -10,6 +10,7 @@ public record UserProfileResponse(
     int AddedShopsCount
 )
 {
+    public bool UsernameSelectionRequired { get; init; }
     public int AddedRoastersCount { get; init; }
     public int FollowersCount { get; init; }
     public CoffeePeek.Contract.Dtos.PublicAddresses.PublicAddressDto? Address { get; init; }

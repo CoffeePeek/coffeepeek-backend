@@ -326,7 +326,7 @@ jobs:
           path: .test-results/shops-performance/*.json
           if-no-files-found: ignore
 
-      - name: Verify Account queries, profile and refresh concurrency with PostgreSQL 17
+      - name: Verify Account profile, username selection and refresh concurrency with PostgreSQL 17
         run: |
           set -euo pipefail
           pgpass_file="$(mktemp "${RUNNER_TEMP}/coffeepeek-profiles-pgpass.XXXXXX")"
@@ -338,8 +338,17 @@ jobs:
           PGPASSFILE="$pgpass_file" \
             dotnet test CoffeePeek.Account.Infrastructure.Tests/CoffeePeek.Account.Infrastructure.Tests.csproj \
               --configuration Release --no-build \
-              --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~AccountLiveStatsOverviewTests|FullyQualifiedName~PushNotificationsLiveTests|FullyQualifiedName~AccountAvatarLiveTests|FullyQualifiedName~RefreshTokenRotationLiveTests|FullyQualifiedName~AccountSessionLifetimeTests' \
+              --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~AccountLiveStatsOverviewTests|FullyQualifiedName~PushNotificationsLiveTests|FullyQualifiedName~AccountAvatarLiveTests|FullyQualifiedName~RefreshTokenRotationLiveTests|FullyQualifiedName~AccountSessionLifetimeTests|FullyQualifiedName~UsernameSelectionLiveMigrationTests|FullyQualifiedName~UsernameSelectionLiveWriteTests' \
+              --logger 'trx;LogFileName=account-live.trx' --results-directory .test-results/account-live \
               --verbosity normal
+
+      - name: Upload Account PostgreSQL test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: account-live-postgres-trx
+          path: .test-results/account-live/*.trx
+          if-no-files-found: ignore
 
       - name: Setup Python
         uses: actions/setup-python@v6
