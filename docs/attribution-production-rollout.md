@@ -1,0 +1,13 @@
+# Production rollout атрибуции
+
+27.11.2026: владелец явно разрешил merge web #43, KMP #461 и Swift #12, запуск production и размещение ingestion token проекта PostHog Default 306763 в Vercel coffeepeek-client и сервере через GitHub secret POSTHOG_PROJECT_TOKEN. Значений ключей в репозитории нет.
+
+Оператор deploy/scripts/attribution_production.py меняет только четыре ATTRIBUTION/POSTHOG переменные. Проверяет точный IMAGE_TAG и работающий image, обе migrations, health и retention. Использует общий release lock и запрещает работу при pending deployment. Рестартует только Shops с существующим image, без pull/migrations/остановки остальных сервисов. При ошибке возвращает исходный .env и повторно запускает прежнюю конфигурацию. Резервная копия .env остаётся только на сервере в /var/lib/coffeepeek/attribution/backups с правами 0600; в журнал её содержимое не попадает.
+
+.github/workflows/attribution-production-operations.yml запускает версионированный план deploy/attribution/rollout.json из отдельной операционной ветки. По умолчанию preflight; enable/disable требуют явного изменения versioned operation либо manual dispatch с ожидаемой ревизией. Конфигурация передаётся через stdin закреплённого SSH, вне argv, затем временный файл удаляется. Actions закреплены по SHA. Status/preflight выполняют только bounded read-only SQL и возвращают counts, machine outcomes и UUID последних accepted; account IDs/payload/credentials не выдаются.
+
+Проверка: 9 новых unit tests (quoted/multiline environment, duplicate assignments, unsafe token/host, idempotency/CRLF, atomic file handling и rollback), 17 существующих release-script tests. Изменение существующего parser ограничено необязательным assignment pattern; его прежнее поведение сохраняется.
+
+Порядок: read-only preflight → исправленная production web-конфигурация VITE_POSTHOG_KEY/VITE_POSTHOG_HOST и redeploy → enable → capabilities/health/outbox → проверка UUID естественного разрешённого события в проекте 306763. Оператор не создаёт analytics events и не меняет consent. Изолированные PostgreSQL/wire/permission tests backend выполнены ранее; реальный cloud ingestion ими не подтверждён. Synthetic capture в production не выполняется. При отсутствии естественного события ingestion остаётся непроверенным, даже если флаги true.
+
+Откат: изменить operation на disable при той же реально развёрнутой ревизии и выполнить workflow. Проверить capabilities=false и delivery=false; retention остаётся true, ссылки/таблицы сохраняются. Веб откатывается к предыдущему Vercel deployment dpl_12jZ8WkppZDoecwUZ5yrRPQCydyZ. Android APK и TestFlight имеют отдельные штатные release pipelines; App Store/Play production distribution и signed-device deep links не доказываются merge или CI-сборкой.
