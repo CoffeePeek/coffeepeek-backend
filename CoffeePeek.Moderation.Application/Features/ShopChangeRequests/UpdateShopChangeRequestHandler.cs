@@ -1,3 +1,4 @@
+using CoffeePeek.Moderation.Application.Abstractions;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -21,13 +22,14 @@ public static class UpdateShopChangeRequestHandler
         UpdateShopChangeRequestCommand command,
         IShopChangeRequestRepository repository,
         IUnitOfWork unitOfWork,
+        IActiveMenuDrinkCatalog menuDrinks,
         CancellationToken ct)
     {
         var request = await repository.GetByIdAsync(command.RequestId, ct);
         if (request is null) return Response<ShopChangeRequestDto>.Error(HttpStatusCode.NotFound, "Change request not found.");
 
         string json;
-        try { json = ShopChangeRequestPayload.Serialize(command.Section, command.Payload); }
+        try { json = await ShopChangeRequestPayload.SerializeValidatedAsync(command.Section, command.Payload, menuDrinks, ct); }
         catch (ArgumentException ex) { return Response<ShopChangeRequestDto>.Error(HttpStatusCode.BadRequest, ex.Message); }
 
         request.Edit((DomainSection)command.Section, json);

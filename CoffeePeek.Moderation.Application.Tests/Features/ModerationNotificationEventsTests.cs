@@ -2,6 +2,7 @@ using CoffeePeek.Contract.Dtos.CoffeeShop;
 using CoffeePeek.Contract.Enums;
 using CoffeePeek.Contract.Events.Moderation;
 using CoffeePeek.Moderation.Application.Features.ShopChangeRequests;
+using CoffeePeek.Moderation.Application.Abstractions;
 using CoffeePeek.Moderation.Application.Features.ShopIssueReports.CreateShopIssueReport;
 using CoffeePeek.Moderation.Domain.Aggregates.ShopChangeRequestAggregate;
 using CoffeePeek.Moderation.Domain.Aggregates.ShopIssueReportAggregate;
@@ -26,7 +27,7 @@ public class ModerationNotificationEventsTests
             new ShopChangePayloadDto(Description: "Updated")) { UserId = userId };
 
         var (response, notification) = await CreateShopChangeRequestHandler.Handle(command,
-            repository.Object, unitOfWork.Object, _ct);
+            repository.Object, unitOfWork.Object, Mock.Of<IActiveMenuDrinkCatalog>(), _ct);
 
         response.IsSuccess.Should().BeTrue();
         notification.Should().Be(new ModerationSubmissionCreated(ModerationSubmissionKind.ShopChange,

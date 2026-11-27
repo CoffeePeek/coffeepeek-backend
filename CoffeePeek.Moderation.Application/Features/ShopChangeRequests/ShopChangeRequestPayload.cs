@@ -15,7 +15,7 @@ using DomainStatus = CoffeePeek.Moderation.Domain.Common.Enums.ModerationStatus;
 using ShopChangeSection = CoffeePeek.Contract.Enums.ShopChangeSection;
 
 namespace CoffeePeek.Moderation.Application.Features.ShopChangeRequests;
-public static class ShopChangeRequestPayload
+public static partial class ShopChangeRequestPayload
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -131,8 +131,7 @@ public static class ShopChangeRequestPayload
         if (menu.ExpectedInputRevision is null or < 0)
             throw new ArgumentException("Expected menu revision is required and cannot be negative.");
         ArgumentNullException.ThrowIfNull(menu.Items);
-        CoffeePeek.Moderation.Domain.Aggregates.MenuDraftAggregate.MenuDraft.CreateEmpty()
-            .ApplyManualItems(Features.Menu.MenuDraftMapper.ToDraftItems(menu.Items), DateTime.UtcNow);
+        ValidateMenuItems(menu.Items);
         ArgumentNullException.ThrowIfNull(menu.RetainedPhotoIds);
         ArgumentNullException.ThrowIfNull(menu.NewPhotos);
         if (menu.Items.Select(x => x.Slug).Distinct(StringComparer.OrdinalIgnoreCase).Count() != menu.Items.Count)
@@ -140,6 +139,14 @@ public static class ShopChangeRequestPayload
         if (menu.RetainedPhotoIds.Distinct().Count() != menu.RetainedPhotoIds.Count)
             throw new ArgumentException("Retained menu photo IDs cannot contain duplicates.");
         ValidatePhotos(menu.NewPhotos);
+    }
+
+    private static void ValidateMenuItems(IReadOnlyList<CoffeePeek.Contract.Dtos.Menu.UpdateShopMenuItemRequest> items)
+    {
+        if (items.Any(item => item is null || string.IsNullOrWhiteSpace(item.Slug)))
+            throw new ArgumentException("Menu items require a nonblank drink slug.");
+        foreach (var item in items)
+            CoffeePeek.Shared.Kernel.Menu.MenuItemValues.Validate((int)item.Availability, item.Price);
     }
 
     private static void ValidatePhotos(IReadOnlyList<CoffeePeek.Contract.Dtos.UploadedPhotoDto> photos)

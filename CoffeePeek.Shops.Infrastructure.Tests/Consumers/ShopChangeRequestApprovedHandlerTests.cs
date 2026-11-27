@@ -183,20 +183,22 @@ public class ShopChangeRequestApprovedHandlerTests
         shop.BrewMethods.Should().ContainSingle(x => x.Id == method.Id);
     }
 
-    [Fact]
-    public async Task Handle_AppliesMenuItemsAndPhotos()
+    [Theory]
+    [InlineData("espresso")]
+    [InlineData("siphon")]
+    public async Task Handle_AppliesMenuItemsAndPhotos(string slug)
     {
         await using var db = CreateDbContext();
         var shop = CreateShop();
         var drink = CoffeeDrinkDefinition.CreateWithId(
-            Guid.NewGuid(), "espresso", "Эспрессо", "Espresso",
+            Guid.NewGuid(), slug, "Напиток", "Drink",
             DomainCoffeeDrinkCategory.Espresso, "", 1);
         db.AddRange(shop, drink);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await CreateHandler(db).Handle(Message(shop.Id, ShopChangeSection.Menu,
             new ShopChangePayloadDto(Menu: new(
-                [new UpdateShopMenuItemRequest("espresso", ContractAvailability.Present, 5)],
+                [new UpdateShopMenuItemRequest(slug, ContractAvailability.Present, 5)],
                 [],
                 [new UploadedPhotoDto("menu.jpg", "image/jpeg", "menus/new", 50)],
                 ExpectedInputRevision: 0))),
