@@ -90,6 +90,11 @@ jobs:
       - name: Test Cloudflare relay
         run: node --test deploy/cloudflare/coffeepeek-proxy.test.mjs
 
+      - name: Verify ordered host lifecycle
+        run: |
+          python3 -X utf8 -m unittest discover -s dev/deployment -p 'test_*.py' -v
+          systemd-analyze verify deploy/systemd/coffeepeek-stack.service
+
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
         with:
@@ -512,3 +517,11 @@ jobs:
               chmod +x scripts/*.sh
               exec bash scripts/ci-deploy.sh
             '\'''
+
+      - name: Install ordered host lifecycle
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          SSH_OPTS: "-o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=120"
+        run: |
+          ssh ${SSH_OPTS} "${VPS_USER}@${VPS_HOST}" 'bash /opt/coffeepeek/deploy/scripts/install-stack-service.sh'

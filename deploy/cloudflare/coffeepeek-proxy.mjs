@@ -50,15 +50,29 @@ export default {
     const ok =
       request.method === "POST" &&
       url.pathname.startsWith("/v1beta/models/") &&
-      url.pathname.includes(":generateContent");
+      /^\/v1beta\/models\/[A-Za-z0-9._-]+:generateContent$/.test(url.pathname);
     if (!ok) return new Response("Not found", { status: 404 });
 
-    const target =
-      "https://generativelanguage.googleapis.com" + url.pathname + url.search;
+    const upstreamPath = request.headers.get("x-coffeepeek-gemini-stream") === "1"
+      ? url.pathname.replace(":generateContent", ":streamGenerateContent")
+      : url.pathname;
+    const target = new URL("https://generativelanguage.googleapis.com" + upstreamPath + url.search);
+    if (upstreamPath !== url.pathname) target.searchParams.set("alt", "sse");
     const headers = new Headers();
     const contentType = request.headers.get("content-type");
     if (contentType) headers.set("content-type", contentType);
+    const apiKey = request.headers.get("x-goog-api-key");
+    if (apiKey) headers.set("x-goog-api-key", apiKey);
 
-    return fetch(target, { method: "POST", headers, body: request.body });
+    try {
+      // Preserve streaming bodies: awaiting response.text()/json() here recreates the proxy timeout.
+      const response = await fetch(target.href, { method: "POST", headers, body: request.body,
+        redirect: "manual", signal: request.signal });
+      if (response.status >= 300 && response.status < 400)
+        return new Response("Gemini upstream redirect refused", { status: 502 });
+      return response;
+    } catch {
+      return new Response("Gemini upstream unavailable", { status: 502 });
+    }
   },
 };

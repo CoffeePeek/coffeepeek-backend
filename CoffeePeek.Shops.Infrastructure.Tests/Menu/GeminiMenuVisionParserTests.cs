@@ -171,7 +171,67 @@ public sealed class GeminiMenuVisionParserTests
         Assert.Equal(1, attempts);
     }
 
-    private static string Completion(string reason, string content) => JsonSerializer.Serialize(new
+    [Theory]
+    [InlineData("STOP", true)]
+    [InlineData("MAX_TOKENS", false)]
+    [InlineData("SAFETY", false)]
+    [InlineData(null, false)]
+    public async Task StreamedCompletion_CombinesFragmentsAndRequiresFinalStop(string? reason, bool success)
+    {
+        var body = ": heartbeat\n\ndata: " + Completion(null, "{\"drinks\":[{\"rawName\":\"Lat") +
+            "\n\ndata: " + Completion(reason, "te\",\"price\":6,\"confidence\":null}]}") +
+            "\n\ndata: {\"usageMetadata\":{}}\n\n";
+        var attempts = 0;
+        var handler = new StubHandler((request, _) =>
+        {
+            attempts++;
+            Assert.Equal("1", Assert.Single(request.Headers.GetValues("x-coffeepeek-gemini-stream")));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent(body, System.Text.Encoding.UTF8, "text/event-stream") });
+        });
+        var result = await Create(handler).ParseAsync([new([1], "image/png")], TestContext.Current.CancellationToken);
+        if (success) Assert.Equal("Latte", Assert.Single(Assert.IsType<MenuVisionParsed>(result.Value).Drinks).RawName);
+        else Assert.IsType<MenuVisionFailure>(result.Value);
+        Assert.Equal(1, attempts);
+    }
+
+    [Fact]
+    public async Task InterruptedStream_IsNotReplayedOrAcceptedAsAnEmptyMenu()
+    {
+        var attempts = 0;
+        var handler = new StubHandler((_, _) =>
+        {
+            attempts++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("data: {\"candidates\":[", System.Text.Encoding.UTF8, "text/event-stream") });
+        });
+        var result = await Create(handler).ParseAsync([new([1], "image/png")], TestContext.Current.CancellationToken);
+        Assert.IsType<MenuVisionFailure>(result.Value);
+        Assert.Equal(1, attempts);
+    }
+
+    [Fact]
+    public async Task CallerCanCancelWhileAStreamIsWaitingForMoreChunks()
+    {
+        var pipe = new System.IO.Pipelines.Pipe();
+        var attempts = 0;
+        var handler = new StubHandler((_, _) =>
+        {
+            attempts++;
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(pipe.Reader.AsStream()) };
+            response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream");
+            return Task.FromResult(response);
+        });
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var pending = Create(handler).ParseAsync([new([1], "image/png")], cancellation.Token);
+        await pipe.Writer.WriteAsync(System.Text.Encoding.UTF8.GetBytes(": heartbeat\n\n"), cancellation.Token);
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        await pipe.Writer.CompleteAsync();
+        Assert.Equal(1, attempts);
+    }
+
+    private static string Completion(string? reason, string content) => JsonSerializer.Serialize(new
     {
         candidates = new[] { new { finishReason = reason, content = new { parts = new object[]
         {

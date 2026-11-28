@@ -3,7 +3,7 @@
 set -euo pipefail
 set +x
 requested_image_tag="${DEPLOY_IMAGE_TAG:-}"
-if [[ "${1:-}" != "" && "${1:-}" != "--images-prepared" ]]; then
+if [[ "${1:-}" != "" && "${1:-}" != "--images-prepared" && "${1:-}" != "--existing-images" ]]; then
   echo "Unsupported update argument" >&2
   exit 1
 fi
@@ -30,6 +30,13 @@ set -a
 source .env
 set +a
 
+if [[ "${1:-}" == "--existing-images" ]]; then
+  if [[ -n "$requested_image_tag" || ! "${IMAGE_TAG:-}" =~ ^sha-[0-9a-f]{40}$ ]]; then
+    echo "Host startup requires the last verified immutable IMAGE_TAG, without an override." >&2
+    exit 1
+  fi
+fi
+
 if [[ -n "${requested_image_tag}" && "${1:-}" != "--images-prepared" ]]; then
   python3 "${SCRIPT_DIR}/persist_image_tag.py" --check .env "${requested_image_tag}"
   export IMAGE_TAG="${requested_image_tag}"
@@ -42,7 +49,13 @@ if [[ "${USE_HTTPS:-1}" == "1" ]]; then
   COMPOSE+=(--profile https)
 fi
 
-if [[ "${1:-}" != "--images-prepared" ]]; then
+if [[ "${1:-}" == "--existing-images" ]]; then
+  # Boot must not depend on the registry or replace the last verified release.
+  existing_images="$("${COMPOSE[@]}" config --images)"
+  while IFS= read -r image; do
+    [[ -z "$image" ]] || docker image inspect "$image" >/dev/null
+  done <<< "$existing_images"
+elif [[ "${1:-}" != "--images-prepared" ]]; then
   bash "${SCRIPT_DIR}/prepare-images.sh"
 fi
 if [[ -n "${requested_image_tag}" ]]; then
