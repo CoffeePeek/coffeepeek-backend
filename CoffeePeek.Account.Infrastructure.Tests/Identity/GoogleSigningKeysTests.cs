@@ -15,8 +15,16 @@ namespace CoffeePeek.Account.Infrastructure.Tests.Identity;
 public sealed class GoogleSigningKeysTests : IDisposable
 {
     private readonly RSA rsa = RSA.Create(2048);
+    private readonly RSAParameters publicKey;
     private RsaSecurityKey Key => new(rsa) { KeyId = "google-test-key" };
     private readonly GoogleJsonWebSignature.ValidationSettings settings = new() { Audience = ["coffeepeek-test"] };
+
+    public GoogleSigningKeysTests()
+    {
+        // OpenSSL may generate the RSA key lazily. Keep fixture CPU work outside
+        // the production HTTP timeout that the fake download is meant to exercise.
+        publicKey = rsa.ExportParameters(false);
+    }
 
     [Theory]
     [InlineData("https://accounts.google.com")]
@@ -160,7 +168,7 @@ public sealed class GoogleSigningKeysTests : IDisposable
 
     private HttpResponseMessage KeysResponse(string? kid = null)
     {
-        var key = rsa.ExportParameters(false);
+        var key = publicKey;
         var json = JsonSerializer.Serialize(new { keys = new[] { new
         {
             kty = "RSA", kid = kid ?? Key.KeyId, use = "sig", alg = "RS256",
