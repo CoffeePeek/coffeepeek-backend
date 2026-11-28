@@ -354,6 +354,17 @@ exec "$target" "$@"
         self.assertFalse((state / "pending").exists())
 
     def test_actual_ci_ssh_snippet_transports_quoted_credentials_via_stdin_without_argv_exposure(self):
+        # Keep this transport test independent of the host's systemd/root installation,
+        # but verify activation runs after release completion, without registry secrets.
+        installer = self.deploy / "scripts" / "install-stack-service.sh"
+        installer.write_text('''#!/usr/bin/env bash
+set -euo pipefail
+test ! -e .release-state/pending
+test -z "${DOCKER_HUB_PASSWORD+x}"
+test -z "${DEPLOY_IMAGE_TAG+x}"
+flock -n .release-state/lock true
+touch "$PHOTO_TEST_HOST_LIFECYCLE_LOG"
+''', encoding="utf-8", newline="\n")
         workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
         snippet = textwrap.dedent(workflow.split("      - name: Deploy on VPS\n", 1)[1].split("        run: |\n", 1)[1])
         # Run the actual workflow shell, replacing only the VPS absolute filesystem location.
@@ -366,10 +377,12 @@ exec bash -c "${!#}"
 ''')
         environment = self.environment | {"VPS_USER": "test", "VPS_HOST": "unused.invalid", "SSH_OPTS": "",
             "DOCKER_HUB_PASSWORD": PRIVATE + "\nsecond line", "PHOTO_TEST_DEPLOY": self.deploy.as_posix(),
-            "PHOTO_TEST_SSH_LOG": (self.root / "ssh.log").as_posix()}
+            "PHOTO_TEST_SSH_LOG": (self.root / "ssh.log").as_posix(),
+            "PHOTO_TEST_HOST_LIFECYCLE_LOG": (self.root / "host-lifecycle.log").as_posix()}
         result = subprocess.run([BASH, script.as_posix()], cwd=self.root, env=environment,
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertTrue((self.root / "host-lifecycle.log").exists())
         self.assertNotIn(PRIVATE, (self.root / "ssh.log").read_text() + result.stdout + result.stderr)
         self.assertTrue(all(line.startswith("tag=" + TAG + "|") for line in self.events()))
 
