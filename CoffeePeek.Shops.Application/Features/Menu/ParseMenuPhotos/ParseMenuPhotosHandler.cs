@@ -130,7 +130,8 @@ public static class ParseMenuPhotosHandler
 
     private static Response<ParseMenuPhotosResponse> ReportFailure(string error, ILogger logger)
     {
-        logger.LogError("Menu vision parse failed: {Error}", error);
+        // The owning OCR consumer records one error with the job/shop identity.
+        logger.LogWarning("Menu vision parse failed: {Error}", error);
         return Response<ParseMenuPhotosResponse>.Success(Failed(error));
     }
 

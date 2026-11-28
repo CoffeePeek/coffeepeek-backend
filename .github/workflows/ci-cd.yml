@@ -90,6 +90,11 @@ jobs:
       - name: Test Cloudflare relay
         run: node --test deploy/cloudflare/coffeepeek-proxy.test.mjs
 
+      - name: Verify ordered host lifecycle
+        run: |
+          python3 -X utf8 -m unittest discover -s dev/deployment -p 'test_*.py' -v
+          systemd-analyze verify deploy/systemd/coffeepeek-stack.service
+
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
         with:
@@ -510,5 +515,8 @@ jobs:
               export DOCKER_HUB_USERNAME DOCKER_HUB_PASSWORD DEPLOY_IMAGE_TAG RECOVER_FAILED_RELEASE
               cd /opt/coffeepeek/deploy
               chmod +x scripts/*.sh
-              exec bash scripts/ci-deploy.sh
+              bash scripts/ci-deploy.sh
+              # The child has released its deployment lock before systemd starts the stack.
+              unset DOCKER_HUB_USERNAME DOCKER_HUB_PASSWORD DEPLOY_IMAGE_TAG RECOVER_FAILED_RELEASE
+              exec bash scripts/install-stack-service.sh
             '\'''

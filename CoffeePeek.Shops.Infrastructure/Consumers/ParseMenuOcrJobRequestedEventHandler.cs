@@ -59,6 +59,8 @@ public sealed class ParseMenuOcrJobRequestedEventHandler(
                 var parsed = await ParseMenuPhotosHandler.Handle(
                     new ParseMenuPhotosCommand(inputs), parser, drinks, downloader, priceOptions, logger, ct);
                 data = parsed.Data ?? new ParseMenuPhotosResponse(false, "Parse failed.", null, [], []);
+                if (!data.Success)
+                    logger.LogError("OCR job {JobId} failed: {Error}", message.JobId, data.Error);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {

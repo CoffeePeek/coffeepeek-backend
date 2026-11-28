@@ -58,24 +58,16 @@ public sealed class GeminiMenuVisionParser(IHttpClientFactory clients, IOptions<
             if (!response.IsSuccessStatusCode)
             {
                 var body = await response.Content.ReadAsStringAsync(requestToken);
-                logger.LogError("Gemini menu parse HTTP {StatusCode}", (int)response.StatusCode);
+                logger.LogWarning("Gemini menu parse HTTP {StatusCode}", (int)response.StatusCode);
                 return new MenuVisionFailure(body.Contains("location is not supported", StringComparison.OrdinalIgnoreCase)
                     ? "Gemini is unavailable from this server location. Configure a supported egress or trusted relay."
                     : $"Gemini HTTP {(int)response.StatusCode}.");
             }
 
-            using var completion = JsonDocument.Parse(await response.Content.ReadAsStringAsync(requestToken));
-            if (!completion.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
-                return new MenuVisionFailure("Gemini did not return a menu result.");
-            var candidate = candidates[0];
-            if (!candidate.TryGetProperty("finishReason", out var reason) || reason.GetString() != "STOP")
+            var content = await GeminiCompletionReader.ReadAsync(response.Content, requestToken);
+            if (content is null)
                 return new MenuVisionFailure("Gemini did not complete the menu result.");
-
-            var content = candidate.GetProperty("content").GetProperty("parts").EnumerateArray()
-                .Where(p => (!p.TryGetProperty("thought", out var thought) || thought.ValueKind != JsonValueKind.True) &&
-                    p.TryGetProperty("text", out _))
-                .Select(p => p.GetProperty("text").GetString());
-            using var parsed = JsonDocument.Parse(string.Concat(content));
+            using var parsed = JsonDocument.Parse(content);
             var drinks = new List<VisionDrinkLine>();
             foreach (var row in parsed.RootElement.GetProperty("drinks").EnumerateArray())
             {
@@ -98,7 +90,7 @@ public sealed class GeminiMenuVisionParser(IHttpClientFactory clients, IOptions<
         catch (Exception ex)
         {
             // Network exception messages and upstream bodies can contain the query credential.
-            logger.LogError("Gemini menu parse failed ({FailureType})", ex.GetType().Name);
+            logger.LogWarning("Gemini menu parse failed ({FailureType})", ex.GetType().Name);
             return new MenuVisionFailure($"Gemini request failed ({ex.GetType().Name}).");
         }
     }
@@ -110,9 +102,12 @@ public sealed class GeminiMenuVisionParser(IHttpClientFactory clients, IOptions<
         for (var attempt = 1; ; attempt++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(payload) };
+            // Existing relays can ignore this header and return ordinary JSON during rollout.
+            // The updated trusted relay streams Gemini chunks instead of waiting for the full generation.
+            request.Headers.Add("x-coffeepeek-gemini-stream", "1");
             if (!settings.UseApiKeyQueryParameter)
                 request.Headers.Add("x-goog-api-key", settings.ApiKey);
-            var response = await client.SendAsync(request, ct);
+            var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (attempt == maxAttempts || response.StatusCode is not
                 (HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable))
                 return response;

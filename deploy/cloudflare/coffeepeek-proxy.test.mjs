@@ -31,6 +31,46 @@ test("Gemini menu parsing keeps its URL, query and body", async (t) => {
   assert.equal(await response.text(), "gemini-response");
 });
 
+test("Gemini streaming opt-in forwards chunks without buffering and accepts header credentials", async (t) => {
+  let controller;
+  const stream = new ReadableStream({ start(value) { controller = value; } });
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/test-model:streamGenerateContent?alt=sse");
+    assert.equal(options.redirect, "manual");
+    assert.equal(options.headers.get("x-goog-api-key"), "fake-key");
+    assert.equal(options.headers.get("x-coffeepeek-gemini-stream"), null);
+    assert.equal(options.headers.get("authorization"), null);
+    return new Response(stream, { headers: { "content-type": "text/event-stream" } });
+  });
+  const response = await worker.fetch(new Request(`${origin}/v1beta/models/test-model:generateContent`, {
+    method: "POST", headers: { "content-type": "application/json", "x-coffeepeek-gemini-stream": "1",
+      "x-goog-api-key": "fake-key", authorization: "private" }, body: "{}",
+  }), {});
+  assert.equal(response.headers.get("content-type"), "text/event-stream");
+  const reader = response.body.getReader();
+  controller.enqueue(new TextEncoder().encode("data: first\n\n"));
+  assert.equal(new TextDecoder().decode((await reader.read()).value), "data: first\n\n");
+  controller.enqueue(new TextEncoder().encode("data: second\n\n"));
+  controller.close();
+  assert.equal(new TextDecoder().decode((await reader.read()).value), "data: second\n\n");
+});
+
+test("Gemini redirects and network failures do not expose credentials", async (t) => {
+  const req = () => new Request(`${origin}/v1beta/models/test-model:generateContent?key=fake-key`, {
+    method: "POST", body: "{}",
+  });
+  const upstream = t.mock.method(globalThis, "fetch", async () => new Response(null,
+    { status: 302, headers: { location: "https://untrusted.example?key=fake-key" } }));
+  const redirect = await worker.fetch(req(), {});
+  assert.equal(redirect.status, 502);
+  assert.equal(redirect.headers.get("location"), null);
+  assert.doesNotMatch(await redirect.text(), /fake-key/);
+  upstream.mock.mockImplementation(async () => { throw new Error("private URL ?key=fake-key"); });
+  const failed = await worker.fetch(req(), {});
+  assert.equal(failed.status, 502);
+  assert.doesNotMatch(await failed.text(), /fake-key/);
+});
+
 test("authenticated Telegram POST forwards only to the fixed Bot API endpoint", async (t) => {
   const upstream = t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url, `https://api.telegram.org/bot${token}/sendMessage`);
