@@ -11,13 +11,13 @@ TAG = re.compile(r"sha-[0-9a-f]{40}\Z")
 ASSIGNMENT = re.compile(rb"^[ \t]*(?:export[ \t]+)?IMAGE_TAG[ \t]*=")
 
 
-def assignment_indexes(lines):
+def assignment_indexes(lines, pattern=ASSIGNMENT):
     """Recognize assignments outside quoted multiline values; reject executable/ambiguous syntax."""
     quote = None
     continued = False
     matches = []
     for index, line in enumerate(lines):
-        candidate = quote is None and not continued and ASSIGNMENT.match(line)
+        candidate = quote is None and not continued and pattern.match(line)
         if candidate:
             matches.append(index)
         continued = False
