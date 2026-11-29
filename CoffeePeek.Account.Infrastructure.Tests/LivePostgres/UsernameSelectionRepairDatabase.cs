@@ -10,13 +10,15 @@ public sealed class UsernameSelectionRepairDatabase : AccountLiveDatabase
 
     protected override async Task SeedLegacyAsync(AccountDbContext db, CancellationToken ct)
     {
-        foreach (var name in new[] { "LegacyGoogle", "LegacyApple", "NewGoogle", "NewApple", "BoundaryGoogle" })
+        foreach (var name in new[] { "LegacyGoogle", "LegacyApple", "LateLegacyGoogle", "LateLegacyApple", "NewGoogle", "NewApple", "BoundaryGoogle" })
         {
             var provider = name.EndsWith("Apple", StringComparison.Ordinal) ? "AppleProvider" : "GoogleProvider";
-            var created = name.StartsWith("Legacy", StringComparison.Ordinal)
+            var created = name.StartsWith("LateLegacy", StringComparison.Ordinal)
+                ? new DateTime(2026, 11, 27, 13, 0, 0, DateTimeKind.Utc)
+                : name.StartsWith("Legacy", StringComparison.Ordinal)
                 ? new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc)
                 : name.StartsWith("Boundary", StringComparison.Ordinal)
-                    ? new DateTime(2026, 11, 27, 12, 49, 38, DateTimeKind.Utc)
+                    ? new DateTime(2026, 11, 27, 13, 48, 37, DateTimeKind.Utc)
                     : new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc);
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "Users"

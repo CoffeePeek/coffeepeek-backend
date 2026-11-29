@@ -22,6 +22,8 @@ public sealed class UsernameSelectionRepairMigrationTests : IClassFixture<Userna
         var rows = await db.Users.ToDictionaryAsync(u => u.Username.Value, TestContext.Current.CancellationToken);
         Assert.False(rows["LegacyGoogle"].UsernameSelectionRequired);
         Assert.False(rows["LegacyApple"].UsernameSelectionRequired);
+        Assert.False(rows["LateLegacyGoogle"].UsernameSelectionRequired);
+        Assert.False(rows["LateLegacyApple"].UsernameSelectionRequired);
         Assert.True(rows["NewGoogle"].UsernameSelectionRequired);
         Assert.True(rows["NewApple"].UsernameSelectionRequired);
         Assert.True(rows["BoundaryGoogle"].UsernameSelectionRequired);

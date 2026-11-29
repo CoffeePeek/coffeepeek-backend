@@ -11,13 +11,14 @@ public sealed class KeepUsernameSelectionForNewRegistrations : Migration
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         // Repair the legacy cohort affected by the original selection backfill.
-        // The cutoff is the introduction of that feature, never the deployment
-        // time of this repair: pending new registrations must remain pending.
+        // CI/CD run 46006140581 applied the original migration at this UTC time,
+        // with account writers already stopped. The migration file's earlier
+        // creation time is not the rollout boundary. Never use this repair's date.
         migrationBuilder.Sql("""
             UPDATE "Users"
             SET "UsernameSelectionRequired" = FALSE
             WHERE "UsernameSelectionRequired"
-              AND "CreatedAtUtc" < TIMESTAMPTZ '2026-11-27 12:49:38+00'
+              AND "CreatedAtUtc" < TIMESTAMPTZ '2026-11-27 13:48:37+00'
               AND lower("OAuthProvider") IN ('googleprovider', 'appleprovider', 'google', 'apple')
               AND coalesce("ProviderId", '') <> ''
               AND coalesce("PasswordHash", '') = ''
