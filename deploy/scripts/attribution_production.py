@@ -120,7 +120,10 @@ def restart():
 
 
 def capabilities():
-    with urllib.request.urlopen("http://127.0.0.1:8080/api/v1/attribution/capabilities", timeout=10) as response:
+    port = os.environ.get("GATEWAY_PORT") or "8080"
+    if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
+        raise ValueError("Invalid gateway port.")
+    with urllib.request.urlopen(f"http://127.0.0.1:{int(port)}/api/v1/attribution/capabilities", timeout=10) as response:
         return json.load(response)["data"]["analyticsEnabled"]
 
 

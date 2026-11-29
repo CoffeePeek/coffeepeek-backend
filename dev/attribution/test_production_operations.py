@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import os
 from pathlib import Path
 import sys
@@ -51,6 +52,27 @@ class ConfigurationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):
                 operator.atomic_write(Path(directory), b"anything")
+
+
+class CapabilitiesTests(unittest.TestCase):
+    def test_default_empty_and_configured_gateway_ports_reach_the_published_gateway(self):
+        for configured, expected in ((None, 8080), ("", 8080), ("15432", 15432)):
+            with self.subTest(port=configured), patch.dict(os.environ, {}, clear=True), \
+                 patch.object(operator.urllib.request, "urlopen") as urlopen:
+                if configured is not None:
+                    os.environ["GATEWAY_PORT"] = configured
+                urlopen.return_value.__enter__.return_value = io.BytesIO(b'{"data":{"analyticsEnabled":true}}')
+                self.assertTrue(operator.capabilities())
+                urlopen.assert_called_once_with(
+                    f"http://127.0.0.1:{expected}/api/v1/attribution/capabilities", timeout=10)
+
+    def test_invalid_gateway_ports_are_rejected_before_network_access(self):
+        for port in ("0", "65536", "-1", "8080/path", "example.com:80"):
+            with self.subTest(port=port), patch.dict(os.environ, {"GATEWAY_PORT": port}), \
+                 patch.object(operator.urllib.request, "urlopen") as urlopen:
+                with self.assertRaises(ValueError):
+                    operator.capabilities()
+                urlopen.assert_not_called()
 
 
 class RollbackTests(unittest.TestCase):
