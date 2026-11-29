@@ -10,6 +10,8 @@ using CoffeePeek.Moderation.Domain.Aggregates.ShopChangeRequestAggregate;
 using CoffeePeek.Moderation.Domain.Entities;
 using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Response;
+using CoffeePeek.Moderation.Application.Abstractions;
+using CoffeePeek.Shared.Kernel.Exceptions;
 using DomainSection = CoffeePeek.Moderation.Domain.Aggregates.ShopChangeRequestAggregate.ShopChangeSection;
 using DomainStatus = CoffeePeek.Moderation.Domain.Common.Enums.ModerationStatus;
 using ShopChangeSection = CoffeePeek.Contract.Enums.ShopChangeSection;
@@ -21,11 +23,19 @@ public static class CreateShopChangeRequestHandler
         CreateShopChangeRequestCommand command,
         IShopChangeRequestRepository repository,
         IUnitOfWork unitOfWork,
+        IMenuDrinkCatalog drinks,
         CancellationToken ct)
     {
         string json;
-        try { json = ShopChangeRequestPayload.Serialize(command.Section, command.Payload); }
-        catch (ArgumentException ex) { return (Response<ShopChangeRequestDto>.Error(HttpStatusCode.BadRequest, ex.Message), null); }
+        try
+        {
+            var definitions = command.Section == ShopChangeSection.Menu ? await drinks.GetActiveAsync(ct) : null;
+            json = ShopChangeRequestPayload.Serialize(command.Section, command.Payload, definitions);
+        }
+        catch (Exception ex) when (ex is ArgumentException or DomainException)
+        {
+            return (Response<ShopChangeRequestDto>.Error(HttpStatusCode.BadRequest, ex.Message), null);
+        }
 
         var request = ShopChangeRequest.Create(command.ShopId, command.UserId, (DomainSection)command.Section, json);
         repository.Add(request);

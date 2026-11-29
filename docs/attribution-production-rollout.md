@@ -1,10 +1,22 @@
 # Production rollout атрибуции
 
+## Текущий backend release — 29.11.2026
+
+План `deploy/attribution/rollout.json` оставлен в read-only `status` и привязан к фактически запущенному образу `sha-db7eaedd2162948d05385917375a2df8e23492fd`. Это исходный коммит, прошедший [полный PR CI](https://github.com/CoffeePeek/coffeepeek-backend/actions/runs/46159692050); #386 влит в `main` squash-коммитом `5aa8a9e5b236ee68fad8b18bd392132017622927`. Из-за недоступного автоматического CD релиз 29.11 выполнен штатными VPS-скриптами из проверенного исходного коммита. Поэтому production image имеет SHA `db7eaedd`, а не SHA squash-коммита.
+
+Повторная read-only проверка VPS 29.11.2026 подтвердила совпадение `IMAGE_TAG` и работающего Shops image, `healthy`, отсутствие pending deployment, collection/delivery/retention=true, EU ingestion host и настроенный токен без вывода его значения. Публичный `/api/v1/attribution/capabilities` вернул HTTP 200 и `analyticsEnabled=true`. Это проверка текущей конфигурации; подтверждение cloud ingestion по UUID ниже относится к 27.11.2026.
+
+Ветка оператора объединена с текущим `main`, включая исправления #384 и #386. Тесты оператора теперь запускаются также в основном `ci-cd.yml`, до разрешения merge/deploy. Обновление плана не включает сбор повторно и не создаёт analytics events.
+
+`expected_revision` всегда обозначает реально развёрнутый image, а не автоматически `main` или SHA текущего workflow. После следующего deployment оператор со старым планом должен остановиться на revision guard. Перед новой операцией нужно read-only сверить persisted/running image и явно обновить план либо передать проверенный `expected_revision` через manual dispatch. Текущий merge сам по себе не служит подтверждением доставки событий или состояния mobile releases.
+
+## История rollout 27.11.2026
+
 27.11.2026: владелец явно разрешил merge web #43, KMP #461 и Swift #12, запуск production и размещение ingestion token проекта PostHog Default 306763 в Vercel coffeepeek-client и сервере через GitHub secret POSTHOG_PROJECT_TOKEN. Значений ключей в репозитории нет.
 
 Оператор deploy/scripts/attribution_production.py меняет только четыре ATTRIBUTION/POSTHOG переменные. Проверяет точный IMAGE_TAG и работающий image, обе migrations, health и retention. Использует общий release lock и запрещает работу при pending deployment. Рестартует только Shops с существующим image, без pull/migrations/остановки остальных сервисов. При ошибке возвращает исходный .env и повторно запускает прежнюю конфигурацию. Резервная копия .env остаётся только на сервере в /var/lib/coffeepeek/attribution/backups с правами 0600; в журнал её содержимое не попадает.
 
-.github/workflows/attribution-production-operations.yml запускает версионированный план deploy/attribution/rollout.json из отдельной операционной ветки. По умолчанию preflight; enable/disable требуют явного изменения versioned operation либо manual dispatch с ожидаемой ревизией. Конфигурация передаётся через stdin закреплённого SSH, вне argv, затем временный файл удаляется. Actions закреплены по SHA. Status/preflight выполняют только bounded read-only SQL и возвращают counts, machine outcomes и UUID последних accepted; account IDs/payload/credentials не выдаются.
+.github/workflows/attribution-production-operations.yml запускает версионированный план deploy/attribution/rollout.json из отдельной операционной ветки. Текущий versioned operation — read-only status; manual dispatch по умолчанию предлагает preflight. Enable/disable требуют явного изменения versioned operation либо manual dispatch с ожидаемой ревизией. Конфигурация передаётся через stdin закреплённого SSH, вне argv, затем временный файл удаляется. Actions закреплены по SHA. Status/preflight выполняют только bounded read-only SQL и возвращают counts, machine outcomes и UUID последних accepted; account IDs/payload/credentials не выдаются.
 
 Проверка: 9 новых unit tests (quoted/multiline environment, duplicate assignments, unsafe token/host, idempotency/CRLF, atomic file handling и rollback), 17 существующих release-script tests. Изменение существующего parser ограничено необязательным assignment pattern; его прежнее поведение сохраняется.
 

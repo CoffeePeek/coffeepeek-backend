@@ -18,6 +18,12 @@ public static class OperationalLogNoise
         // consumers (for example a missing menu catalog entry) remain actionable errors.
         return (service, category, denial) switch
         {
+            ("shops", "CoffeePeek.Shops.Application.Features.Attribution.CreateShareAttributionCommand", _) =>
+                denial.GetType().FullName == "CoffeePeek.Shops.Application.Features.Attribution.AttributionException" &&
+                denial.StatusCode == 400 && denial.ErrorCode == "VALIDATION_FAILED" &&
+                denial.Message == "Invalid attribution request.",
+            ("shops", "CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedQuery", NotFoundException) =>
+                denial.Message is "Feed author not found." or "Feed filter not found.",
             ("account", "CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserCommand", DomainException) =>
                 denial.Message is "Username already exists" or "Email already exists" or
                     "Username can only contain letters, numbers, dots, and underscores, and must start with a letter.",

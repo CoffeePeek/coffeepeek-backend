@@ -3,6 +3,7 @@ using CoffeePeek.Contract.Dtos.CoffeeShop;
 using CoffeePeek.Contract.Dtos.Menu;
 using CoffeePeek.Contract.Events.Menu;
 using CoffeePeek.Moderation.Application.Features.Menu;
+using CoffeePeek.Moderation.Application.Abstractions;
 using CoffeePeek.Moderation.Domain.Aggregates;
 using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Exceptions;
@@ -19,6 +20,7 @@ public static class UpdateModerationShopMenuHandler
         IModerationShopRepository repository,
         IUnitOfWork unitOfWork,
         IMapper mapper,
+        IMenuDrinkCatalog drinks,
         CancellationToken ct)
     {
         var shop = await repository.GetByIdAsync(command.ShopId, ct);
@@ -28,7 +30,14 @@ public static class UpdateModerationShopMenuHandler
             return (Response<ModerationShopDto>.Error(System.Net.HttpStatusCode.BadRequest,
                 "Published menu update requires ExpectedInputRevision from the current published menu."), null);
 
-        shop.ReplaceMenuItems(MenuDraftMapper.ToDraftItems(command.Items), DateTime.UtcNow);
+        try
+        {
+            shop.ReplaceMenuItems(MenuDraftMapper.ToDraftItems(command.Items, await drinks.GetActiveAsync(ct)), DateTime.UtcNow);
+        }
+        catch (DomainException ex)
+        {
+            return (Response<ModerationShopDto>.Error(System.Net.HttpStatusCode.BadRequest, ex.Message), null);
+        }
 
         if (command.ApplySuggestedPriceRange && shop.Menu?.SuggestedPriceRange is { } range)
             shop.ApplySuggestedPriceRange((DomainPriceRange)range);

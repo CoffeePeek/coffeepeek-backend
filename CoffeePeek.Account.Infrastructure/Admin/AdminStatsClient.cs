@@ -88,6 +88,10 @@ public class AdminStatsClient(
             logger.LogWarning("Admin stats request to {BaseUrl} returned an invalid payload", baseUrl);
             return null;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Admin stats request to {BaseUrl} failed", baseUrl);
