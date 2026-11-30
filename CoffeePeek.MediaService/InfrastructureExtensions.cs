@@ -77,6 +77,10 @@ public static class InfrastructureExtensions
         services.AddScoped<ClaimShopPhotosHandler>();
         services.AddScoped<ClaimShelfBagPhotoHandler>();
         services.AddScoped<ClaimCollectionCoverHandler>();
+        services.AddScoped<ClaimEditorialCollectionCoverHandler>();
+        services.AddScoped<EditorialCoverObjects>();
+        services.AddScoped<EditorialCoverCleanup>();
+        services.AddHostedService<EditorialCoverCleanupWorker>();
         services.AddScoped<ConfirmAvatarUploadHandler>();
         services.AddScoped<CollectionCoverCleanup>();
         services.AddHostedService<CollectionCoverCleanupWorker>();
@@ -98,6 +102,14 @@ public static class InfrastructureExtensions
         services.AddScoped<PhotoBackfillInspector>();
         services.AddScoped<PhotoBackfillRuns>();
         services.AddServiceDiscovery();
+        services.AddHttpClient<IEditorialCoverReferenceLookup, EditorialCoverReferenceLookup>(http =>
+            {
+                http.BaseAddress = new Uri($"http://{AppResources.ShopsService}");
+                http.Timeout = TimeSpan.FromSeconds(20);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers()
+            .AddServiceDiscovery();
         services.AddHttpClient<ICollectionCoverReferenceLookup, CollectionCoverReferenceLookup>(http =>
             {
                 http.BaseAddress = new Uri($"http://{AppResources.ShopsService}");

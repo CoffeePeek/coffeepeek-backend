@@ -13,6 +13,10 @@ public interface IStorageService
         CancellationToken ct = default,
         string? keyPrefix = null);
 
+    /// <summary>Refreshes a pending editorial reservation's fixed private upload key.</summary>
+    Task<PresignedPhotoMetaData> GetEditorialCoverUploadUrlAsync(Guid photoId, string contentType,
+        CancellationToken ct = default);
+
     Task MarkAsTemporary(string storageKey, BucketType bucketType, CancellationToken ct = default);
 
     Task MarkAsPermanent(string storageKey, BucketType bucketType, CancellationToken ct = default);

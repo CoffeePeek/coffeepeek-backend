@@ -39,6 +39,11 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeImportRun> CoffeeImportRuns => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeImportRun>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.RoasterTagAggregate.RoasterTag> RoasterTags => Set<CoffeePeek.Shops.Domain.Aggregates.RoasterTagAggregate.RoasterTag>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.RoasterTagAggregate.RoasterTagAssignment> RoasterTagAssignments => Set<CoffeePeek.Shops.Domain.Aggregates.RoasterTagAggregate.RoasterTagAssignment>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection> EditorialCollections => Set<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevision> EditorialCollectionRevisions => Set<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevision>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevisionItem> EditorialCollectionRevisionItems => Set<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevisionItem>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionAudit> EditorialCollectionAudits => Set<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionAudit>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionOperation> EditorialCollectionOperations => Set<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionOperation>();
     public bool PublicAddressesEnabled => addressOptions?.Value.Enabled == true;
 
 
@@ -234,6 +239,11 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.ApplyConfiguration(new EditorialCollectionConfiguration());
+        modelBuilder.ApplyConfiguration(new EditorialCollectionRevisionConfiguration());
+        modelBuilder.ApplyConfiguration(new EditorialCollectionRevisionItemConfiguration());
+        modelBuilder.ApplyConfiguration(new EditorialCollectionAuditConfiguration());
+        modelBuilder.ApplyConfiguration(new EditorialCollectionOperationConfiguration());
         CoffeeCatalogConfiguration.Configure(modelBuilder);
         AttributionModelConfiguration.Configure(modelBuilder);
         modelBuilder.ApplyConfiguration(new FavoriteCollectionConfiguration());

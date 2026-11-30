@@ -36,6 +36,12 @@ public class PhotoMetadata
     /// <summary>Discovery-owned collection cover; always stored privately and served through an access gate.</summary>
     public Guid? CollectionId { get; set; }
     public DateTime? CollectionCoverValidatedAtUtc { get; set; }
+    /// <summary>Upload authorization only; the editorial collection owns the object, without an account FK.</summary>
+    public Guid? EditorialUploadedById { get; set; }
+    [MaxLength(255)]
+    public string? EditorialCropJson { get; set; }
+    [MaxLength(100)]
+    public string? EditorialSourceContentType { get; set; }
     public Guid? ShopAttachmentId { get; set; }
     public ShopPhotoAttachmentKind? ShopAttachmentKind { get; set; }
     public DateTime? ClaimedAtUtc { get; set; }

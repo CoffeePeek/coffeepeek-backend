@@ -25,6 +25,7 @@ public class CrossModuleWriteTests
                          ns.StartsWith("CoffeePeek.Shops.Persistance.Menu.", StringComparison.Ordinal) ||
                          ns.StartsWith("CoffeePeek.Shops.Persistance.CoffeeCatalog", StringComparison.Ordinal) ||
                          ns.StartsWith("CoffeePeek.Shops.Persistance.Discovery", StringComparison.Ordinal) ||
+                         ns.StartsWith("CoffeePeek.Shops.Persistance.EditorialCollections", StringComparison.Ordinal) ||
                          ns.StartsWith("CoffeePeek.Shops.Persistance.Shelf", StringComparison.Ordinal) ||
                          ns.StartsWith("CoffeePeek.Shops.Persistance.PublicAddresses", StringComparison.Ordinal))))
             .Where(call => IsCrossModuleWrite(call.Caller, call.Callee))
@@ -110,7 +111,8 @@ public class CrossModuleWriteTests
         if (name.Contains(".CheckInAggregate.", StringComparison.Ordinal) ||
             name.Contains(".ReviewAggregate.", StringComparison.Ordinal))
             return "Community";
-        if (name.Contains(".DiscoveryAggregate.", StringComparison.Ordinal))
+        if (name.Contains(".DiscoveryAggregate.", StringComparison.Ordinal) ||
+            name.Contains(".EditorialCollectionAggregate.", StringComparison.Ordinal))
             return "Discovery";
         if (name.Contains(".ShelfAggregate.", StringComparison.Ordinal))
             return "Shelf";
@@ -156,6 +158,8 @@ public class CrossModuleWriteTests
             name.Contains(".Persistance.Repositories.RoasterRepository", StringComparison.Ordinal))
             return "CoffeeCatalog";
         if (name.Contains(".Features.Discovery.", StringComparison.Ordinal) ||
+            name.Contains(".Features.EditorialCollections.", StringComparison.Ordinal) ||
+            name.Contains(".Persistance.EditorialCollections.", StringComparison.Ordinal) ||
             name.Contains(".Persistance.Discovery.", StringComparison.Ordinal))
             return "Discovery";
         if (name.Contains(".Features.Shelf.", StringComparison.Ordinal) ||

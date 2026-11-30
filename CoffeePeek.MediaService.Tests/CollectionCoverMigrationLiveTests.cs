@@ -53,7 +53,8 @@ public sealed class CollectionCoverMigrationLiveTests
     }
 
     private static Task<string> HistoricalAsync(MediaDbContext db, Guid id) => db.Database.SqlQuery<string>($"""
-        SELECT (to_jsonb(p)-'CollectionId'-'CollectionCoverValidatedAtUtc')::text AS "Value"
+        SELECT (to_jsonb(p)-'CollectionId'-'CollectionCoverValidatedAtUtc'
+            -'EditorialUploadedById'-'EditorialCropJson'-'EditorialSourceContentType')::text AS "Value"
         FROM "Photos" p WHERE p."Id"={id}
         """).SingleAsync(Ct);
 }

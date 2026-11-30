@@ -19,7 +19,8 @@ public class DeletePhotoHandler(
         await photoRepository.LockPhotoForTransactionAsync(message.PhotoId, ct);
         var photo = await photoRepository.GetByIdAsync(message.PhotoId, ct);
 
-        if (photo == null) return;
+        // Account/personal-photo deletion cannot remove service-owned editorial revision assets.
+        if (photo == null || photo.OwnerType == OwnerType.EditorialCollection) return;
         await variants.CancelPhotoAsync(photo.Id, ct);
         if (photo.Status == PhotoStatus.Deleted) return;
 

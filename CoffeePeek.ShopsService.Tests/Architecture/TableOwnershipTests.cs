@@ -29,7 +29,13 @@ public class TableOwnershipTests
                 "CoffeeProducts", "CoffeeProductCountries", "CoffeeProductSources",
                 "CoffeeProductPhotos", "CoffeeVariants", "CoffeeImportRuns", "CoffeeFilterValues", "Countries"
             ],
-            ["Discovery"] = ["DiscoveryFavorites", "FavoriteCollections", "FavoriteCollectionItems", "SavedCollections", "SavedCollectionItems", "SavedCollectionPreferences", "SavedCollectionCoverUses"],
+            ["Discovery"] =
+            [
+                "DiscoveryFavorites", "FavoriteCollections", "FavoriteCollectionItems",
+                "SavedCollections", "SavedCollectionItems", "SavedCollectionPreferences", "SavedCollectionCoverUses",
+                "EditorialCollections", "EditorialCollectionRevisions", "EditorialCollectionRevisionItems",
+                "EditorialCollectionAudits", "EditorialCollectionOperations"
+            ],
             ["Shelf"] = ["ShelfBags", "ShelfProfilePreferences"],
             ["Attribution"] = ["AcquisitionPublishers", "AcquisitionCampaigns", "AcquisitionLinks", "AcquisitionShares", "AttributionObservers", "AttributionClicks", "AttributionTouches", "AttributionInstallations", "AccountAttributions", "AttributionConversionSnapshots", "AttributionOutbox", "AttributionIdempotency", "AttributionAudit"],
             ["AppDistribution"] =

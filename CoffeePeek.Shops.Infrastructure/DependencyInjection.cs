@@ -114,6 +114,7 @@ public static class DependencyInjection
         services.AddScoped<OwnershipEvidenceClient>();
         services.AddScoped<CoffeePeek.Shops.Application.Features.Ownership.IOwnershipEvidencePhotos, OwnershipEvidenceClient>();
         services.AddScoped<MediaShelfBagPhotoClient>();
+        services.AddScoped<CoffeePeek.Shops.Application.Features.EditorialCollections.IEditorialCollectionCoverStore, MediaEditorialCollectionCoverClient>();
         services.AddScoped<MediaCollectionCoverClient>();
         services.AddScoped<CoffeePeek.Shops.Application.Features.Discovery.ICollectionCoverStore, MediaCollectionCoverClient>();
         services.AddScoped<CoffeePeek.Shops.Application.Features.Shelf.IShelfBagPhotoStore, MediaShelfBagPhotoClient>();

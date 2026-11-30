@@ -42,6 +42,9 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
             entity.HasIndex(p => p.OwnershipClaimId);
             entity.Property(p => p.ShelfBagId);
             entity.Property(p => p.CollectionId);
+            entity.Property(p => p.EditorialUploadedById);
+            entity.Property(p => p.EditorialCropJson).HasMaxLength(255);
+            entity.Property(p => p.EditorialSourceContentType).HasMaxLength(100);
             entity.Property(p => p.ShopAttachmentId);
             entity.Property(p => p.ShopAttachmentKind).HasConversion<string>().HasMaxLength(20);
             entity.Property(p => p.ClaimedAtUtc);
