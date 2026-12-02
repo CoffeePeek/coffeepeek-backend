@@ -4,6 +4,8 @@ namespace CoffeePeek.Contract.Dtos.CheckIns;
 
 public sealed record HomeCheckInDto
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? PhotoEditsApplied { get; init; }
     public CoffeePeek.Contract.Enums.CheckInVisibility Visibility { get; init; }
     public CoffeePeek.Contract.Enums.CheckInModerationState ModerationState { get; init; }
     public int ContentRevision { get; init; }

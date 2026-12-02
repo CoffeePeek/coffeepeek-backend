@@ -4,6 +4,8 @@ namespace CoffeePeek.Contract.Dtos.CheckIns;
 
 public record UnifiedCheckInDto
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? PhotoEditsApplied { get; init; }
     public CheckInKind Kind { get; init; }
     public HomeCheckInDetailsDto? Home { get; init; }
     public Guid Id { get; init; }

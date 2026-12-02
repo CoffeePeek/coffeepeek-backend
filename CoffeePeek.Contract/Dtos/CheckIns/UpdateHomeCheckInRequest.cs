@@ -25,4 +25,8 @@ public sealed record UpdateHomeCheckInRequest
     public int? TasteScore { get; init; }
     public string? DrinkSlug { get; init; }
     public string? CustomDrinkName { get; init; }
+    /// <summary>Null preserves the album; an explicit ordered list replaces it (empty clears it).</summary>
+    public CheckInPhotoEditDto[]? PhotoEdits { get; init; }
+    /// <summary>Required with PhotoEdits; rejects editing an album from an outdated check-in snapshot.</summary>
+    public int? PhotoRevision { get; init; }
 }

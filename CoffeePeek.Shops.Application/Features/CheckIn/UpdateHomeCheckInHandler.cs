@@ -24,6 +24,7 @@ public static class UpdateHomeCheckInHandler
             throw new NotFoundException("Home check-in not found.");
 
         var request = command.Request;
+        CheckInGalleryEdit.Validate(checkIn, request.PhotoEdits, request.PhotoRevision);
         var (preparedAtUtc, preparedOn) = HomeCheckInInput.ParseTime(request.PreparedAt, request.PreparedOn);
         var bean = await HomeCheckInInput.ResolveUpdateBeanAsync(command.UserId, request.CoffeeProductId,
             request.CoffeeProductSlug, request.CustomBeanName, request.ShelfBagId, checkIn, repository, ct);
@@ -39,6 +40,7 @@ public static class UpdateHomeCheckInHandler
         var shownCard = keepCard || !request.ShowShelfBag ? null
             : await AttachBagCardAsync(checkIn, bean, repository, photos, ct);
         checkIn.SetDrink(drink);
+        await CheckInGalleryEdit.ApplyAsync(checkIn, request.PhotoEdits, repository, photos, bus, ct);
         if (hiddenCard is { } hidden)
             await bus.PublishAsync(new CheckInPhotoDetachedEvent(checkIn.UserId, checkIn.Id, hidden, DateTime.UtcNow));
         if (shownCard != null)
@@ -47,7 +49,7 @@ public static class UpdateHomeCheckInHandler
             await bus.PublishAsync(CheckInMapping.ModerationRequest(checkIn));
         await bus.PublishAsync(new CheckInCacheInvalidationRequested(checkIn.Id, null, checkIn.UserId));
         await unitOfWork.SaveChangesAsync(ct);
-        return Response<HomeCheckInDto>.Success(HomeCheckInMapping.ToDto(checkIn));
+        return Response<HomeCheckInDto>.Success(HomeCheckInMapping.ToDto(checkIn) with { PhotoEditsApplied = request.PhotoEdits != null ? true : null });
     }
 
     /// <summary>A kept bag link is not looked up during bean resolution, so its current card is read here.</summary>
