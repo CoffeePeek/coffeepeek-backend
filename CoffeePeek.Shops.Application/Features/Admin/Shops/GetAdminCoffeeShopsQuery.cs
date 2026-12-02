@@ -1,4 +1,5 @@
 using DomainCoffeeShopStatus = CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShopStatus;
+using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 
 namespace CoffeePeek.Shops.Application.Features.Admin.Shops;
 
@@ -7,4 +8,5 @@ public record GetAdminCoffeeShopsQuery(
     int PageSize = 20,
     string? Search = null,
     DomainCoffeeShopStatus? Status = null,
-    bool? ImportedFromFile = null);
+    bool? ImportedFromFile = null,
+    AdminCoffeeShopListOptions? Options = null);

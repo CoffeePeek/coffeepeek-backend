@@ -14,6 +14,7 @@ public partial class MapsterConfiguration
     private static void ConfigureModerationShop(TypeAdapterConfig config, MediaPublicUrlOptions mediaOptions)
     {
         config.NewConfig<ModerationShop, ModerationShopDto>()
+            .Map(dest => dest.CreatedAtUtc, src => src.CreatedAtUtc)
             .Map(dest => dest.Address, src => src.Location == null ? null : src.Location.Address)
             .Map(dest => dest.AddressIsValidated, src => src.Location != null && src.Location.IsAddressValidated)
             .Map(dest => dest.Type, src => src.CoffeeFocus == null

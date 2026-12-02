@@ -8,7 +8,8 @@ public interface IAdminCoffeeShopQueryRepository
         string? search,
         CoffeeShopStatus? status,
         CancellationToken ct = default,
-        bool? importedFromFile = null);
+        bool? importedFromFile = null,
+        AdminCoffeeShopListOptions? options = null);
 
     Task<IReadOnlyList<CoffeeShop>> GetByOwnerUserIdAsync(Guid ownerUserId, CancellationToken ct = default);
 }

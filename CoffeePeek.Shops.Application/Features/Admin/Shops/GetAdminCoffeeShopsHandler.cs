@@ -17,7 +17,7 @@ public static class GetAdminCoffeeShopsHandler
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
 
         var (items, totalCount) = await repository.GetPagedAsync(
-            page, pageSize, query.Search, query.Status, ct, query.ImportedFromFile);
+            page, pageSize, query.Search, query.Status, ct, query.ImportedFromFile, query.Options);
 
         var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
         var media = mediaOptions.Value;

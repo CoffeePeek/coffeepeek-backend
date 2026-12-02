@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CoffeeShop.Moderation.Persistence.Repositories;
 
-public class QueryModerationShopRepository(ModerationDbContext dbContext) : IQueryModerationShopRepository
+public partial class QueryModerationShopRepository(ModerationDbContext dbContext) : IQueryModerationShopRepository
 {
     private readonly DbSet<ModerationShop> _repository = dbContext.ModerationShops;
 
@@ -23,9 +23,11 @@ public class QueryModerationShopRepository(ModerationDbContext dbContext) : IQue
         string? search,
         CoffeeFocus? coffeeFocus,
         Guid? userId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        ModerationShopListOptions? options = null)
     {
-        var query = BuildReviewQuery();
+        options ??= new();
+        var query = _repository.AsNoTracking();
 
         if (status.HasValue)
             query = query.Where(s => s.ModerationStatus == status.Value);
@@ -38,21 +40,31 @@ public class QueryModerationShopRepository(ModerationDbContext dbContext) : IQue
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = ImportCandidateTextSearch.ToILikeContainsPattern(search);
+            var term = ImportCandidateTextSearch.ToILikeContainsPattern(search.ToLowerInvariant().Replace('ё', 'е'));
             query = query.Where(s =>
-                EF.Functions.ILike(s.Name, term, "\\") ||
-                (s.Location != null && EF.Functions.ILike(s.Location.Address, term, "\\")));
+                EF.Functions.ILike(s.Name.ToLower().Replace("ё", "е"), term, "\\") ||
+                (s.Location != null && EF.Functions.ILike(s.Location.Address.ToLower().Replace("ё", "е"), term, "\\")));
         }
 
-        var totalCount = await query.CountAsync(ct);
+        query = FilterShops(query, options, DateTime.UtcNow);
+        var rows = ProjectRows(query, options);
+        if (options.MinCompleteness.HasValue)
+            rows = rows.Where(r => r.Completeness >= options.MinCompleteness.Value);
+        if (options.RadiusKm.HasValue)
+            rows = rows.Where(r => r.Distance.HasValue && r.Distance <= (double)options.RadiusKm.Value * 1000);
+
+        var totalCount = await rows.CountAsync(ct);
         var offset = ((long)page - 1) * pageSize;
         if (offset >= totalCount) return ([], totalCount);
-        var items = await query
-            .OrderByDescending(s => s.CreatedAtUtc)
-            .ThenBy(s => s.Id)
+        // Select the globally ordered page before loading the review collections.
+        var ids = await OrderRows(rows, options)
+            .ThenBy(r => r.Shop.Id)
             .Skip((int)Math.Max(0, offset))
             .Take(pageSize)
-            .ToListAsync(ct);
+            .Select(r => r.Shop.Id)
+            .ToArrayAsync(ct);
+        var loaded = await BuildReviewQuery().Where(s => ids.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
+        var items = ids.Where(loaded.ContainsKey).Select(id => loaded[id]).ToArray();
 
         return (items, totalCount);
     }

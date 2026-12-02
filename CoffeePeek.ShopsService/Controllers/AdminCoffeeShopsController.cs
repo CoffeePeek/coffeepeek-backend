@@ -13,7 +13,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
-using DomainCoffeeShopStatus = CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShopStatus;
 
 namespace CoffeePeek.ShopsService.Controllers;
 
@@ -28,14 +27,13 @@ public class AdminCoffeeShopsController(IMessageBus bus, IUserContext userContex
     [HttpGet]
     [ProducesResponseType<Response<GetAdminCoffeeShopsResponse>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetShops(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        [FromQuery] string? search = null,
-        [FromQuery] DomainCoffeeShopStatus? status = null,
-        [FromQuery] bool? importedFromFile = null,
+        [FromQuery] AdminCoffeeShopListRequest request,
         CancellationToken ct = default)
     {
-        var query = new GetAdminCoffeeShopsQuery(page, pageSize, search, status, importedFromFile);
+        var userId = userContext.GetUserId();
+        if ((request.FavoritesOnly || request.VisitedOnly) && userId is null) return Unauthorized();
+        var query = new GetAdminCoffeeShopsQuery(request.Page, request.PageSize, request.Search,
+            request.Status, request.ImportedFromFile, request.ToOptions(userId));
         var response = await bus.InvokeAsync<Response<GetAdminCoffeeShopsResponse>>(query, ct);
 
         if (response.IsSuccess && response.Data is not null)

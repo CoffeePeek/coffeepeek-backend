@@ -34,7 +34,7 @@ public class MyModerationSubmissionsHandlersTests
         var repo = new Mock<IQueryModerationShopRepository>();
         repo.Setup(r => r.GetPagedForReviewAsync(
                 It.IsAny<int>(), It.IsAny<int>(), It.IsAny<DomainModerationStatus?>(), It.IsAny<string?>(),
-                It.IsAny<CoffeeFocus?>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<CoffeeFocus?>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>(), It.IsAny<ModerationShopListOptions>()))
             .ReturnsAsync(((IReadOnlyList<ModerationShop>)[], total));
         return repo;
     }
@@ -49,7 +49,7 @@ public class MyModerationSubmissionsHandlersTests
             new GetAllModerationShopsQuery(UserId: userId), repo.Object, _mapper.Object, _ct);
 
         repo.Verify(r => r.GetPagedForReviewAsync(
-            1, 20, null, null, null, userId, It.IsAny<CancellationToken>()), Times.Once);
+            1, 20, null, null, null, userId, It.IsAny<CancellationToken>(), It.IsAny<ModerationShopListOptions>()), Times.Once);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class MyModerationSubmissionsHandlersTests
         await GetAllModerationShopsHandler.Handle(new GetAllModerationShopsQuery(), repo.Object, _mapper.Object, _ct);
 
         repo.Verify(r => r.GetPagedForReviewAsync(
-            1, 20, null, null, null, null, It.IsAny<CancellationToken>()), Times.Once);
+            1, 20, null, null, null, null, It.IsAny<CancellationToken>(), It.IsAny<ModerationShopListOptions>()), Times.Once);
     }
 
     [Fact]
