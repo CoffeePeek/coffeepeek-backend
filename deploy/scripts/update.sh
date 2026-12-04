@@ -97,14 +97,20 @@ wait_for_backend() {
   return 1
 }
 
-# Run the current mounted provisioning script even when the one-shot container already completed.
-echo "==> Provisioning private photo storage and the read-only reader..."
-"${COMPOSE[@]}" up -d --no-recreate minio
+# Retained MinIO stays stopped in S3 mode, including host startup and later deployments.
+if [[ "${STORAGE_PROVIDER:-minio}" == "minio" ]]; then
+  echo "==> Starting local photo storage..."
+  "${COMPOSE[@]}" up -d --no-recreate minio
+fi
 "${COMPOSE[@]}" up -d --no-recreate --wait --wait-timeout 120 postgres redis rabbitmq
 if [[ "${1:-}" != "--images-prepared" ]]; then
   bash "${SCRIPT_DIR}/prepare-wolverine-storage.sh" --verify-only
 fi
-"${COMPOSE[@]}" run --rm --no-deps --pull never minio-init
+# Run current provisioning only for the active local provider.
+if [[ "${STORAGE_PROVIDER:-minio}" == "minio" ]]; then
+  echo "==> Provisioning private photo storage and the read-only reader..."
+  "${COMPOSE[@]}" run --rm --no-deps --pull never minio-init
+fi
 "${COMPOSE[@]}" up -d --no-deps checkin-renderer
 
 # Start one backend at a time to avoid simultaneous initialization spikes.

@@ -5,6 +5,26 @@ Production switched to hoster S3 on 2026-12-04. Acceptance completed at
 original MinIO container, image, credentials and volume remain unchanged for
 recovery. The isolated verification sections below record earlier stages.
 
+## Retained MinIO stopped
+
+On 2026-12-04 at 16:43 UTC (19:43 Europe/Minsk), the retained MinIO server was
+stopped and its Docker restart policy changed to `no`. Its existing container,
+image, credentials and `coffeepeek_minio_data` volume were preserved. Docker
+reported 215.3 MiB memory use immediately before stopping. The retained photo copy
+still occupies disk space; it is not continuously synchronized after the cutover.
+
+S3-mode CI deployment and host-startup scripts now skip starting or provisioning
+MinIO. Default and explicit MinIO mode continue to start it for a reviewed rollback.
+The manual initial `deploy.sh` bootstrap is a separate operator action and still
+starts the full local stack. Do not invoke that bootstrap merely to restart the
+S3 production deployment; use the supported update/CI lifecycle.
+
+Stopping MinIO does not change rollback reconciliation requirements below. Explicitly
+start the retained server when needed for a reviewed rollback, after pausing writers
+and draining direct S3 uploads; preserve its volume and reconcile current S3 data
+before selecting MinIO again. Stop/runtime/health proofs are retained privately at
+`/var/lib/coffeepeek/s3-migration/20261204-minio-stopped/`.
+
 ## Completed production cutover
 
 - Immutable application release: `sha-e9724221205d12f09ba07d1ca90d8316f780e8fc`.
