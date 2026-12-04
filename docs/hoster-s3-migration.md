@@ -1,8 +1,50 @@
-# Hoster S3 migration: isolated verification
+# Hoster S3 migration
 
-Status as of 2026-12-04: storage compatibility verified in a separate test bucket;
-production still uses the existing MinIO deployment. No production bucket,
-database record, image URL, DNS record or deployment setting was changed.
+Production switched to hoster S3 on 2026-12-04. Acceptance completed at
+16:04 UTC (19:04 Europe/Minsk); normal public reads and writes are open. The
+original MinIO container, image, credentials and volume remain unchanged for
+recovery. The isolated verification sections below record earlier stages.
+
+## Completed production cutover
+
+- Immutable application release: `sha-e9724221205d12f09ba07d1ca90d8316f780e8fc`.
+- Four existing bucket names and public/protected URL shapes were preserved.
+- Final reconciliation with application writers stopped: 4,618 objects,
+  2,144,973,083 bytes, zero missing/extra keys, size conflicts or metadata drift.
+  The two delta passes copied 23 files created after the initial 4,595-object copy.
+  Prior full SHA-256 proofs were reused only for unchanged exact identities;
+  every newly copied payload was independently verified.
+- Twelve historical image resources passed full SHA-256 checks through actual
+  Caddy with CDN bypass and through the public endpoints. Twelve negative-access
+  checks passed, including private originals and variants.
+- The real production Gateway/Media/Shops/RabbitMQ flow passed a fresh synthetic
+  browser PUT from `https://coffeepeek.by`, original read and all six decoded
+  WebP/JPEG variants, owner access and anonymous/foreign-user denial. Reservation,
+  verification and API cleanup passed 2, 44 and 5 checks respectively.
+- Synthetic original and HOME record were removed through normal APIs; all six
+  individually verified synthetic variant objects were then removed. The exact
+  artifact cleanup passed 76 checks and made no SQL writes or unrelated-key edits.
+- All five application services were healthy. The temporary public write gate was
+  removed and its probes returned normal HTTP 404 rather than maintenance 503.
+  The release operation marker was cleared only after all acceptance proofs passed.
+- Four pre-switch database dumps were retained. All four passed an actual isolated
+  PostgreSQL 17.11 restore rehearsal. The original temporary rehearsal report was
+  lost when local `/tmp` was cleared; the exact historical tool-output summary was
+  recovered and is explicitly marked as historical evidence.
+
+Protected operator evidence and rollback instructions are retained on the VPS at
+`/var/lib/coffeepeek/s3-migration/20261204-cutover/`. The directory contains the
+complete `pre-switch.env`, database archives, final-delta and policy manifests,
+read/lifecycle/cleanup proofs, `acceptance-verified.marker`, `cutover-summary.json`
+and `ROLLBACK.md`. Credentials and signed upload URLs are never stored in this repo.
+
+MinIO is a pre-cutover recovery source, not a continuously updated replica. Any
+rollback after S3 accepts writes must pause writers, drain already-issued direct
+hoster PUT URLs (currently valid for 600 seconds) and in-flight requests, reconcile
+new/deleted objects, privacy, metadata and tags against current database references,
+and restore a complete coherent MinIO environment. An endpoint-only rollback can
+strand new photos or resurrect deleted public objects. Offsite Restic remains
+unconfigured; this cutover did not provision a paid backup service.
 
 ## Verified endpoint and scope
 
