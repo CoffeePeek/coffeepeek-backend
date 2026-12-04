@@ -53,8 +53,8 @@ x-gateway-auth-env: &gateway-auth-env
 x-media-public-env: &media-public-env
   MediaPublicUrlOptions__PublicEndpoint: ${MEDIA_PUBLIC_URL:-}
   MediaPublicUrlOptions__ImageProxyEndpoint: ${IMAGE_PROXY_URL:-}
-  MediaPublicUrlOptions__ShopBucketName: coffeepeek.shops
-  MediaPublicUrlOptions__AvatarBucketName: coffeepeek.avatars
+  MediaPublicUrlOptions__ShopBucketName: ${S3_SHOP_BUCKET:-coffeepeek.shops}
+  MediaPublicUrlOptions__AvatarBucketName: ${S3_AVATAR_BUCKET:-coffeepeek.avatars}
 
 # Aspire resource names (coffeepeek-*) default to port 80. Compose services listen on 8080
 # under short names (media, shops, …). HttpClients use AddServiceDiscovery() and resolve
@@ -159,6 +159,8 @@ services:
     volumes:
       - ./minio:/provision:ro
     environment:
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-minio}
+      MINIO_PROVISION_ENABLED: ${MINIO_PROVISION_ENABLED:-true}
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_CHECKIN_READ_USER: ${MINIO_CHECKIN_READ_USER:?set a dedicated MinIO reader}
@@ -169,7 +171,7 @@ services:
       MINIO_CHECKIN_VARIANT_READ_PASSWORD: ${MINIO_CHECKIN_VARIANT_READ_PASSWORD:?set the variant reader password}
 
   # Resized image variants in front of MinIO. Reachable only on the compose network through Caddy
-  # ({MEDIA_DOMAIN}/img/*). No MinIO credentials: it reads the anonymous-download buckets over plain HTTP.
+  # ({MEDIA_DOMAIN}/img/*). No storage credentials: anonymous HTTP(S) reads are limited to shops/avatars.
   # No IMGPROXY_KEY/IMGPROXY_SALT, so URLs are unsigned and use the "_" signature placeholder.
   imgproxy:
     image: ghcr.io/imgproxy/imgproxy@sha256:9ce0430304b43be9d603a7c55c873f4b338994b00f414facbe5b64253d35489e
@@ -178,8 +180,8 @@ services:
     depends_on:
       - minio
     environment:
-      IMGPROXY_BASE_URL: http://minio:9000/
-      IMGPROXY_ALLOWED_SOURCES: http://minio:9000/
+      IMGPROXY_BASE_URL: ${S3_PUBLIC_READ_ENDPOINT:-${S3_ENDPOINT:-${MINIO_ENDPOINT:-http://minio:9000}}}/
+      IMGPROXY_ALLOWED_SOURCES: ${S3_PUBLIC_READ_ENDPOINT:-${S3_ENDPOINT:-${MINIO_ENDPOINT:-http://minio:9000}}}/${S3_SHOP_BUCKET:-coffeepeek.shops}/,${S3_PUBLIC_READ_ENDPOINT:-${S3_ENDPOINT:-${MINIO_ENDPOINT:-http://minio:9000}}}/${S3_AVATAR_BUCKET:-coffeepeek.avatars}/
       IMGPROXY_ONLY_PRESETS: "true"
       # Preset names must match CoffeePeek.Shared.Kernel/ImageVariantPresets.cs.
       # Presets-only mode blocks arbitrary-size requests (CPU/memory abuse); rs:fit never enlarges
@@ -200,11 +202,15 @@ services:
     # Renderer error logs can include signed source URLs; use bounded Media metrics/logs instead.
     logging:
       driver: none
-    networks: [checkin-render]
+    networks: [checkin-render, "${STORAGE_RENDERER_NETWORK:-renderer-isolated}"]
     env_file: ./imgproxy/checkin-renderer.conf
     environment:
-      AWS_ACCESS_KEY_ID: ${MINIO_CHECKIN_READ_USER}
-      AWS_SECRET_ACCESS_KEY: ${MINIO_CHECKIN_READ_PASSWORD}
+      IMGPROXY_S3_ENDPOINT: ${S3_ENDPOINT:-${MINIO_ENDPOINT:-http://minio:9000}}
+      IMGPROXY_S3_REGION: ${S3_REGION:-us-east-1}
+      IMGPROXY_S3_ALLOWED_BUCKETS: ${S3_CHECKIN_BUCKET:-coffeepeek.checkins}
+      IMGPROXY_ALLOWED_SOURCES: s3://${S3_CHECKIN_BUCKET:-coffeepeek.checkins}/
+      AWS_ACCESS_KEY_ID: ${S3_CHECKIN_READ_ACCESS_KEY:-${MINIO_CHECKIN_READ_USER}}
+      AWS_SECRET_ACCESS_KEY: ${S3_CHECKIN_READ_SECRET_KEY:-${MINIO_CHECKIN_READ_PASSWORD}}
       IMGPROXY_KEY: ${CHECKIN_RENDERER_KEY:?set the renderer signing key}
       IMGPROXY_SALT: ${CHECKIN_RENDERER_SALT:?set the renderer signing salt}
     mem_limit: 512m
@@ -245,8 +251,8 @@ services:
       PGPASSWORD: ${PG_ACCOUNT_APP_PASSWORD:?PG_ACCOUNT_APP_PASSWORD is required}
       PublicAddresses__Enabled: "${ACCOUNT_PUBLIC_ADDRESSES_ENABLED:-false}"
       ForwardedHeaders__KnownProxies__0: ${PROXY_NETWORK_PREFIX:-172.30.42}.3
-      MinIOOptions__Endpoint: http://minio:9000
-      MinIOOptions__BucketName: coffeepeek.avatars
+      MinIOOptions__Endpoint: ${S3_ENDPOINT:-${MINIO_ENDPOINT:-http://minio:9000}}
+      MinIOOptions__BucketName: ${S3_AVATAR_BUCKET:-coffeepeek.avatars}
       OAuthGoogleOptions__ClientId: ${GOOGLE_CLIENT_ID:-770099870632-5eeebr3eqdrma4reson9mv02j4lro583.apps.googleusercontent.com}
       OAuthGoogleOptions__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       OAuthAppleOptions__ClientId: ${APPLE_CLIENT_ID:-com.coffeepeek}
@@ -398,28 +404,32 @@ services:
     environment:
       PhotoVariantOptions__ReadEnabled: ${CHECKIN_VARIANTS_READ_ENABLED:-false}
       OperationalLogs__Path: /app/logs
-      PhotoVariantOptions__ReadAccessKey: ${MINIO_CHECKIN_VARIANT_READ_USER}
-      PhotoVariantOptions__ReadSecretKey: ${MINIO_CHECKIN_VARIANT_READ_PASSWORD}
+      PhotoVariantOptions__ReadAccessKey: ${S3_VARIANT_READ_ACCESS_KEY:-${MINIO_CHECKIN_VARIANT_READ_USER}}
+      PhotoVariantOptions__ReadSecretKey: ${S3_VARIANT_READ_SECRET_KEY:-${MINIO_CHECKIN_VARIANT_READ_PASSWORD}}
+      PhotoVariantOptions__BucketName: ${S3_VARIANT_BUCKET:-coffeepeek.checkin-variants}
       PhotoVariantOptions__Enabled: ${CHECKIN_VARIANTS_ENABLED:-false}
       PhotoVariantOptions__CleanupEnabled: ${CHECKIN_VARIANTS_CLEANUP_ENABLED:-false}
       PhotoVariantOptions__CleanupDryRun: ${CHECKIN_VARIANTS_CLEANUP_DRY_RUN:-true}
       PhotoVariantOptions__RendererEndpoint: http://checkin-renderer:8080
       PhotoVariantOptions__SigningKey: ${CHECKIN_RENDERER_KEY}
       PhotoVariantOptions__SigningSalt: ${CHECKIN_RENDERER_SALT}
-      PhotoVariantOptions__AccessKey: ${MINIO_CHECKIN_VARIANT_USER}
-      PhotoVariantOptions__SecretKey: ${MINIO_CHECKIN_VARIANT_PASSWORD}
+      PhotoVariantOptions__AccessKey: ${S3_VARIANT_WRITE_ACCESS_KEY:-${MINIO_CHECKIN_VARIANT_USER}}
+      PhotoVariantOptions__SecretKey: ${S3_VARIANT_WRITE_SECRET_KEY:-${MINIO_CHECKIN_VARIANT_PASSWORD}}
       <<: [*dotnet-common, *rabbitmq-env, *media-public-env, *gateway-auth-env, *aspire-service-discovery, *postgres-app-env]
       PostgresCpOptions__ConnectionString: Host=postgres;Port=5432;Database=cpmediadb;SslMode=Disable;GSS Encryption Mode=Disable;Maximum Pool Size=10
       PGUSER: cp_media_app
       PGPASSWORD: ${PG_MEDIA_APP_PASSWORD:?PG_MEDIA_APP_PASSWORD is required}
       CoffeeImportAuthOptions__Token: ${COFFEE_IMPORT_TOKEN:-}
-      MinIOOptions__Endpoint: http://minio:9000
-      MinIOOptions__AccessKey: ${MINIO_ROOT_USER}
-      MinIOOptions__SecretKey: ${MINIO_ROOT_PASSWORD}
-      CheckInPhotoReadOptions__AccessKey: ${MINIO_CHECKIN_READ_USER}
-      CheckInPhotoReadOptions__SecretKey: ${MINIO_CHECKIN_READ_PASSWORD}
-      MinIOOptions__ShopBucketName: coffeepeek.shops
-      MinIOOptions__UserBucketName: coffeepeek.avatars
+      MinIOOptions__Endpoint: ${S3_ENDPOINT:-${MINIO_ENDPOINT:-http://minio:9000}}
+      MinIOOptions__UploadEndpoint: ${S3_UPLOAD_ENDPOINT:-}
+      MinIOOptions__Region: ${S3_REGION:-us-east-1}
+      MinIOOptions__AccessKey: ${S3_ACCESS_KEY:-${MINIO_ROOT_USER}}
+      MinIOOptions__SecretKey: ${S3_SECRET_KEY:-${MINIO_ROOT_PASSWORD}}
+      CheckInPhotoReadOptions__AccessKey: ${S3_CHECKIN_READ_ACCESS_KEY:-${MINIO_CHECKIN_READ_USER}}
+      CheckInPhotoReadOptions__SecretKey: ${S3_CHECKIN_READ_SECRET_KEY:-${MINIO_CHECKIN_READ_PASSWORD}}
+      MinIOOptions__ShopBucketName: ${S3_SHOP_BUCKET:-coffeepeek.shops}
+      MinIOOptions__UserBucketName: ${S3_AVATAR_BUCKET:-coffeepeek.avatars}
+      MinIOOptions__CheckInBucketName: ${S3_CHECKIN_BUCKET:-coffeepeek.checkins}
     # Media has hit the former 512 MiB container limit during production traffic.
     mem_limit: 1g
     memswap_limit: 1g
@@ -492,12 +502,21 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
       MEDIA_DOMAIN: ${MEDIA_DOMAIN}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-minio}
+      MINIO_PROXY_UPSTREAM: ${MINIO_PROXY_UPSTREAM:-minio:9000}
+      S3_PUBLIC_HOST: ${S3_PUBLIC_HOST:-storage-1512.s3hoster.by}
+      S3_SHOP_BUCKET: ${S3_SHOP_BUCKET:-coffeepeek.shops}
+      S3_AVATAR_BUCKET: ${S3_AVATAR_BUCKET:-coffeepeek.avatars}
       ACME_EMAIL: ${ACME_EMAIL}
 
 # Stable proxy IPs without trusting the default network or other application containers.
 networks:
   checkin-render:
     internal: true
+  # Default MinIO mode remains isolated. Only the renderer can opt into S3 HTTPS egress.
+  renderer-isolated:
+    internal: true
+  storage-egress:
   default:
   proxy:
     ipam:

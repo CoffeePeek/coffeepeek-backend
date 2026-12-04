@@ -2,6 +2,31 @@
 	email {$ACME_EMAIL}
 }
 
+# Local MinIO must retain the incoming Host for existing presigned upload signatures.
+(media-storage-minio) {
+	reverse_proxy {$MINIO_PROXY_UPSTREAM:minio:9000}
+}
+
+# Public S3 reads retain existing /bucket/key paths. Credentials never reach Caddy.
+(media-storage-s3) {
+	@public_objects {
+		method GET HEAD
+		path /{$S3_SHOP_BUCKET:coffeepeek.shops}/* /{$S3_AVATAR_BUCKET:coffeepeek.avatars}/*
+	}
+	# route preserves this order: proxy matched reads before the final rejection.
+	route {
+		reverse_proxy @public_objects https://{$S3_PUBLIC_HOST:storage-1512.s3hoster.by} {
+			header_up Host {upstream_hostport}
+			header_up -Authorization
+			header_up -Cookie
+			transport http {
+				tls_server_name {$S3_PUBLIC_HOST:storage-1512.s3hoster.by}
+			}
+		}
+		respond 404
+	}
+}
+
 {$DOMAIN} {
 	handle_path /downloads/android/releases/* {
 		root * /srv/downloads/android/releases
@@ -27,6 +52,6 @@
 	}
 
 	handle {
-		reverse_proxy minio:9000
+		import media-storage-{$STORAGE_PROVIDER:minio}
 	}
 }

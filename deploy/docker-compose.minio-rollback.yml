@@ -1,0 +1,57 @@
+# Overlay docker-compose.yml only after stopping writers and reconciling S3-only objects.
+# Requires Docker Compose with !override support. This does not synchronize storage data.
+services:
+  minio-init:
+    environment:
+      STORAGE_PROVIDER: minio
+      MINIO_PROVISION_ENABLED: "false"
+  account:
+    environment:
+      MinIOOptions__Endpoint: http://minio:9000
+      MinIOOptions__BucketName: coffeepeek.avatars
+      MediaPublicUrlOptions__ShopBucketName: coffeepeek.shops
+      MediaPublicUrlOptions__AvatarBucketName: coffeepeek.avatars
+  shops:
+    environment:
+      MediaPublicUrlOptions__ShopBucketName: coffeepeek.shops
+      MediaPublicUrlOptions__AvatarBucketName: coffeepeek.avatars
+  moderation:
+    environment:
+      MediaPublicUrlOptions__ShopBucketName: coffeepeek.shops
+      MediaPublicUrlOptions__AvatarBucketName: coffeepeek.avatars
+  media:
+    environment:
+      MinIOOptions__Endpoint: http://minio:9000
+      MinIOOptions__UploadEndpoint: ${MEDIA_PUBLIC_URL:?existing public media URL is required}
+      MinIOOptions__Region: us-east-1
+      MinIOOptions__AccessKey: ${MINIO_ROOT_USER}
+      MinIOOptions__SecretKey: ${MINIO_ROOT_PASSWORD}
+      MinIOOptions__ShopBucketName: coffeepeek.shops
+      MinIOOptions__UserBucketName: coffeepeek.avatars
+      MinIOOptions__CheckInBucketName: coffeepeek.checkins
+      CheckInPhotoReadOptions__AccessKey: ${MINIO_CHECKIN_READ_USER}
+      CheckInPhotoReadOptions__SecretKey: ${MINIO_CHECKIN_READ_PASSWORD}
+      PhotoVariantOptions__BucketName: coffeepeek.checkin-variants
+      PhotoVariantOptions__AccessKey: ${MINIO_CHECKIN_VARIANT_USER}
+      PhotoVariantOptions__SecretKey: ${MINIO_CHECKIN_VARIANT_PASSWORD}
+      PhotoVariantOptions__ReadAccessKey: ${MINIO_CHECKIN_VARIANT_READ_USER}
+      PhotoVariantOptions__ReadSecretKey: ${MINIO_CHECKIN_VARIANT_READ_PASSWORD}
+      MediaPublicUrlOptions__ShopBucketName: coffeepeek.shops
+      MediaPublicUrlOptions__AvatarBucketName: coffeepeek.avatars
+  imgproxy:
+    environment:
+      IMGPROXY_BASE_URL: http://minio:9000/
+      IMGPROXY_ALLOWED_SOURCES: http://minio:9000/coffeepeek.shops/,http://minio:9000/coffeepeek.avatars/
+  checkin-renderer:
+    networks: !override [checkin-render, renderer-isolated]
+    environment:
+      IMGPROXY_S3_ENDPOINT: http://minio:9000
+      IMGPROXY_S3_REGION: us-east-1
+      IMGPROXY_S3_ALLOWED_BUCKETS: coffeepeek.checkins
+      IMGPROXY_ALLOWED_SOURCES: s3://coffeepeek.checkins/
+      AWS_ACCESS_KEY_ID: ${MINIO_CHECKIN_READ_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_CHECKIN_READ_PASSWORD}
+  caddy:
+    environment:
+      STORAGE_PROVIDER: minio
+      MINIO_PROXY_UPSTREAM: minio:9000

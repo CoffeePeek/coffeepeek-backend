@@ -98,7 +98,7 @@ fi
 ''', encoding="utf-8", newline="\n")
         for name in ("ci-deploy.sh", "update.sh", "prepare-images.sh", "prepare-migrations.sh",
                      "apply-migrations.sh", "persist_image_tag.py", "release-lock.sh",
-                     "provision-postgres-roles.sh", "prepare-wolverine-storage.sh"):
+                     "provision-postgres-roles.sh", "prepare-wolverine-storage.sh", "validate-storage-provider.py"):
             shutil.copyfile(SCRIPTS / name, self.scripts / name)
         (self.deploy / "postgres").mkdir()
         for name in ("seed-roles.sql", "provision-service-roles.sql", "restrict-migration-history.sql", "verify-service-roles.sql"):

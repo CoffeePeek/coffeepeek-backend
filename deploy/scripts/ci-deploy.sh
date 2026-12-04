@@ -11,8 +11,16 @@ REPO_ROOT="$(cd "${DEPLOY_DIR}/.." && pwd)"
 cd "${DEPLOY_DIR}"
 source "${SCRIPT_DIR}/release-lock.sh"
 lock_release
+set -a
+# shellcheck disable=SC1091
+source .env
+set +a
+
+# Validate the selected storage before generating secrets, pulling images or stopping writers.
+python3 "${SCRIPT_DIR}/validate-storage-provider.py"
 bash "${SCRIPT_DIR}/ensure-secrets.sh"
 set -a
+# Reload generated database/application secrets after the read-only storage gate.
 # shellcheck disable=SC1091
 source .env
 set +a

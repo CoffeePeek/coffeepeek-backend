@@ -1,6 +1,17 @@
 #!/bin/sh
 # Runs in minio/mc. Provisioning must succeed before Media starts.
 set -eu
+# External S3 is provisioned separately. Never touch rollback MinIO or hoster policy here.
+case "${STORAGE_PROVIDER:-minio}" in
+  s3) echo 'External S3 selected; local MinIO provisioning skipped.'; exit 0 ;;
+  minio) ;;
+  *) echo 'Unknown object storage provider.' >&2; exit 1 ;;
+esac
+case "${MINIO_PROVISION_ENABLED:-true}" in
+  false) echo 'Local MinIO provisioning disabled; existing storage left unchanged.'; exit 0 ;;
+  true) ;;
+  *) echo 'MINIO_PROVISION_ENABLED must be true or false.' >&2; exit 1 ;;
+esac
 : "${MINIO_ROOT_USER:?required}" "${MINIO_ROOT_PASSWORD:?required}"
 : "${MINIO_CHECKIN_READ_USER:?required}" "${MINIO_CHECKIN_READ_PASSWORD:?required}"
 : "${MINIO_CHECKIN_VARIANT_USER:?required}" "${MINIO_CHECKIN_VARIANT_PASSWORD:?required}"

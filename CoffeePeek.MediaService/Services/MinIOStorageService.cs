@@ -38,11 +38,13 @@ public class MinIOStorageService : IStorageService, IDisposable
         IOptions<MediaPublicUrlOptions> mediaPublicOptions)
     {
         _options = options.Value;
-        _internalClient = MinioClients.Create(_options.Endpoint, _options.AccessKey, _options.SecretKey);
-        var presignEndpoint = !string.IsNullOrWhiteSpace(mediaPublicOptions.Value.PublicEndpoint)
-            ? mediaPublicOptions.Value.PublicEndpoint
-            : _options.Endpoint;
-        _presignClient = MinioClients.Create(presignEndpoint, _options.AccessKey, _options.SecretKey);
+        _internalClient = MinioClients.Create(_options.Endpoint, _options.AccessKey, _options.SecretKey, _options.Region);
+        var presignEndpoint = !string.IsNullOrWhiteSpace(_options.UploadEndpoint)
+            ? _options.UploadEndpoint
+            : !string.IsNullOrWhiteSpace(mediaPublicOptions.Value.PublicEndpoint)
+                ? mediaPublicOptions.Value.PublicEndpoint
+                : _options.Endpoint;
+        _presignClient = MinioClients.Create(presignEndpoint, _options.AccessKey, _options.SecretKey, _options.Region);
     }
 
     public async Task<PresignedPhotoMetaData> GetPresignedUploadUrl(string fileName,

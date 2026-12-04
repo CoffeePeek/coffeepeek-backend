@@ -19,7 +19,7 @@ class HostLifecycleTests(unittest.TestCase):
         self.deploy = self.root / "deploy"
         scripts = self.deploy / "scripts"
         scripts.mkdir(parents=True)
-        for name in ("update.sh", "stop-stack.sh", "release-lock.sh"):
+        for name in ("update.sh", "stop-stack.sh", "release-lock.sh", "validate-storage-provider.py"):
             shutil.copyfile(ROOT / "deploy/scripts" / name, scripts / name)
         for name in ("ensure-secrets.sh", "check-coffee-import.sh", "prepare-wolverine-storage.sh"):
             (scripts / name).write_text("#!/bin/bash\nexit 0\n")

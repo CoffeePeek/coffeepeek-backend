@@ -7,13 +7,12 @@ namespace CoffeePeek.MediaService.Services;
 
 internal static class MinioClients
 {
-    // ponytail: region pinned to MinIO's default; read it from config if a deployment sets MINIO_REGION.
-    // A pinned region also keeps GetObject-only identities from needing bucket-location requests.
-    public static IMinioClient Create(string endpoint, string accessKey, string secretKey)
+    // An explicit region keeps GetObject-only identities from needing bucket-location requests.
+    public static IMinioClient Create(string endpoint, string accessKey, string secretKey, string region = "us-east-1")
     {
         var uri = new Uri(endpoint);
         return new MinioClient().WithEndpoint(uri).WithCredentials(accessKey, secretKey)
-            .WithRegion("us-east-1").WithSSL(uri.Scheme == Uri.UriSchemeHttps).Build();
+            .WithRegion(region).WithSSL(uri.Scheme == Uri.UriSchemeHttps).Build();
     }
 
     /// <summary>Provisioning removes all bucket policies. Any unexpected policy needs operator inspection.</summary>

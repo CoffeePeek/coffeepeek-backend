@@ -30,10 +30,31 @@ trap 'rm -rf -- "$staging"' EXIT
   source .env
   set +a
 
+  storage_provider="${STORAGE_PROVIDER:-minio}"
+  case "$storage_provider" in
+    minio) ;;
+    s3)
+      : "${S3_ENDPOINT:?Configure the active S3 endpoint}"
+      : "${S3_BACKUP_ACCESS_KEY:?Configure the dedicated S3 backup identity}"
+      : "${S3_BACKUP_SECRET_KEY:?Configure the dedicated S3 backup secret}"
+      case "$S3_ENDPOINT" in
+        https://storage-1512.s3hoster.by|https://storage-1512.s3hoster.by/) ;;
+        *) echo "S3 backup endpoint is outside the authorized hoster account." >&2; exit 1 ;;
+      esac
+      ;;
+    *) echo "Unsupported storage provider; backup not published." >&2; exit 1 ;;
+  esac
+  export STORAGE_PROVIDER="$storage_provider"
+  if [[ "$storage_provider" == s3 || -n "${S3_ENDPOINT:-}" ]]; then
+    # Fail closed if a rollback/partial rollout selected a different live object store.
+    python3 "$script_dir/s3-backup-metadata.py" provider-check --expected-provider "$storage_provider"
+  fi
+
   mkdir -p "$staging/databases" "$staging/config/deploy" "$staging/objects"
   cp .env docker-compose.yml Caddyfile "$staging/config/deploy/"
   cp -r minio imgproxy postgres coffee-import "$staging/config/deploy/"
   printf '%s\n' "${IMAGE_TAG:?IMAGE_TAG is required}" > "$staging/image-tag"
+  printf '%s\n' "$storage_provider" > "$staging/config/storage-provider"
 
   for database in cpaccountdb cpshopsdb cpmoderationdb cpmediadb; do
     echo "Backing up $database."
@@ -45,25 +66,57 @@ trap 'rm -rf -- "$staging"' EXIT
     docker compose exec -T postgres pg_restore --list < "$staging/databases/$database.dump" >/dev/null
   done
 
-  echo "Backing up MinIO objects."
-  # Keep Docker from creating a root-owned directory or leaving a client configuration on the host.
+  echo "Backing up active $storage_provider objects."
+  # The old image remains useful for rollback, but S3 backups do not require it to run.
   minio="$(docker compose ps -q minio)"
-  test -n "$minio"
-  docker inspect --format '{{.Image}}' "$minio" > "$staging/config/minio-image-id"
-  docker compose run -T --rm --no-deps --pull never \
+  if [[ -n "$minio" ]]; then
+    docker inspect --format '{{.Image}}' "$minio" > "$staging/config/minio-image-id"
+  elif [[ "$storage_provider" == minio ]]; then
+    echo "Active MinIO is unavailable; backup not published." >&2
+    exit 1
+  fi
+  # Pass variable names, not credential values, in argv. Capture raw mc errors privately.
+  if ! docker compose run -T --rm --no-deps --pull never \
     --user "$(id -u):$(id -g)" --volume "$staging/objects:/backup" \
+    -e STORAGE_PROVIDER -e S3_ENDPOINT -e S3_REGION -e S3_BACKUP_ACCESS_KEY -e S3_BACKUP_SECRET_KEY \
     --entrypoint /bin/sh minio-init -ec '
       umask 077
       export MC_CONFIG_DIR="$(mktemp -d)"
-      mc alias set source http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
+      trap '\''rm -rf -- "$MC_CONFIG_DIR"'\'' EXIT
       cd /backup
-      mc admin cluster bucket export source >/dev/null
-      test -s source-bucket-metadata.zip
+      case "${STORAGE_PROVIDER:-minio}" in
+        minio)
+          mc alias set source http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
+          mc admin cluster bucket export source >/dev/null
+          test -s source-bucket-metadata.zip
+          ;;
+        s3)
+          mc alias set source "$S3_ENDPOINT" "$S3_BACKUP_ACCESS_KEY" "$S3_BACKUP_SECRET_KEY" >/dev/null
+          # Scope every provider metadata request to one of the four application buckets.
+          for bucket in coffeepeek.shops coffeepeek.avatars coffeepeek.checkins coffeepeek.checkin-variants; do
+            mkdir -p "/backup/bucket-metadata/$bucket/source"
+            (cd "/backup/bucket-metadata/$bucket"; mc admin cluster bucket export "source/$bucket" >/dev/null)
+          done
+          ;;
+        *) exit 2 ;;
+      esac
       for bucket in coffeepeek.shops coffeepeek.avatars coffeepeek.checkins coffeepeek.checkin-variants; do
         mkdir -p "/backup/$bucket"
-        mc mirror --quiet --retry "source/$bucket" "/backup/$bucket" >/dev/null
+        if [ "${STORAGE_PROVIDER:-minio}" = s3 ]; then
+          mc mirror --quiet --retry --max-workers 4 "source/$bucket" "/backup/$bucket" >/dev/null
+        else
+          mc mirror --quiet --retry "source/$bucket" "/backup/$bucket" >/dev/null
+        fi
       done
-    '
+    ' > "$staging/object-capture.log" 2>&1; then
+    echo "Active object capture failed; backup not published." >&2
+    exit 1
+  fi
+  if [[ "$storage_provider" == s3 ]]; then
+    # Plain filesystem objects alone cannot restore Content-Type, user metadata or tags.
+    python3 "$script_dir/s3-backup-metadata.py" capture --root "$staging/objects" \
+      --manifest "$staging/objects/object-metadata.json" --workers 4
+  fi
   if [[ -d /var/www/coffeepeek-downloads ]]; then
     cp -a /var/www/coffeepeek-downloads "$staging/config/"
   fi

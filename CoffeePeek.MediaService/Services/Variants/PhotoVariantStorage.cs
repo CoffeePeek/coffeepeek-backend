@@ -15,7 +15,7 @@ public sealed class PhotoVariantStorage : IDisposable
     {
         if (options.Value.AccessKey == storage.Value.AccessKey)
             throw new InvalidOperationException("Variants require a separate storage identity.");
-        client = MinioClients.Create(storage.Value.Endpoint, options.Value.AccessKey, options.Value.SecretKey);
+        client = MinioClients.Create(storage.Value.Endpoint, options.Value.AccessKey, options.Value.SecretKey, storage.Value.Region);
         bucket = options.Value.BucketName;
     }
 
