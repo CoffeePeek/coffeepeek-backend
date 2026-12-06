@@ -156,6 +156,24 @@ public sealed class GeminiMenuVisionParserTests
     }
 
     [Fact]
+    public async Task ProviderRetryAfterBeyondOperationBudget_DoesNotWaitOrRepeatThePaidRequest()
+    {
+        var attempts = 0;
+        var handler = new StubHandler((_, _) =>
+        {
+            attempts++;
+            var response = Json(HttpStatusCode.ServiceUnavailable, "{\"error\":\"temporarily unavailable\"}");
+            response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromHours(1));
+            return Task.FromResult(response);
+        });
+
+        var result = await Create(handler).ParseAsync([new([1], "image/jpeg")], TestContext.Current.CancellationToken);
+
+        Assert.Equal("Gemini HTTP 503.", Assert.IsType<MenuVisionFailure>(result.Value).Error);
+        Assert.Equal(1, attempts);
+    }
+
+    [Fact]
     public async Task AmbiguousTimeout_IsNotRetried()
     {
         var attempts = 0;

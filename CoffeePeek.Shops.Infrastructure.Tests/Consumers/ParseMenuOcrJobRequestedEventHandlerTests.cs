@@ -150,6 +150,37 @@ public sealed class ParseMenuOcrJobRequestedEventHandlerTests
     }
 
     [Fact]
+    public async Task FailedProviderResult_RedeliveryDoesNotPayAgainOrApplyAnEmptyMenu()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var services = Services();
+        var jobId = await SeedJobAsync(services, ct);
+        var parser = Parser();
+        parser.Setup(p => p.ParseAsync(It.IsAny<IReadOnlyList<MenuVisionPhoto>>(), ct))
+            .ReturnsAsync((MenuVisionParseResult)new MenuVisionFailure("Gemini HTTP 503."));
+        var handler = Handler(services, parser.Object);
+        var message = new ParseMenuOcrJobRequestedEvent(jobId, Guid.NewGuid());
+
+        await handler.Handle(message, ct);
+        await handler.Handle(message, ct);
+
+        parser.Verify(p => p.ParseAsync(It.IsAny<IReadOnlyList<MenuVisionPhoto>>(), ct), Times.Once);
+        var apply = services.GetRequiredService<Mock<IApplyShopMenuService>>();
+        apply.Verify(a => a.MarkParseFailedAsync(It.IsAny<Guid>(), "Gemini HTTP 503.", ct), Times.Once);
+        apply.Verify(a => a.ApplyParseResultAsync(
+            It.IsAny<Guid>(), It.IsAny<IReadOnlyList<ParsedMenuItemDto>>(),
+            It.IsAny<IReadOnlyList<UnmatchedMenuItemDto>>(),
+            It.IsAny<CoffeePeek.Contract.Enums.PriceRange?>(),
+            It.IsAny<IReadOnlyList<ShopMenuPhotoSnapshot>>(), It.IsAny<DateTime>(),
+            It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
+        await using var verify = services.CreateAsyncScope();
+        var job = await verify.ServiceProvider.GetRequiredService<ShopsDbContext>()
+            .MenuOcrJobs.SingleAsync(j => j.Id == jobId, ct);
+        Assert.Equal(MenuOcrJobStatus.Failed, job.Status);
+        Assert.Equal("Gemini HTTP 503.", job.Error);
+    }
+
+    [Fact]
     public async Task ManualEditDuringVision_StalesWholeResultBeforeApply()
     {
         var outcomes = new ConcurrentQueue<string>();

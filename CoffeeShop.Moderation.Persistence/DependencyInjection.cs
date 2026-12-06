@@ -12,6 +12,8 @@ using CoffeePeek.Shared.Persistence.Extensions;
 using CoffeeShop.Moderation.Persistence.Configuration;
 using CoffeeShop.Moderation.Persistence.Repositories;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -25,7 +27,7 @@ public static class DependencyInjection
         {
             builder.AddNpgsqlDbContext<ModerationDbContext>(
                 connectionName: AppResources.ModerationDb,
-                configureDbContextOptions: opt => opt.AddInterceptors(new AuditInterceptor()),
+                configureDbContextOptions: ConfigureModerationDatabase,
                 configureSettings: settings => { settings.DisableRetry = true; }
             );
         }
@@ -35,7 +37,7 @@ public static class DependencyInjection
 
             services.AddDatabase<ModerationDbContext>(
                 connectionString,
-                opt => opt.AddInterceptors(new AuditInterceptor())
+                ConfigureModerationDatabase
             );
         }
 
@@ -56,4 +58,8 @@ public static class DependencyInjection
 
         return services;
     }
+
+    internal static void ConfigureModerationDatabase(DbContextOptionsBuilder options) =>
+        options.AddInterceptors(new AuditInterceptor(), new ModerationTransactionFailureLogger())
+            .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.TransactionError));
 }
