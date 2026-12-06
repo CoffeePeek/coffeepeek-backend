@@ -18,6 +18,39 @@ public class UpdateUsernameHandlerTest
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly CancellationToken _cancellationToken = CancellationToken.None;
 
+    [Fact]
+    public async Task Handle_TakenUsernameRejectsBeforeMutationOrSave()
+    {
+        var user = CreateUserMock(Guid.NewGuid(), "Original");
+        _userRepositoryMock.Setup(repository => repository.GetById(user.Id, _cancellationToken)).ReturnsAsync(user);
+        _userRepositoryMock.Setup(repository => repository.IsUsernameTaken("Taken", user.Id, _cancellationToken))
+            .ReturnsAsync(true);
+
+        var error = await Assert.ThrowsAsync<ConflictException>(() => UpdateUsernameHandler.Handle(
+            new(user.Id, "  Taken  "), _userRepositoryMock.Object, _unitOfWorkMock.Object, _cancellationToken));
+
+        Assert.Equal("USERNAME_TAKEN", error.ErrorCode);
+        Assert.Equal("Original", user.Username.Value);
+        Assert.Empty(user.UsernameChangeHistoryUtc);
+        _userRepositoryMock.Verify(repository => repository.Update(It.IsAny<DomainUser>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(work => work.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_UnchangedUsernameDoesNotConflictWithTheCurrentUser()
+    {
+        var user = CreateUserMock(Guid.NewGuid(), "Original");
+        _userRepositoryMock.Setup(repository => repository.GetById(user.Id, _cancellationToken)).ReturnsAsync(user);
+        _userRepositoryMock.Setup(repository => repository.IsUsernameTaken(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        await UpdateUsernameHandler.Handle(new(user.Id, "Original"),
+            _userRepositoryMock.Object, _unitOfWorkMock.Object, _cancellationToken);
+
+        _userRepositoryMock.Verify(repository => repository.IsUsernameTaken(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Empty(user.UsernameChangeHistoryUtc);
+    }
+
     private static CoffeePeek.Account.Domain.Entities.UserAggregate.User CreateUserMock(Guid userId, string username)
     {
         // Since this is in the namespace CoffeePeek.Account.Application.Tests.Features.User..., 

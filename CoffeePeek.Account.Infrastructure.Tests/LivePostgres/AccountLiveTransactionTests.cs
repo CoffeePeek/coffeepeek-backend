@@ -4,6 +4,8 @@ using CoffeePeek.Account.Persistence.Repositories;
 using CoffeePeek.Account.Persistence.Configuration;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shared.Persistence.Data;
+using CoffeePeek.Shared.Persistence.Extensions;
+using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Domain.PublicAddresses;
 using CoffeePeek.Testing;
 using FluentAssertions;
@@ -186,7 +188,7 @@ public sealed class AccountLiveTransactionTests : IClassFixture<AccountLiveDatab
     }
 
     [Fact]
-    public async Task UsernameConstraintFailure_LeavesOriginalAddressAndAmbientTransactionUsable()
+    public async Task OccupiedUsernamePrecheck_LeavesOriginalAddressAndAmbientTransactionUsable()
     {
         var id = await fixture.RegisterAsync("Unique.Original", true, Ct);
         await fixture.RegisterAsync("Unique.Occupied", true, Ct);
@@ -194,13 +196,78 @@ public sealed class AccountLiveTransactionTests : IClassFixture<AccountLiveDatab
         await using var transaction = await db.Database.BeginTransactionAsync(Ct);
         var error = await Assert.ThrowsAsync<ConflictException>(() => UpdateUsernameHandler.Handle(new(id, "Unique.Occupied"),
             new UserRepository(db), new UnitOfWork<AccountDbContext>(db), Ct));
-        LivePostgresServer.FindPostgres(error)!.SqlState.Should().Be("23505");
-        LivePostgresServer.FindPostgres(error)!.ConstraintName.Should().Be("IX_Users_Username");
+        error.ErrorCode.Should().Be("USERNAME_TAKEN");
+        error.InnerException.Should().BeNull();
         (await db.Users.AsNoTracking().SingleAsync(x => x.Id == id, Ct)).Username.Value.Should().Be("Unique.Original");
         var row = await db.Users.AsNoTracking().SingleAsync(x => x.Id == id, Ct);
         row.PublicSlug.Should().Be("unique-original");
         row.SlugRevision.Should().Be(1);
         await transaction.CommitAsync(Ct);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UsernameClaimedAfterAvailabilityCheck_IsNonRetryableAndDoesNotMutateTheLosingProfile(bool enabled)
+    {
+        var prefix = enabled ? "Race.On" : "Race.Off";
+        var owner = await fixture.RegisterAsync(prefix + ".Original", enabled, Ct);
+        var rival = await fixture.RegisterAsync(prefix + ".Rival", enabled, Ct);
+        var target = prefix + ".Claimed";
+        await using var losingContext = fixture.Context(enabled);
+        await using var winningContext = fixture.Context(enabled);
+        var repository = new UserRepository(losingContext);
+        var guarded = new Mock<IUserRepository>(MockBehavior.Strict);
+        guarded.Setup(r => r.GetById(owner, Ct)).Returns(() => repository.GetById(owner, Ct));
+        guarded.Setup(r => r.Update(It.IsAny<User>(), Ct)).Returns((User user, CancellationToken ct) => repository.Update(user, ct));
+        guarded.Setup(r => r.IsUsernameTaken(target, owner, Ct)).Returns(async () =>
+        {
+            Assert.False(await repository.IsUsernameTaken(target, owner, Ct));
+            // Competing commit happens after the losing request checked availability.
+            var winner = await winningContext.Users.SingleAsync(u => u.Id == rival, Ct);
+            winner.UpdateUsername(Username.Create(target));
+            await winningContext.SaveChangesAsync(Ct);
+            return false;
+        });
+        var saves = new Mock<IUnitOfWork>(MockBehavior.Strict);
+        saves.Setup(w => w.SaveChangesAsync(Ct)).Returns(() => new UnitOfWork<AccountDbContext>(losingContext).SaveChangesAsync(Ct));
+
+        var conflict = await Assert.ThrowsAsync<ConflictException>(() => UpdateUsernameHandler.Handle(
+            new(owner, target), guarded.Object, saves.Object, Ct));
+
+        conflict.ErrorCode.Should().Be("USERNAME_TAKEN");
+        TransientDbConflict.Matches(conflict).Should().BeFalse();
+        saves.Verify(w => w.SaveChangesAsync(Ct), Times.Once);
+        guarded.Verify(r => r.IsUsernameTaken(target, owner, Ct), Times.Once);
+        await using var verify = fixture.Context(enabled);
+        var original = await verify.Users.SingleAsync(u => u.Id == owner, Ct);
+        original.Username.Value.Should().Be(prefix + ".Original");
+        original.UsernameChangeHistoryUtc.Should().BeEmpty();
+        original.SlugRevision.Should().Be(enabled ? 1 : 0);
+        (await verify.Users.SingleAsync(u => u.Id == rival, Ct)).Username.Value.Should().Be(target);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProvisionalOAuthCollisionRemainsRetryableForAReallocatedName(bool enabled)
+    {
+        var name = enabled ? "Provisional.On.Taken" : "Provisional.Off.Taken";
+        await fixture.RegisterAsync(name, enabled, Ct);
+        await using var db = fixture.Context(enabled);
+        var provisional = User.CreateExternal(Guid.NewGuid().ToString("N") + "@example.com", "GoogleProvider",
+            Guid.NewGuid().ToString("N"), name);
+        db.Users.Add(provisional);
+        Assert.True(provisional.UsernameSelectionRequired);
+
+        var conflict = await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork<AccountDbContext>(db).SaveChangesAsync(Ct));
+
+        Assert.Null(conflict.ErrorCode);
+        LivePostgresServer.FindPostgres(conflict)!.ConstraintName.Should().Be("IX_Users_Username");
+        TransientDbConflict.Matches(conflict).Should().BeTrue();
+        await using var verify = fixture.Context(enabled);
+        Assert.False(await verify.Users.AnyAsync(user => user.Id == provisional.Id, Ct));
+        Assert.Equal(1, await verify.Users.CountAsync(user => user.Username == name, Ct));
     }
 
     [Fact]

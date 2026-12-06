@@ -6,6 +6,10 @@ using System.Text.Encodings.Web;
 using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Application.Common.Options;
 using CoffeePeek.Account.Application.Features.User.SelectUsername;
+using CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateUsername;
+using CoffeePeek.Shared.Kernel.Exceptions;
+using CoffeePeek.Shared.Web.Handlers;
+using System.Text.Json;
 using CoffeePeek.AccountService.Controllers;
 using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Kernel.Response;
@@ -74,6 +78,56 @@ public sealed class UsernameSelectionHttpTests
                 It.IsAny<CancellationToken>(), null), Times.Once);
         else
             Assert.Empty(bus.Invocations);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OccupiedNameReturns409WithPreciseCodeForSelectionAndProfileRename(bool rename)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var bus = new Mock<IMessageBus>(MockBehavior.Strict);
+        bus.Setup(x => x.InvokeAsync<UpdateEntityResponse<string>>(It.IsAny<object>(), It.IsAny<CancellationToken>(), null))
+            .ThrowsAsync(new ConflictException("Username already exists.", "USERNAME_TAKEN"));
+        var user = new Mock<IUserContext>();
+        user.Setup(x => x.GetUserIdOrThrow()).Returns(Owner);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Testing", ApplicationName = typeof(UsernameSelectionController).Assembly.FullName
+        });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddSingleton(bus.Object);
+        builder.Services.AddSingleton(user.Object);
+        builder.Services.AddSingleton(Mock.Of<IProfileAddressService>());
+        builder.Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new PublicAddressOptions { Enabled = false }));
+        builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+        builder.Services.AddProblemDetails();
+        builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("test", null);
+        builder.Services.AddAuthorization();
+        builder.Services.AddControllers().AddApplicationPart(typeof(UsernameSelectionController).Assembly);
+        await using var app = builder.Build();
+        app.UseExceptionHandler();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+        await app.StartAsync(ct);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Test", "owner");
+        using var request = new HttpRequestMessage(rename ? HttpMethod.Patch : HttpMethod.Put,
+            rename ? "/api/Users/me/username" : "/api/Users/me/username-selection")
+        {
+            Content = new StringContent("{\"username\":\"Taken\"}", Encoding.UTF8, "application/json")
+        };
+        using var response = await client.SendAsync(request, ct);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        Assert.Equal("USERNAME_TAKEN", body.RootElement.GetProperty("errorCode").GetString());
+        bus.Verify(x => x.InvokeAsync<UpdateEntityResponse<string>>(
+            It.Is<object>(message => rename ? message is UpdateProfileUsernameCommand : message is SelectUsernameCommand),
+            It.IsAny<CancellationToken>(), null), Times.Once);
     }
 
     private sealed class TestAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options,

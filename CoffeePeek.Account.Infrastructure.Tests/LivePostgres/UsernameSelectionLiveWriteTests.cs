@@ -1,5 +1,7 @@
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Testing;
+using CoffeePeek.Shared.Kernel.Exceptions;
+using CoffeePeek.Shared.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoffeePeek.Account.Infrastructure.Tests.LivePostgres;
@@ -49,7 +51,9 @@ public sealed class UsernameSelectionLiveWriteTests : IClassFixture<AccountLiveD
         var original = second.Username;
         var slug = second.PublicSlug;
         second.SelectUsername(first.Username);
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(ct));
+        var conflict = await Assert.ThrowsAsync<ConflictException>(() => db.SaveChangesAsync(ct));
+        Assert.Equal("USERNAME_TAKEN", conflict.ErrorCode);
+        Assert.False(TransientDbConflict.Matches(conflict));
         await using var verify = database.Context();
         var actual = await verify.Users.SingleAsync(u => u.Id == secondId, ct);
         Assert.Equal(original, actual.Username);

@@ -181,6 +181,7 @@ public class UsersController(IMessageBus bus, IUserContext userContext) : Contro
     [HttpPatch("me/username")]
     [Authorize]
     [ProducesResponseType<Response<PublicUsernameUpdateResponse>>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> UpdateEmail([FromBody] UpdateProfileUsernameCommand command,

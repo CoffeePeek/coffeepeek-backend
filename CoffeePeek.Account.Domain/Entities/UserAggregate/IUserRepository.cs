@@ -3,6 +3,7 @@
 public interface IUserRepository
 {
     Task<User?> GetById(Guid userId, CancellationToken ct = default);
+    Task<bool> IsUsernameTaken(string username, Guid exceptUserId, CancellationToken ct = default);
     Task Add(User user, CancellationToken ct = default);
     Task Update(User user, CancellationToken ct = default);
     Task Delete(User user, CancellationToken ct = default);

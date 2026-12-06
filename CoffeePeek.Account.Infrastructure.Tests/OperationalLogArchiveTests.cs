@@ -245,6 +245,50 @@ public sealed class OperationalLogArchiveTests
         finally { Directory.Delete(path, true); }
     }
 
+    [Theory]
+    [InlineData("account", "CoffeePeek.Account.Application.Features.User.SelectUsername.SelectUsernameCommand")]
+    [InlineData("account", "CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateUsername.UpdateProfileUsernameCommand")]
+    [InlineData("shops", "CoffeePeek.Shops.Application.Features.Attribution.TouchAttributionCommand")]
+    public void ServiceLogger_OmitsOnlyPreciseExpectedUsernameAndExpiredObserverDenials(string service, string category)
+    {
+        var path = NewTemporaryDirectory();
+        try
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Configuration["OperationalLogs:Path"] = path;
+            builder.AddSerilogLogging(service);
+            using (var host = builder.Build())
+            {
+                var factory = host.Services.GetRequiredService<ILoggerFactory>();
+                var logger = factory.CreateLogger(category);
+                var observer = service == "shops";
+                BaseException Denial(string code, int status) => observer
+                    ? new AttributionException("Observer lease expired.", status, code)
+                    : new ConflictException("Username already exists.", code, status);
+                var expectedCode = observer ? "OBSERVER_EXPIRED" : "USERNAME_TAKEN";
+                var expectedStatus = observer ? 401 : 409;
+                const string invocation = "Invocation of {Message} failed!";
+                logger.LogError(Denial(expectedCode, expectedStatus), invocation, "expected-rejection");
+                if (!observer)
+                    logger.LogError(new ConflictException("Username already exists.", expectedCode), invocation, "expected-with-implicit-status");
+                logger.LogError(Denial("OTHER_CODE", expectedStatus), invocation, "wrong-code");
+                logger.LogError(Denial(expectedCode, observer ? 400 : 503), invocation, "wrong-status");
+                logger.LogError(new DomainException("unrelated denial", expectedCode, expectedStatus), invocation, "wrong-type");
+                logger.LogError(new ConflictException("wrapped failure", new IOException(), expectedCode, expectedStatus), invocation, "wrapped-failure");
+                logger.LogError(Denial(expectedCode, expectedStatus), "Background failure: {Message}", "wrong-template");
+                factory.CreateLogger("CoffeePeek.Contract.Events.UnrelatedConsumer")
+                    .LogError(Denial(expectedCode, expectedStatus), invocation, "wrong-category");
+                logger.LogWarning(Denial(expectedCode, expectedStatus), "Request denied: {Message}", "bounded-warning");
+            }
+            var log = File.ReadAllText(Assert.Single(Directory.EnumerateFiles(path, service + "-*.jsonl")));
+            Assert.DoesNotContain("expected-rejection", log);
+            Assert.DoesNotContain("expected-with-implicit-status", log);
+            foreach (var retained in new[] { "wrong-code", "wrong-status", "wrong-type", "wrapped-failure", "wrong-template", "wrong-category", "bounded-warning" })
+                Assert.Contains(retained, log);
+        }
+        finally { Directory.Delete(path, true); }
+    }
+
     [Fact]
     public void PruneExpiredFiles_DeletesOnlyOldFilesForSelectedService()
     {

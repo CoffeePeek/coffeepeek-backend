@@ -18,6 +18,12 @@ public static class OperationalLogNoise
         // consumers (for example a missing menu catalog entry) remain actionable errors.
         return (service, category, denial) switch
         {
+            ("shops", "CoffeePeek.Shops.Application.Features.Attribution.TouchAttributionCommand", _) =>
+                denial.GetType().FullName == "CoffeePeek.Shops.Application.Features.Attribution.AttributionException" &&
+                denial.StatusCode == 401 && denial.ErrorCode == "OBSERVER_EXPIRED",
+            ("account", "CoffeePeek.Account.Application.Features.User.SelectUsername.SelectUsernameCommand" or
+                "CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateUsername.UpdateProfileUsernameCommand", ConflictException) =>
+                denial.ErrorCode == "USERNAME_TAKEN" && denial.StatusCode is null or 409,
             ("shops", "CoffeePeek.Shops.Application.Features.Attribution.CreateShareAttributionCommand", _) =>
                 denial.GetType().FullName == "CoffeePeek.Shops.Application.Features.Attribution.AttributionException" &&
                 denial.StatusCode == 400 && denial.ErrorCode == "VALIDATION_FAILED" &&
