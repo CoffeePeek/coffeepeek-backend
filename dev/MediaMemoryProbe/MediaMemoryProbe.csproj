@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Minio" />
+    <Compile Include="../../CoffeePeek.MediaService/Services/MinioClients.cs" Link="MinioClients.cs" />
+    <Compile Include="../../CoffeePeek.MediaService/Services/S3MissingPolicyResponseHandler.cs" Link="S3MissingPolicyResponseHandler.cs" />
+  </ItemGroup>
+</Project>

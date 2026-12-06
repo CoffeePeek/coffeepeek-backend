@@ -12,7 +12,7 @@ public sealed class CheckInStorageMonitor(IServiceScopeFactory scopes, CheckInSt
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         using var scope = scopes.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IStorageService>().EnsureCheckInBucketPrivateAsync(timeout.Token);
-        await AuditAsync(timeout.Token);
+        await AuditAsync(timeout.Token, cancellationToken);
         state.RequireReady();
         await base.StartAsync(cancellationToken);
     }
@@ -24,13 +24,16 @@ public sealed class CheckInStorageMonitor(IServiceScopeFactory scopes, CheckInSt
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
-            await AuditAsync(timeout.Token);
+            await AuditAsync(timeout.Token, stoppingToken);
         }
     }
 
-    internal async Task AuditAsync(CancellationToken ct)
+    internal Task AuditAsync(CancellationToken ct) => AuditAsync(ct, ct);
+
+    private async Task AuditAsync(CancellationToken ct, CancellationToken callerCancellation)
     {
         var observedAt = clock.GetTimestamp();
+        var failure = StorageAuditFailure.PolicyUnverified;
         try
         {
             using var scope = scopes.CreateScope();
@@ -42,14 +45,14 @@ public sealed class CheckInStorageMonitor(IServiceScopeFactory scopes, CheckInSt
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            // SDK exception messages can contain endpoints/object keys. Log only a bounded failure message.
-            logger.LogWarning("Private photo storage policy audit failed.");
+            failure = StorageAuditFailure.FromException(error, callerCancellation);
+            logger.LogWarning("Private photo storage policy audit failed. Failure={FailureReason}", failure.SafeDescription);
         }
-        state.Invalidate();
-        logger.LogError("Private photo storage readiness revoked. Check provisioning and bucket policy.");
+        state.Invalidate(failure);
+        logger.LogError("Private photo storage readiness revoked. Failure={FailureReason}", failure.SafeDescription);
     }
 
     public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>
         Task.FromResult(state.IsReady ? HealthCheckResult.Healthy()
-            : HealthCheckResult.Unhealthy("Private photo storage has no recent successful policy audit."));
+            : HealthCheckResult.Unhealthy("Private photo storage has no recent successful policy audit. Failure=" + state.SafeFailureDescription));
 }

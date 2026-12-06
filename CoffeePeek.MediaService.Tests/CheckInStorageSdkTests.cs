@@ -12,7 +12,7 @@ public class CheckInStorageSdkTests
     public async Task MissingPolicyResponseIsPrivateButMissingBucketOrAccessDeniedIsNot()
     {
         var handler = new StorageHandler();
-        using var http = new HttpClient(handler);
+        using var http = new HttpClient(new S3MissingPolicyResponseHandler(handler));
         var client = new MinioClient().WithEndpoint("storage.test:9000").WithCredentials("test-reader", "test-secret")
             .WithRegion("us-east-1").WithHttpClient(http).WithSSL(false).Build();
         using var storage = new MinIOStorageService(new MinIOOptions(), client);
