@@ -9,6 +9,7 @@ public partial class AdminCoffeeShopQueryRepository
     private IQueryable<CoffeeShop> FilterShops(IQueryable<CoffeeShop> query, AdminCoffeeShopListOptions f)
     {
         if (f.CityId is { } city) query = query.Where(s => s.Location.CityId == city);
+        if (f.CoffeeWave is { } wave) query = query.Where(s => s.CoffeeWave == wave);
         if (f.Type is { } type) query = query.Where(s => s.Type == type);
         if (f.PriceRange is { } price) query = query.Where(s => s.PriceRange == price);
         if (f.IsHidden is { } hidden) query = query.Where(s => s.IsHidden == hidden);

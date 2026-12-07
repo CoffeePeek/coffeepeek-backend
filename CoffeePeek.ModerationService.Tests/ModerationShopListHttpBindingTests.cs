@@ -17,7 +17,7 @@ public sealed class ModerationShopListHttpBindingTests
         var first = Guid.NewGuid(); var second = Guid.NewGuid(); var city = Guid.NewGuid();
         await WithServer(async client =>
         {
-            var response = await client.GetAsync($"tests/moderation-shop-list?cityId={city}&equipmentIds={first}&equipmentIds={second}&priceRange=Moderate&type=Specialty&latitude=53.9&longitude=27.5&radiusKm=3&minCompleteness=40&hasPhotos=true&sortBy=distance&sortDirection=asc", Ct);
+            var response = await client.GetAsync($"tests/moderation-shop-list?cityId={city}&equipmentIds={first}&equipmentIds={second}&priceRange=Moderate&type=Specialty&coffeeWave=3&latitude=53.9&longitude=27.5&radiusKm=3&minCompleteness=40&hasPhotos=true&sortBy=distance&sortDirection=asc", Ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var request = await response.Content.ReadFromJsonAsync<GetAllModerationShopsQuery>(cancellationToken: Ct);
             Assert.NotNull(request);
@@ -25,6 +25,7 @@ public sealed class ModerationShopListHttpBindingTests
             Assert.Equal(new[] { first, second }, request.EquipmentIds);
             Assert.Equal(CoffeePeek.Contract.Enums.PriceRange.Moderate, request.PriceRange);
             Assert.Equal(CoffeePeek.Contract.Enums.CoffeeShopType.Specialty, request.Type);
+            Assert.Equal(3, request.CoffeeWave);
             Assert.Equal(53.9m, request.Latitude);
             Assert.Equal(3m, request.RadiusKm);
             Assert.Equal(40, request.MinCompleteness);
@@ -43,6 +44,8 @@ public sealed class ModerationShopListHttpBindingTests
     [InlineData("sortBy=distance")]
     [InlineData("minCompleteness=101")]
     [InlineData("type=99")]
+    [InlineData("coffeeWave=0")]
+    [InlineData("coffeeWave=5")]
     [InlineData("priceRange=99")]
     [InlineData("equipmentIds=00000000-0000-0000-0000-000000000000")]
     public Task InvalidAddedFilters_ReturnAutomaticBadRequest(string query) => WithServer(async client =>

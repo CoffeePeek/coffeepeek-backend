@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using CoffeePeek.Contract.Dtos.Contact;
 using CoffeePeek.Contract.Dtos.Menu;
 using CoffeePeek.Contract.Dtos.Schedule;
@@ -17,6 +19,15 @@ public class ModerationShopDto
     public string? Description { get; set; }
     public PriceRange PriceRange { get; set; }
     public CoffeeShopType? Type { get; set; }
+    private int? _coffeeWave;
+    [Range(1, 4)]
+    public int? CoffeeWave
+    {
+        get => _coffeeWave;
+        set { _coffeeWave = value; CoffeeWaveSpecified = true; }
+    }
+    [JsonIgnore]
+    public bool CoffeeWaveSpecified { get; private set; }
     public Guid? CityId { get; set; }
     public Guid? UserId { get; set; }
     public ModerationStatus ModerationStatus { get; set; }

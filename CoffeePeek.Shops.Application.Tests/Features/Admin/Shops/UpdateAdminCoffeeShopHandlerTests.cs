@@ -273,4 +273,39 @@ public class UpdateAdminCoffeeShopHandlerTests
         result.Data!.ProfileRevision.Should().Be(0);
         _bus.Verify(b => b.PublishAsync(It.IsAny<ShopProfileCacheInvalidationRequested>()), Times.Never);
     }
+    [Theory]
+    [InlineData(false, null, 3)]
+    [InlineData(true, null, null)]
+    [InlineData(true, 2, 2)]
+    public async Task CoffeeWave_OmissionPreservesAndExplicitValueOrNullReplaces(bool supplied, int? wave, int? expected)
+    {
+        var shop = new DomainCoffeeShop(null, "Shop", null, DomainPriceRange.Moderate, Guid.NewGuid());
+        shop.SetCoffeeWave(3);
+        _shops.Setup(r => r.GetByIdWithCatalogsAsync(shop.Id, _ct)).ReturnsAsync(shop);
+        var command = new UpdateAdminCoffeeShopCommand(shop.Id, "Shop", null, ContractPriceRange.Moderate, null, null, null, null, null)
+            { CoffeeWaveSpecified = supplied, CoffeeWave = wave };
+        var result = await UpdateAdminCoffeeShopHandler.Handle(command, _shops.Object, _cities.Object, _equipment.Object,
+            _beans.Object, _roasters.Object, _brew.Object, _bus.Object, _media, Mock.Of<IAddressGeocoder>(), _ct);
+        Assert.Equal(expected, shop.CoffeeWave);
+        Assert.Equal(expected, result.Data!.CoffeeWave);
+        Assert.Equal(1, shop.ProfileRevision);
+        _bus.Verify(b => b.PublishAsync(It.Is<ShopProfileCacheInvalidationRequested>(m => m.ShopId == shop.Id)), Times.Once);
+    }
+    [Fact]
+    public async Task CoffeeWave_InvalidValueDoesNotMutateOtherProfileFields()
+    {
+        var shop = new DomainCoffeeShop(null, "Original", null, DomainPriceRange.Moderate, Guid.NewGuid());
+        shop.SetCoffeeWave(3);
+        _shops.Setup(r => r.GetByIdWithCatalogsAsync(shop.Id, _ct)).ReturnsAsync(shop);
+        var command = new UpdateAdminCoffeeShopCommand(shop.Id, "Changed", null, ContractPriceRange.Cheap, null, null, null, null, null)
+            { CoffeeWaveSpecified = true, CoffeeWave = 5 };
+        await Assert.ThrowsAsync<ValidationException>(() => UpdateAdminCoffeeShopHandler.Handle(command, _shops.Object,
+            _cities.Object, _equipment.Object, _beans.Object, _roasters.Object, _brew.Object, _bus.Object, _media, Mock.Of<IAddressGeocoder>(), _ct));
+        Assert.Equal("Original", shop.Name);
+        Assert.Equal(DomainPriceRange.Moderate, shop.PriceRange);
+        Assert.Equal(3, shop.CoffeeWave);
+        Assert.Equal(0, shop.ProfileRevision);
+        Assert.Empty(_bus.Invocations);
+    }
+
 }

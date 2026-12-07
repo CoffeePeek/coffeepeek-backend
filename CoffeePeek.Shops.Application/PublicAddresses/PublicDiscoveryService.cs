@@ -123,7 +123,7 @@ public sealed class PublicDiscoveryService(IPublicAddressService addresses, IPro
         var zoneAddresses = await ReadAsync(PublicAddressKind.CoffeeZone,
             (zones ?? []).Select(x => x.Id).Concat(shops.Where(x => x.PrimaryZoneId.HasValue).Select(x => x.PrimaryZoneId!.Value)), ct);
         return new(shops.Select(x => new PublicMapShopDto(Required(shopAddresses, x.Id), x.Latitude, x.Longitude,
-                x.Title, x.Type, x.PrimaryZoneId is { } id ? Find(zoneAddresses, id) : null)).ToArray(),
+                x.Title, x.Type, x.PrimaryZoneId is { } id ? Find(zoneAddresses, id) : null, x.CoffeeWave)).ToArray(),
             clusters ?? [], (zones ?? []).Select(x => new PublicZoneDto(Required(zoneAddresses, x.Id), x.Name, x.Description,
                 x.Latitude, x.Longitude, x.RadiusMeters, x.ShopCount, x.Polygon, x.Color)).ToArray(), truncated ?? false);
     }

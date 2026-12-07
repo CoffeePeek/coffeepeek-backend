@@ -5,6 +5,7 @@ namespace CoffeePeek.Moderation.Application.Abstractions;
 public sealed record ModerationShopListOptions
 {
     public Guid? CityId { get; init; }
+    public int? CoffeeWave { get; init; }
     public PriceRange? PriceRange { get; init; }
     public Guid[] EquipmentIds { get; init; } = [];
     public Guid[] BeanIds { get; init; } = [];

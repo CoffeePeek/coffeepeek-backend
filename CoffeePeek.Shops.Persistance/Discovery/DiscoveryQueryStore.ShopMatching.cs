@@ -74,6 +74,8 @@ public sealed partial class DiscoveryQueryStore
             var focus = f.Type switch { "specialty" => CoffeeFocusType.Specialty, "coffee-bar" => CoffeeFocusType.CoffeeBar, _ => CoffeeFocusType.Cafe };
             shops = shops.Where(s => s.Type == focus);
         }
+        if (f.CoffeeWave is { } wave)
+            shops = shops.Where(s => s.CoffeeWave == wave);
         var now = DateTime.UtcNow;
         if (f.IsNew.HasValue)
             shops = shops.Where(s => s.IsNew == f.IsNew.Value);

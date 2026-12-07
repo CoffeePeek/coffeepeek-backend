@@ -157,4 +157,31 @@ public sealed class ModerationShopListQueryTests
     }
     private static Task<(IReadOnlyList<ModerationShop> Items, int TotalCount)> Query(ModerationDbContext db, int page, int pageSize, ModerationShopListOptions options) =>
         new QueryModerationShopRepository(db).GetPagedForReviewAsync(page, pageSize, null, null, null, ct: Ct, options: options);
+    [Fact]
+    public async Task CoffeeWave_FilterExcludesUnknownAndAppliesBeforeCountAndPaging()
+    {
+        await using var db = CreateContext();
+        var city = Guid.NewGuid();
+        var all = Enumerable.Range(0, 27).Select(i =>
+        {
+            var shop = NewShop($"Cafe {i:D2}", city);
+            shop.SetCoffeeWave(i < 4 ? null : i % 2 == 0 ? 2 : 3);
+            return shop;
+        }).ToArray();
+        db.AddRange(all); await db.SaveChangesAsync(Ct);
+        var expected = all.Where(s => s.CoffeeWave == 3).OrderBy(s => s.Name).Select(s => s.Id).ToArray();
+        var actual = new List<Guid>();
+        for (var page = 1; page <= 4; page++)
+        {
+            var result = await Query(db, page, 4, new() { CoffeeWave = 3, SortBy = "name", SortDirection = "asc" });
+            Assert.Equal(expected.Length, result.TotalCount);
+            Assert.All(result.Items, s => Assert.Equal(3, s.CoffeeWave));
+            actual.AddRange(result.Items.Select(s => s.Id));
+        }
+        Assert.Equal(expected, actual);
+        var unfiltered = await Query(db, 1, 100, new() { CoffeeWave = null });
+        Assert.Equal(27, unfiltered.TotalCount);
+        Assert.Equal(4, unfiltered.Items.Count(s => s.CoffeeWave is null));
+    }
+
 }

@@ -35,6 +35,7 @@ public static class GetAllModerationShopsHandler
             new ModerationShopListOptions
             {
                 CityId = query.CityId,
+                CoffeeWave = query.CoffeeWave,
                 PriceRange = query.PriceRange.HasValue ? (DomainPriceRange)(int)query.PriceRange.Value : null,
                 EquipmentIds = query.EquipmentIds,
                 BeanIds = query.BeanIds,

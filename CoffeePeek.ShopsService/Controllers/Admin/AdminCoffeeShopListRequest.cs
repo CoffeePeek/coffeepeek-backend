@@ -10,6 +10,7 @@ public sealed class AdminCoffeeShopListRequest : IValidatableObject
     [StringLength(100)] public string? Search { get; init; }
     [EnumDataType(typeof(CoffeeShopStatus))] public CoffeeShopStatus? Status { get; init; }
     public bool? ImportedFromFile { get; init; }
+    [Range(1, 4)] public int? CoffeeWave { get; init; }
     public Guid? CityId { get; init; }
     [EnumDataType(typeof(CoffeeFocusType))] public CoffeeFocusType? Type { get; init; }
     [EnumDataType(typeof(PriceRange))] public PriceRange? PriceRange { get; init; }
@@ -54,7 +55,7 @@ public sealed class AdminCoffeeShopListRequest : IValidatableObject
 
     public AdminCoffeeShopListOptions ToOptions(Guid? viewerUserId) => new()
     {
-        CityId = CityId, Type = Type, PriceRange = PriceRange,
+        CityId = CityId, Type = Type, CoffeeWave = CoffeeWave, PriceRange = PriceRange,
         EquipmentIds = EquipmentIds, BeanIds = BeanIds, RoasterIds = RoasterIds,
         BrewMethodIds = BrewMethodIds, TagIds = TagIds,
         IsOpen = IsOpen, IsNew = IsNew, HasPhotos = HasPhotos, IsHidden = IsHidden,

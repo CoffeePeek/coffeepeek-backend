@@ -1,0 +1,1746 @@
+{
+  "approvedAt": "2026-12-07",
+  "approval": "User approved all filled hypotheses and confirmed wave numbers were not edited; unknown rows must remain unset.",
+  "sourceWorkbook": "coffeepeek-waves-web-audit-2026-12-07.xlsx",
+  "totalSourceRows": 378,
+  "assignedRows": 248,
+  "unassignedRows": 130,
+  "assignments": [
+    {
+      "slug": "1801-kofe-pr-nezavisimosti-95",
+      "coffeeWave": 3,
+      "name": "1801 кофе",
+      "city": "Минск",
+      "address": "пр. Независимости 95"
+    },
+    {
+      "slug": "26-ulyanovskaya-ulitsa-30",
+      "coffeeWave": 3,
+      "name": "26",
+      "city": "Минск",
+      "address": "Ульяновская улица, 30"
+    },
+    {
+      "slug": "404-error-prosp-dzerzhinskogo-34",
+      "coffeeWave": 3,
+      "name": "404 Error",
+      "city": "Минск",
+      "address": "просп. Дзержинского, 34"
+    },
+    {
+      "slug": "aleks-gomel-prosp-lenina-4",
+      "coffeeWave": 2,
+      "name": "Алекс",
+      "city": "Гомель",
+      "address": "Гомель, просп. Ленина, 4"
+    },
+    {
+      "slug": "ameniel-petra-mstislavtsa-12",
+      "coffeeWave": 3,
+      "name": "Ameniel",
+      "city": "Минск",
+      "address": "Петра мстиславца 12"
+    },
+    {
+      "slug": "apostraf-ulitsa-alibegova-28",
+      "coffeeWave": 3,
+      "name": "Апостраф",
+      "city": "Минск",
+      "address": "улица Алибегова, 28"
+    },
+    {
+      "slug": "bal-zak-ul-dolgobrodskaya-16",
+      "coffeeWave": 2,
+      "name": "Бальзак",
+      "city": "Минск",
+      "address": "ул. Долгобродская, 16"
+    },
+    {
+      "slug": "black-coffee-lozhynskaya-vulitsa-4",
+      "coffeeWave": 3,
+      "name": "Black coffee",
+      "city": "Минск",
+      "address": "Ложынская вуліца, 4"
+    },
+    {
+      "slug": "black-coffee-ul-melezha-1",
+      "coffeeWave": 3,
+      "name": "BLACK COFFEE",
+      "city": "Минск",
+      "address": "ул. Мележа 1"
+    },
+    {
+      "slug": "blasercafe-ul-nemiga-5-minsk-minskaya-oblast-220000-belarus",
+      "coffeeWave": 2,
+      "name": "Blasercafe",
+      "city": "Минск",
+      "address": "ул. Немига 5, Минск"
+    },
+    {
+      "slug": "brew-art-specialty-ul-chkalova-30",
+      "coffeeWave": 3,
+      "name": "Brew Art Specialty",
+      "city": "Минск",
+      "address": "ул. Чкалова, 30"
+    },
+    {
+      "slug": "bulochki-partizanskiy-prospekt-79-trts-prizma-1-y-uroven",
+      "coffeeWave": 2,
+      "name": "Булочки",
+      "city": "Минск",
+      "address": "Партизанский проспект, 79, ТРЦ Prizma, 1-й уровень"
+    },
+    {
+      "slug": "bulochki-prospekt-dzerzhinskogo-104-korp-2-tts-titan-1-y-etazh",
+      "coffeeWave": 2,
+      "name": "Булочки",
+      "city": "Минск",
+      "address": "проспект Дзержинского, 104, корп. 2, ТЦ Титан, 1-й этаж"
+    },
+    {
+      "slug": "bulochki-prospekt-dzerzhinskogo-19",
+      "coffeeWave": 2,
+      "name": "Булочки",
+      "city": "Минск",
+      "address": "проспект Дзержинского, 19"
+    },
+    {
+      "slug": "bulochki-prospekt-nezavisimosti-32a-2",
+      "coffeeWave": 3,
+      "name": "Булочки",
+      "city": "Минск",
+      "address": "проспект Независимости, 32A/2"
+    },
+    {
+      "slug": "bulochki-prospekt-pobediteley-135b-1-y-etazh",
+      "coffeeWave": 2,
+      "name": "Булочки",
+      "city": "Минск",
+      "address": "проспект Победителей, 135Б, 1-й этаж"
+    },
+    {
+      "slug": "caffisso-coffee-selitskogo-65",
+      "coffeeWave": 2,
+      "name": "Caffisso Coffee",
+      "city": "Минск",
+      "address": "Селицкого 65"
+    },
+    {
+      "slug": "cakes-by-d-kopishche-ul-aviatsionnaya-12",
+      "coffeeWave": 2,
+      "name": "Cakes.by",
+      "city": "Минск",
+      "address": "д. Копище, ул. Авиационная, 12"
+    },
+    {
+      "slug": "chaikoff-gomel-ul-kirova-21a",
+      "coffeeWave": 2,
+      "name": "Chaikoff",
+      "city": "Гомель",
+      "address": "Гомель, ул. Кирова, 21А"
+    },
+    {
+      "slug": "chas-kavy-lida-ul-leninskaya-18",
+      "coffeeWave": 2,
+      "name": "Час Кавы",
+      "city": "Лида",
+      "address": "Лида, ул. Ленинская, 18"
+    },
+    {
+      "slug": "chocomay-prospekt-lenina-25",
+      "coffeeWave": 3,
+      "name": "Chocomay",
+      "city": "Могилёв",
+      "address": "Проспект Ленина, 25"
+    },
+    {
+      "slug": "chto-to-tipa-kafe-bratskaya-ul-15",
+      "coffeeWave": 3,
+      "name": "Что-то типа кафе",
+      "city": "Минск",
+      "address": "Братская ул., 15"
+    },
+    {
+      "slug": "coffee-art-ul-aerodromnaya-32",
+      "coffeeWave": 2,
+      "name": "Coffee Art",
+      "city": "Минск",
+      "address": "ул. Аэродромная, 32"
+    },
+    {
+      "slug": "coffee-art-ul-olshevskogo-1-a",
+      "coffeeWave": 2,
+      "name": "Coffee Art",
+      "city": "Минск",
+      "address": "ул. Ольшевского 1 А"
+    },
+    {
+      "slug": "coffee-embassy-pr-mira-1",
+      "coffeeWave": 3,
+      "name": "Coffee Embassy",
+      "city": "Минск",
+      "address": "пр. Мира 1"
+    },
+    {
+      "slug": "coffee-embassy-pr-t-pobediteley-115",
+      "coffeeWave": 3,
+      "name": "Coffee Embassy",
+      "city": "Минск",
+      "address": "пр-т. Победителей 115"
+    },
+    {
+      "slug": "coffee-embassy-tts-zamok-1-etazh-pr-t-pobediteley-65",
+      "coffeeWave": 3,
+      "name": "Coffee Embassy",
+      "city": "Минск",
+      "address": "ТЦ Замок, 1 этаж, пр-т. Победителей 65"
+    },
+    {
+      "slug": "coffee-embassy-ul-karla-marksa-6",
+      "coffeeWave": 3,
+      "name": "Coffee Embassy",
+      "city": "Минск",
+      "address": "ул. Карла Маркса 6"
+    },
+    {
+      "slug": "coffee-embassy-ul-mikhaila-milya-9-kopishche",
+      "coffeeWave": 3,
+      "name": "Coffee Embassy",
+      "city": "Минск",
+      "address": "ул. Михаила Миля 9, Копище"
+    },
+    {
+      "slug": "coffee-embassy-ul-petra-mstislavtsa-8",
+      "coffeeWave": 3,
+      "name": "Coffee Embassy",
+      "city": "Минск",
+      "address": "ул. Петра Мстиславца 8"
+    },
+    {
+      "slug": "coffee-embassy-ulitsa-rumyantseva-11",
+      "coffeeWave": 3,
+      "name": "Coffee Embassy",
+      "city": "Минск",
+      "address": "улица Румянцева 11"
+    },
+    {
+      "slug": "coffee-everyday-ul-lili-karastoyanovoy-2a",
+      "coffeeWave": 3,
+      "name": "Coffee Everyday",
+      "city": "Минск",
+      "address": "ул. Лили Карастояновой, 2А"
+    },
+    {
+      "slug": "coffee-point-irininskaya-ul-25",
+      "coffeeWave": 3,
+      "name": "Coffee Point",
+      "city": "Гомель",
+      "address": "Ирининская ул., 25"
+    },
+    {
+      "slug": "coffee-toast-gomel-prosp-lenina-10",
+      "coffeeWave": 2,
+      "name": "Coffee&Toast",
+      "city": "Гомель",
+      "address": "Гомель, просп. Ленина, 10"
+    },
+    {
+      "slug": "coffee-wanted-ul-kalvariyskaya-21",
+      "coffeeWave": 2,
+      "name": "Coffee Wanted",
+      "city": "Минск",
+      "address": "ул. Кальварийская 21"
+    },
+    {
+      "slug": "coffeecake-dolginovskiy-trakt-188-tts-all-house",
+      "coffeeWave": 2,
+      "name": "Coffeecake",
+      "city": "Минск",
+      "address": "Долгиновский тракт, 188, ТЦ ALL House"
+    },
+    {
+      "slug": "coffeemouse-fabryka-kukhnya-vulitsa-svyardlova-2",
+      "coffeeWave": 2,
+      "name": "CoffeeMouse",
+      "city": "Минск",
+      "address": "Фабрыка-кухня, вулiца Свярдлова 2"
+    },
+    {
+      "slug": "coffelion-igumenskiy-trakt-14-minsk-minskaya-oblast-belarus",
+      "coffeeWave": 2,
+      "name": "Coffelion",
+      "city": "Минск",
+      "address": "Игуменский тракт 14"
+    },
+    {
+      "slug": "come-la-ul-zhoresa-alfyorova-9-minsk",
+      "coffeeWave": 2,
+      "name": "Come la",
+      "city": "Минск",
+      "address": "ул. Жореса Алфёрова, 9, Минск"
+    },
+    {
+      "slug": "community-specialty-coffee-shop-ul-vostochnaya-129",
+      "coffeeWave": 2,
+      "name": "COMMUNITY Specialty Coffee Shop",
+      "city": "Минск",
+      "address": "ул. Восточная 129"
+    },
+    {
+      "slug": "corporation-coffee-smorgovskiy-trakt-3",
+      "coffeeWave": 3,
+      "name": "Corporation Coffee",
+      "city": "Минск",
+      "address": "Сморговский тракт 3"
+    },
+    {
+      "slug": "cups-coffee-bar-ulitsa-papanina-11",
+      "coffeeWave": 3,
+      "name": "Cups coffee bar",
+      "city": "Минск",
+      "address": "улица Папанина 11"
+    },
+    {
+      "slug": "daily-dose-ul-engelsa-8",
+      "coffeeWave": 2,
+      "name": "DAILY DOSE",
+      "city": "Минск",
+      "address": "ул. Энгельса, 8"
+    },
+    {
+      "slug": "deli-grodno-ul-ozheshko-33",
+      "coffeeWave": 2,
+      "name": "Дели",
+      "city": "Гродно",
+      "address": "Гродно, ул. Ожешко, 33"
+    },
+    {
+      "slug": "dobraya-kava-ulitsa-7-go-noyabrya-17",
+      "coffeeWave": 2,
+      "name": "Добрая Кава",
+      "city": "Лида",
+      "address": "улица 7-го Ноября, 17"
+    },
+    {
+      "slug": "doppio-ul-zamkovaya-12a",
+      "coffeeWave": 2,
+      "name": "Доппио",
+      "city": "Гродно",
+      "address": "ул. Замковая, 12А"
+    },
+    {
+      "slug": "dreva-ul-oktyabrskaya-16-minsk-minskaya-oblast-belarus",
+      "coffeeWave": 2,
+      "name": "DREVA",
+      "city": "Минск",
+      "address": "ул. Октябрьская 16, Минск, Минская область, Беларусь"
+    },
+    {
+      "slug": "dukhovka-ulitsa-evfrosini-polotskoy-5",
+      "coffeeWave": 3,
+      "name": "Духовка",
+      "city": "Минск",
+      "address": "улица Евфросиньи Полоцкой, 5"
+    },
+    {
+      "slug": "dyuna-grodno-ul-mostovaya-31-etazh-1",
+      "coffeeWave": 3,
+      "name": "Дюна",
+      "city": "Гродно",
+      "address": "Гродно, ул. Мостовая, 31, этаж 1"
+    },
+    {
+      "slug": "dzhezva-grodno-ul-sovetskaya-5",
+      "coffeeWave": 2,
+      "name": "Джезва",
+      "city": "Гродно",
+      "address": "Гродно, ул. Советская, 5"
+    },
+    {
+      "slug": "elkofe-grodno-ul-dominikanskaya-3",
+      "coffeeWave": 2,
+      "name": "Элькофе",
+      "city": "Гродно",
+      "address": "Гродно, ул. Доминиканская, 3"
+    },
+    {
+      "slug": "emem-kofe-ul-aerodromnaya-16",
+      "coffeeWave": 3,
+      "name": "Эмэм кофе",
+      "city": "Минск",
+      "address": "ул. Аэродромная, 16"
+    },
+    {
+      "slug": "everyday-per-tuchinskiy-2a",
+      "coffeeWave": 2,
+      "name": "Everyday",
+      "city": "Минск",
+      "address": "пер. Тучинский 2а"
+    },
+    {
+      "slug": "fabrika-ul-petra-mstislavtsa-18",
+      "coffeeWave": 3,
+      "name": "FABRIKA",
+      "city": "Минск",
+      "address": "ул. Петра Мстиславца 18"
+    },
+    {
+      "slug": "famcoffee-prospekt-nezavisimosti-43",
+      "coffeeWave": 3,
+      "name": "FamCoffee",
+      "city": "Минск",
+      "address": "проспект Независимости 43"
+    },
+    {
+      "slug": "galaktyka-kavy-brest-ul-pushkinskaya-6",
+      "coffeeWave": 2,
+      "name": "Галактыка кавы",
+      "city": "Брест",
+      "address": "Брест, ул. Пушкинская, 6"
+    },
+    {
+      "slug": "georgievskaya-kofeynya-golodeda-77a",
+      "coffeeWave": 3,
+      "name": "Георгиевская кофейня",
+      "city": "Минск",
+      "address": "Заводской район"
+    },
+    {
+      "slug": "goodies-ul-bratskaya-9",
+      "coffeeWave": 2,
+      "name": "Goodies",
+      "city": "Минск",
+      "address": "ул. Братская, 9"
+    },
+    {
+      "slug": "goodies-ul-kalvariyskaya-44",
+      "coffeeWave": 2,
+      "name": "Goodies",
+      "city": "Минск",
+      "address": "ул. Кальварийская, 44"
+    },
+    {
+      "slug": "jinnee-lida-ul-sovetskaya-23",
+      "coffeeWave": 2,
+      "name": "Jinnee",
+      "city": "Лида",
+      "address": "Лида, ул. Советская, 23"
+    },
+    {
+      "slug": "kattycoffee-ul-efrosini-polotskoy-1",
+      "coffeeWave": 3,
+      "name": "KattyCoffee",
+      "city": "Минск",
+      "address": "ул. Ефросиньи Полоцкой 1"
+    },
+    {
+      "slug": "kava-vau-ulitsa-yakuba-kolasa-49",
+      "coffeeWave": 3,
+      "name": "Кава Вау",
+      "city": "Минск",
+      "address": "улица Якуба Коласа, 49"
+    },
+    {
+      "slug": "kavka-prospekt-nezavisimosti-74",
+      "coffeeWave": 3,
+      "name": "Kavka",
+      "city": "Минск",
+      "address": "проспект Независимости 74"
+    },
+    {
+      "slug": "kavyarnya-av-grodno-ul-sovetskaya-14",
+      "coffeeWave": 3,
+      "name": "Кавярня АВ",
+      "city": "Гродно",
+      "address": "ул. Советская, 14"
+    },
+    {
+      "slug": "kifa-ul-rakovskaya-4-korp-3",
+      "coffeeWave": 2,
+      "name": "Кифа",
+      "city": "Минск",
+      "address": "ул. Раковская, 4, корп. 3"
+    },
+    {
+      "slug": "kirpich-i-zerno-grodno-ul-parizhskoy-kommuny-2",
+      "coffeeWave": 2,
+      "name": "Кирпич и Зерно",
+      "city": "Гродно",
+      "address": "Гродно, ул. Парижской Коммуны, 2"
+    },
+    {
+      "slug": "kitchen-coffee-roasters-ul-oktyabrskaya-16-4",
+      "coffeeWave": 3,
+      "name": "Kitchen Coffee Roasters",
+      "city": "Минск",
+      "address": "ул. Октябрьская, 16/4"
+    },
+    {
+      "slug": "kofe-45-ul-leonida-bedy-45",
+      "coffeeWave": 2,
+      "name": "Кофе 45",
+      "city": "Минск",
+      "address": "ул. Леонида Беды, 45"
+    },
+    {
+      "slug": "kofe-mesto-prosp-nezavisimosti-43",
+      "coffeeWave": 3,
+      "name": "Кофе Место",
+      "city": "Минск",
+      "address": "просп. Независимости, 43"
+    },
+    {
+      "slug": "kofe-po-puti-ulitsa-chkalova-35-vitebsk-vitebskaya-oblast",
+      "coffeeWave": 3,
+      "name": "Кофе по пути",
+      "city": "Витебск",
+      "address": "улица Чкалова 35"
+    },
+    {
+      "slug": "kofe-point-gomel-ul-mazurova-3",
+      "coffeeWave": 3,
+      "name": "Кофе Поинт",
+      "city": "Гомель",
+      "address": "Гомель, ул. Мазурова, 3"
+    },
+    {
+      "slug": "kofe-saund-1-etazh-zhivoy-khleb-ul-petra-glebki-5",
+      "coffeeWave": 2,
+      "name": "Кофе Саунд",
+      "city": "Минск",
+      "address": "1 этаж, Живой Хлеб, ул. Петра Глебки 5"
+    },
+    {
+      "slug": "kofe-saund-pr-t-pobediteley-7a",
+      "coffeeWave": 2,
+      "name": "Кофе Саунд",
+      "city": "Минск",
+      "address": "пр-т. Победителей 7А"
+    },
+    {
+      "slug": "kofe-saund-ul-belgradskaya-5",
+      "coffeeWave": 2,
+      "name": "Кофе Саунд",
+      "city": "Минск",
+      "address": "ул. Белградская 5"
+    },
+    {
+      "slug": "kofe-saund-ul-mikhaila-savitskogo-22",
+      "coffeeWave": 2,
+      "name": "Кофе Саунд",
+      "city": "Минск",
+      "address": "ул. Михаила Савицкого, 22"
+    },
+    {
+      "slug": "kofeynya-americano-ul-internatsionalnaya-5-minsk-minskaya-oblast-belarus",
+      "coffeeWave": 2,
+      "name": "Americano",
+      "city": "Минск",
+      "address": "ул. Интернациональная 5"
+    },
+    {
+      "slug": "kofeynya-ulitsa-suvorova-2-vitebsk-vitebskaya-oblast",
+      "coffeeWave": 2,
+      "name": "Кофейня",
+      "city": "Витебск",
+      "address": "улица Суворова 2"
+    },
+    {
+      "slug": "kofeyok-partizanskiy-prospekt-49",
+      "coffeeWave": 3,
+      "name": "Кофеёк",
+      "city": "Минск",
+      "address": "Партизанский проспект, 49"
+    },
+    {
+      "slug": "kofeyok-ul-surganova-36",
+      "coffeeWave": 3,
+      "name": "Кофеёк",
+      "city": "Минск",
+      "address": "ул Сурганова 36"
+    },
+    {
+      "slug": "kofta-petra-mstislavtsa-2",
+      "coffeeWave": 3,
+      "name": "Кофта",
+      "city": "Минск",
+      "address": "Петра Мстиславца, 2"
+    },
+    {
+      "slug": "lauka-ul-oktyabrskaya-23",
+      "coffeeWave": 2,
+      "name": "Лаўка",
+      "city": "Минск",
+      "address": "ул. Октябрьская, 23"
+    },
+    {
+      "slug": "lavazza-coffee-3-etazh-tts-prizma-partizanskiy-prosp-79",
+      "coffeeWave": 2,
+      "name": "Lavazza Coffee",
+      "city": "Минск",
+      "address": "3 этаж, ТЦ Prizma, Партизанский просп. 79"
+    },
+    {
+      "slug": "lavazza-coffee-prospekt-pobediteley-65-tts-zamok-2",
+      "coffeeWave": 2,
+      "name": "Lavazza coffee",
+      "city": "Минск",
+      "address": "проспект Победителей 65 ТЦ Замок 2"
+    },
+    {
+      "slug": "lavazza-coffee-ul-petra-mstislavtsa-11",
+      "coffeeWave": 2,
+      "name": "Lavazza Coffee",
+      "city": "Минск",
+      "address": "ул. Петра Мстиславца, 11"
+    },
+    {
+      "slug": "lavazza-ul-nemiga-5",
+      "coffeeWave": 2,
+      "name": "Lavazza",
+      "city": "Минск",
+      "address": "ул. Немига, 5"
+    },
+    {
+      "slug": "le-cafe-gomel-prosp-lenina-29a",
+      "coffeeWave": 2,
+      "name": "Le Cafe",
+      "city": "Гомель",
+      "address": "Гомель, просп. Ленина, 29А"
+    },
+    {
+      "slug": "le-pigeon-pr-nezavisimosti-37",
+      "coffeeWave": 2,
+      "name": "Le pigeon",
+      "city": "Минск",
+      "address": "пр. Независимости 37"
+    },
+    {
+      "slug": "liluok-ul-leonida-bedy-26",
+      "coffeeWave": 2,
+      "name": "ЛиЛуОк",
+      "city": "Минск",
+      "address": "ул. Леонида Беды, 26"
+    },
+    {
+      "slug": "limarossa-ul-skryganova-4a",
+      "coffeeWave": 3,
+      "name": "Limarossa",
+      "city": "Минск",
+      "address": "ул. Скрыганова 4а"
+    },
+    {
+      "slug": "litl-mops-ul-kirilla-turovskogo-16",
+      "coffeeWave": 2,
+      "name": "Литл Мопс",
+      "city": "Минск",
+      "address": "ул. Кирилла Туровского 16"
+    },
+    {
+      "slug": "lmk-ulitsa-suvorova-30-4",
+      "coffeeWave": 3,
+      "name": "ЛМК",
+      "city": "Витебск",
+      "address": "улица Суворова, 30/4"
+    },
+    {
+      "slug": "lovecoffee-ul-pritytskogo-2k3",
+      "coffeeWave": 3,
+      "name": "LoveCoffee",
+      "city": "Минск",
+      "address": "ул. Притыцкого, 2к3"
+    },
+    {
+      "slug": "luna-vitebsk-ul-sovetskaya-15",
+      "coffeeWave": 3,
+      "name": "Луна",
+      "city": "Витебск",
+      "address": "Витебск, ул. Советская, 15"
+    },
+    {
+      "slug": "lyubiteli-prospekt-dzerzhinskogo-94-220116",
+      "coffeeWave": 3,
+      "name": "Любители",
+      "city": "Минск",
+      "address": "проспект Дзержинского, 94"
+    },
+    {
+      "slug": "manufactura-roasters-olshanskaya-ul-5",
+      "coffeeWave": 3,
+      "name": "Manufactura Roasters",
+      "city": "Минск",
+      "address": "Ольшанская ул., 5"
+    },
+    {
+      "slug": "marconi-coffee-gelato-ulitsa-pritytskogo-156",
+      "coffeeWave": 3,
+      "name": "Marconi Coffee&Gelato",
+      "city": "Минск",
+      "address": "улица Притыцкого, 156"
+    },
+    {
+      "slug": "marconi-coffee-roasters-ul-timiryazeva-74a-minsk-minskaya-oblast-belarus",
+      "coffeeWave": 3,
+      "name": "MARCONI coffee roasters",
+      "city": "Минск",
+      "address": "ул. Тимирязева 74a"
+    },
+    {
+      "slug": "marconi-ul-lva-tolstogo-1",
+      "coffeeWave": 3,
+      "name": "MARCONI",
+      "city": "Минск",
+      "address": "ул. Льва Толстого, 1"
+    },
+    {
+      "slug": "marconi-ul-myasnikova-35",
+      "coffeeWave": 3,
+      "name": "Marconi",
+      "city": "Минск",
+      "address": "ул. Мясникова 35"
+    },
+    {
+      "slug": "marconi-ul-sergeya-esenina-74",
+      "coffeeWave": 3,
+      "name": "Marconi",
+      "city": "Минск",
+      "address": "ул. Сергея Есенина, 74"
+    },
+    {
+      "slug": "marks-coffee-roasters-minsk-ul-pritytskogo-156k1-1",
+      "coffeeWave": 3,
+      "name": "Marks Coffee Roasters",
+      "city": "Минск",
+      "address": "Минск, ул. Притыцкого, 156к1-1"
+    },
+    {
+      "slug": "marks-coffee-roasters-ul-zolotaya-gorka-14a",
+      "coffeeWave": 3,
+      "name": "Маркс Coffee Roasters",
+      "city": "Минск",
+      "address": "ул. Золотая горка, 14А"
+    },
+    {
+      "slug": "marks-kofe-i-knigi-ul-kiselyova-39",
+      "coffeeWave": 3,
+      "name": "Маркс Кофе и Книги",
+      "city": "Минск",
+      "address": "ул. Киселёва, 39"
+    },
+    {
+      "slug": "marks-prospekt-nezavisimosti-83",
+      "coffeeWave": 3,
+      "name": "Маркс",
+      "city": "Минск",
+      "address": "проспект Независимости, 83"
+    },
+    {
+      "slug": "marks-ul-bogdanovicha-23",
+      "coffeeWave": 3,
+      "name": "Маркс",
+      "city": "Минск",
+      "address": "ул. Богдановича, 23"
+    },
+    {
+      "slug": "marks-ul-karla-marksa-11-minsk-minskaya-oblast-220030-belarus",
+      "coffeeWave": 3,
+      "name": "Маркс",
+      "city": "Минск",
+      "address": "ул. Карла Маркса 11"
+    },
+    {
+      "slug": "marks-ul-kozlova-2",
+      "coffeeWave": 3,
+      "name": "Маркс",
+      "city": "Минск",
+      "address": "ул. Козлова, 2"
+    },
+    {
+      "slug": "mbc-culture-lida-ul-zamkovaya-2",
+      "coffeeWave": 3,
+      "name": "MBC Culture",
+      "city": "Лида",
+      "address": "Лида, ул. Замковая, 2"
+    },
+    {
+      "slug": "memories-partizanskiy-prospekt-89",
+      "coffeeWave": 3,
+      "name": "Memories",
+      "city": "Минск",
+      "address": "Партизанский проспект, 89"
+    },
+    {
+      "slug": "merci-mogilyov-ul-leninskaya-26",
+      "coffeeWave": 2,
+      "name": "Merci",
+      "city": "Могилёв",
+      "address": "Могилёв, ул. Ленинская, 26"
+    },
+    {
+      "slug": "mir-coffee-ul-nikoly-tesly-16",
+      "coffeeWave": 3,
+      "name": "MIR COFFEE",
+      "city": "Минск",
+      "address": "ул. Николы Теслы 16"
+    },
+    {
+      "slug": "mitskevicha-22-ulitsa-adama-mitskevicha-22",
+      "coffeeWave": 3,
+      "name": "Мицкевича 22",
+      "city": "Лида",
+      "address": "улица Адама Мицкевича, 22"
+    },
+    {
+      "slug": "moby-dick-ul-oktyabrskaya-16",
+      "coffeeWave": 3,
+      "name": "Moby Dick",
+      "city": "Минск",
+      "address": "ул. Октябрьская 16"
+    },
+    {
+      "slug": "molniya-novovilenskaya-ul-39",
+      "coffeeWave": 3,
+      "name": "Молния",
+      "city": "Минск",
+      "address": "Нововиленская ул., 39"
+    },
+    {
+      "slug": "moon-ulitsa-petra-mstislavtsa-9",
+      "coffeeWave": 3,
+      "name": "Moon",
+      "city": "Минск",
+      "address": "улица Гамарника, 30"
+    },
+    {
+      "slug": "mroya-prosp-nezavisimosti-43",
+      "coffeeWave": 3,
+      "name": "Мроя",
+      "city": "Минск",
+      "address": "просп. Независимости, 43"
+    },
+    {
+      "slug": "music-box-ul-oktyabrskaya-19-minsk",
+      "coffeeWave": 3,
+      "name": "Music Box",
+      "city": "Минск",
+      "address": "ул. Октябрьская 19, Минск"
+    },
+    {
+      "slug": "myloverberry-prospekt-mira-1",
+      "coffeeWave": 3,
+      "name": "Myloverberry",
+      "city": "Минск",
+      "address": "проспект Мира, 1"
+    },
+    {
+      "slug": "naked-specialty-ul-zakharova-42",
+      "coffeeWave": 3,
+      "name": "Naked Specialty",
+      "city": "Минск",
+      "address": "ул. Захарова, 42"
+    },
+    {
+      "slug": "ne-on-ul-yakuba-kolasa-33",
+      "coffeeWave": 3,
+      "name": "Ne`on",
+      "city": "Минск",
+      "address": "ул. Якуба Коласа, 33"
+    },
+    {
+      "slug": "no-w-ulitsa-lenina-52a",
+      "coffeeWave": 3,
+      "name": "NO:W",
+      "city": "Витебск",
+      "address": "улица Ленина 52A"
+    },
+    {
+      "slug": "nova-bakery-starovilenskaya-10",
+      "coffeeWave": 3,
+      "name": "Нова",
+      "city": "Минск",
+      "address": "Старовиленская 10"
+    },
+    {
+      "slug": "one-more-ulitsa-yakuba-kolasa-73-k3",
+      "coffeeWave": 3,
+      "name": "One More",
+      "city": "Минск",
+      "address": "улица Независимости 111"
+    },
+    {
+      "slug": "one-plus-coffee-ulitsa-sverdlova-15",
+      "coffeeWave": 3,
+      "name": "One Plus Coffee",
+      "city": "Минск",
+      "address": "улица Свердлова 15"
+    },
+    {
+      "slug": "osmolovka-ul-kiselyova-23",
+      "coffeeWave": 3,
+      "name": "Осмоловка",
+      "city": "Минск",
+      "address": "ул. Киселёва, 23"
+    },
+    {
+      "slug": "oxy-ulitsa-kuybysheva-25",
+      "coffeeWave": 3,
+      "name": "Oxy",
+      "city": "Минск",
+      "address": "улица Куйбышева 25"
+    },
+    {
+      "slug": "papa-pek-prosp-nezavisimosti-60",
+      "coffeeWave": 3,
+      "name": "Папа пек",
+      "city": "Минск",
+      "address": "просп. Независимости, 60"
+    },
+    {
+      "slug": "paragraph-coffee-brest-nab-frantsiska-skoriny-2",
+      "coffeeWave": 2,
+      "name": "Paragraph Coffee",
+      "city": "Брест",
+      "address": "Брест, наб. Франциска Скорины, 2"
+    },
+    {
+      "slug": "paragraph-coffee-brest-ul-karbysheva-32",
+      "coffeeWave": 2,
+      "name": "Paragraph Coffee",
+      "city": "Брест",
+      "address": "Брест, ул. Карбышева, 32"
+    },
+    {
+      "slug": "paragraph-coffee-brest-ul-orlovskaya-10-etazh-1",
+      "coffeeWave": 2,
+      "name": "Paragraph Coffee",
+      "city": "Брест",
+      "address": "Брест, ул. Орловская, 10, этаж 1"
+    },
+    {
+      "slug": "paragraph-coffee-brest-ul-sovetskaya-66-etazh-1",
+      "coffeeWave": 2,
+      "name": "Paragraph Coffee",
+      "city": "Брест",
+      "address": "Брест, ул. Советская, 66, этаж 1"
+    },
+    {
+      "slug": "paragraph-coffee-prospekt-nezavisimosti-37",
+      "coffeeWave": 2,
+      "name": "Paragraph coffee",
+      "city": "Минск",
+      "address": "проспект Независимости, 37"
+    },
+    {
+      "slug": "paragraph-prosp-nezavisimosti-111",
+      "coffeeWave": 2,
+      "name": "Paragraph",
+      "city": "Минск",
+      "address": "просп. Независимости, 111"
+    },
+    {
+      "slug": "paragraph-prospekt-nezavisimosti-111",
+      "coffeeWave": 3,
+      "name": "Paragraph",
+      "city": "Минск",
+      "address": "проспект Независимости, 111"
+    },
+    {
+      "slug": "paragraph-ul-karla-marksa-9",
+      "coffeeWave": 2,
+      "name": "Paragraph",
+      "city": "Минск",
+      "address": "ул. Карла Маркса 9"
+    },
+    {
+      "slug": "partiya-ulitsa-zhoresa-alfyorova-14",
+      "coffeeWave": 3,
+      "name": "Партия",
+      "city": "Минск",
+      "address": "улица Жореса Алфёрова 14"
+    },
+    {
+      "slug": "pauza-ulitsa-rumyantseva-17",
+      "coffeeWave": 3,
+      "name": "Пауза",
+      "city": "Минск",
+      "address": "улица Румянцева, 17"
+    },
+    {
+      "slug": "perspektiva-akademika-kuprevicha-18",
+      "coffeeWave": 3,
+      "name": "Перспектива",
+      "city": "Минск",
+      "address": "Академика Купревича 18"
+    },
+    {
+      "slug": "perspektiva-ul-ignatenko-8",
+      "coffeeWave": 2,
+      "name": "Перспектива",
+      "city": "Минск",
+      "address": "ул. Игнатенко, 8"
+    },
+    {
+      "slug": "procoffee-starovilenskiy-trakt-41",
+      "coffeeWave": 2,
+      "name": "PROCOFFEE",
+      "city": "Минск",
+      "address": "Старовиленский тракт, 41"
+    },
+    {
+      "slug": "prokhodnaya-grodno-ul-mostovaya-31-1-y-etazh",
+      "coffeeWave": 2,
+      "name": "Проходная",
+      "city": "Гродно",
+      "address": "Гродно, ул. Мостовая, 31, 1-й этаж"
+    },
+    {
+      "slug": "prostranstvo-ul-belgradskaya-4",
+      "coffeeWave": 3,
+      "name": "Пространство",
+      "city": "Минск",
+      "address": "ул. Белградская, 4"
+    },
+    {
+      "slug": "pura-vida-ul-karla-marksa-21",
+      "coffeeWave": 3,
+      "name": "Pura Vida",
+      "city": "Минск",
+      "address": "ул. Карла Маркса, 21"
+    },
+    {
+      "slug": "ranak-ploshchad-svobody-4",
+      "coffeeWave": 3,
+      "name": "Ranak",
+      "city": "Минск",
+      "address": "площадь Свободы, 4"
+    },
+    {
+      "slug": "red-coffee-store-ul-oktyabrskaya-19-4",
+      "coffeeWave": 3,
+      "name": "Red Coffee Store",
+      "city": "Минск",
+      "address": "ул. Октябрьская, 19/4"
+    },
+    {
+      "slug": "remarka-mogilyovskaya-ul-5-korp-1",
+      "coffeeWave": 3,
+      "name": "Remarka",
+      "city": "Минск",
+      "address": "Могилёвская ул., 5, корп. 1"
+    },
+    {
+      "slug": "remarka-ulitsa-very-khoruzhey-3",
+      "coffeeWave": 3,
+      "name": "Remarka",
+      "city": "Минск",
+      "address": "улица Веры Хоружей, 3"
+    },
+    {
+      "slug": "river-ulitsa-mikhaila-savitskogo-2",
+      "coffeeWave": 3,
+      "name": "Ривер",
+      "city": "Минск",
+      "address": "улица Михаила Савицкого 2"
+    },
+    {
+      "slug": "river-ulitsa-starovilenskaya-6",
+      "coffeeWave": 3,
+      "name": "River",
+      "city": "Минск",
+      "address": "улица Старовиленская 6"
+    },
+    {
+      "slug": "rixo-ul-kiselyova-20",
+      "coffeeWave": 2,
+      "name": "Rixo",
+      "city": "Минск",
+      "address": "ул. Киселёва, 20"
+    },
+    {
+      "slug": "roast-per-sofi-kovalevskoy-46-3b6ef017",
+      "coffeeWave": 3,
+      "name": "Roast",
+      "city": "Минск",
+      "address": "пер. Софьи Ковалевской, 46"
+    },
+    {
+      "slug": "roast-ul-belinskogo-23",
+      "coffeeWave": 3,
+      "name": "ROAST",
+      "city": "Минск",
+      "address": "ул. Белинского, 23"
+    },
+    {
+      "slug": "roast-ul-timiryazeva-28",
+      "coffeeWave": 3,
+      "name": "Roast",
+      "city": "Минск",
+      "address": "ул. Тимирязева 28"
+    },
+    {
+      "slug": "rosteriya-m-ul-olshanskaya-5",
+      "coffeeWave": 3,
+      "name": "Ростерия М",
+      "city": "Минск",
+      "address": "ул. Ольшанская, 5"
+    },
+    {
+      "slug": "seadog-friends-ul-aviatsionnaya-14",
+      "coffeeWave": 3,
+      "name": "Seadog&Friends ",
+      "city": "Минск",
+      "address": "ул. Авиационная, 14"
+    },
+    {
+      "slug": "seadog-friends-ul-vitaliya-tsvirko-75",
+      "coffeeWave": 3,
+      "name": "Seadog&Friends",
+      "city": "Минск",
+      "address": "ул. Виталия Цвирко, 75"
+    },
+    {
+      "slug": "single-step-ulitsa-kavalskaya-33-1",
+      "coffeeWave": 3,
+      "name": "Single Step",
+      "city": "Минск",
+      "address": "улица Кавальская 33/1"
+    },
+    {
+      "slug": "sinyaya-ptitsa-ul-yurovo-zaval-naya-15",
+      "coffeeWave": 3,
+      "name": "Синяя птица",
+      "city": "Минск",
+      "address": "ул. Юрово-Завальная, 15"
+    },
+    {
+      "slug": "solntse-prosp-nezavisimosti-91",
+      "coffeeWave": 3,
+      "name": "Солнце",
+      "city": "Минск",
+      "address": "просп. Независимости, 91"
+    },
+    {
+      "slug": "sorso-ulitsa-kiselyova-13",
+      "coffeeWave": 3,
+      "name": "Sorso",
+      "city": "Минск",
+      "address": "улица Киселёва, 11"
+    },
+    {
+      "slug": "soul-coffee-grodno-ul-zamkovaya-11",
+      "coffeeWave": 3,
+      "name": "Soul Coffee",
+      "city": "Гродно",
+      "address": "Гродно, ул. Замковая, 11"
+    },
+    {
+      "slug": "spatkanne-ul-aviatsionnaya-10",
+      "coffeeWave": 2,
+      "name": "Spatkanne",
+      "city": "Минск",
+      "address": "ул. Авиационная 10"
+    },
+    {
+      "slug": "stories-ul-internatsionalnaya-14",
+      "coffeeWave": 3,
+      "name": "Stories",
+      "city": "Минск",
+      "address": "ул. Интернациональная 14"
+    },
+    {
+      "slug": "super-medovik-ul-yakuba-kolasa-25-korp-1-pomeshchenie-22",
+      "coffeeWave": 3,
+      "name": "Супер медовик",
+      "city": "Минск",
+      "address": "ул. Якуба Коласа, 25, корп. 1, помещение 22"
+    },
+    {
+      "slug": "taina-ul-nikoly-tesly-8",
+      "coffeeWave": 2,
+      "name": "ТаИна",
+      "city": "Минск",
+      "address": "ул. Николы Теслы, 8"
+    },
+    {
+      "slug": "taormina-ul-komsomolskaya-45",
+      "coffeeWave": 2,
+      "name": "Таормина",
+      "city": "Брест",
+      "address": "ул. Комсомольская, 45"
+    },
+    {
+      "slug": "taro-9-3-4-pr-t-pobediteley-39",
+      "coffeeWave": 2,
+      "name": "Taro 9 3/4",
+      "city": "Минск",
+      "address": "пр-т. Победителей 39"
+    },
+    {
+      "slug": "templ-grodno-ul-mostovaya-31-tsokolnyy-etazh",
+      "coffeeWave": 3,
+      "name": "Тэмпл",
+      "city": "Гродно",
+      "address": "Гродно, ул. Мостовая, 31, цокольный этаж"
+    },
+    {
+      "slug": "territoriya-kofe-2-0-ul-kuzmy-chornogo-34",
+      "coffeeWave": 3,
+      "name": "Территория кофе 2.0",
+      "city": "Минск",
+      "address": "ул. Кузьмы Чорного, 34"
+    },
+    {
+      "slug": "territoriya-kofe-vulitsa-kalinina-16",
+      "coffeeWave": 3,
+      "name": "Территория кофе",
+      "city": "Минск",
+      "address": "вуліца Калініна, 16"
+    },
+    {
+      "slug": "the-coffee-room-ul-yakuba-kolasa-21",
+      "coffeeWave": 2,
+      "name": "The Coffee Room",
+      "city": "Минск",
+      "address": "ул. Якуба Коласа, 21"
+    },
+    {
+      "slug": "tiden-ul-kuybysheva-31",
+      "coffeeWave": 3,
+      "name": "TIDEN",
+      "city": "Минск",
+      "address": "ул. Куйбышева 31"
+    },
+    {
+      "slug": "tirolskiy-shtrudel-ulitsa-petra-mstislavtsa-8-381",
+      "coffeeWave": 2,
+      "name": "Тирольский штрудель",
+      "city": "Минск",
+      "address": "улица Петра Мстиславца, 8-381"
+    },
+    {
+      "slug": "tori-prosp-nezavisimosti-32a-str-2",
+      "coffeeWave": 3,
+      "name": "Tori",
+      "city": "Минск",
+      "address": "просп. Независимости, 32А, стр. 2"
+    },
+    {
+      "slug": "tsekh-ul-uralskaya-4-6",
+      "coffeeWave": 3,
+      "name": "ЦЕХ",
+      "city": "Минск",
+      "address": "ул. Уральская, 4/6"
+    },
+    {
+      "slug": "ugl-gorodskoy-val-12-2",
+      "coffeeWave": 3,
+      "name": "UGL",
+      "city": "Минск",
+      "address": "Городской вал, 12/2"
+    },
+    {
+      "slug": "varka-2-etazh-tts-dana-mall-ul-petra-mstislavtsa-11",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "2 ЭТАЖ, ТЦ Dana Mall, ул. Петра Мстиславца 11"
+    },
+    {
+      "slug": "varka-coffee-agrogorodok-ulitsa-n-n-aleksandrova-10-lesnoy-minskaya-oblast-223040-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "агрогородок, улица Н.Н. Александрова 10, Лесной"
+    },
+    {
+      "slug": "varka-coffee-etazh-1-pr-nezavisimosti-181-minsk-minskaya-oblast-220125-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "Этаж 1, пр. Независимости 181"
+    },
+    {
+      "slug": "varka-coffee-etazh-1-pr-nezavisimosti-39-minsk-minskaya-oblast-220005-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "Этаж 1, пр. Независимости 39"
+    },
+    {
+      "slug": "varka-coffee-etazh-1-ul-avakyana-19-minsk-minskaya-oblast-220007-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "Этаж 1, ул. Авакяна 19"
+    },
+    {
+      "slug": "varka-coffee-etazh-1-ul-igorya-luchenka-26-minsk-minskaya-oblast-220065-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "Этаж 1, ул. Игоря Лученка 26"
+    },
+    {
+      "slug": "varka-coffee-partizanskiy-prosp-109-minsk-minskaya-oblast-220021-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "Партизанский просп. 109"
+    },
+    {
+      "slug": "varka-coffee-prosp-masherova-54-minsk-minskaya-oblast-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "просп. Машерова 54"
+    },
+    {
+      "slug": "varka-coffee-tsokolnyy-etazh-ul-efrosini-polotskoy-5-minsk-minskaya-oblast-220121-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "Цокольный этаж, ул. Ефросиньи Полоцкой 5"
+    },
+    {
+      "slug": "varka-coffee-ul-akademika-karskogo-23-minsk-minskaya-oblast-220078-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "ул. Академика Карского 23"
+    },
+    {
+      "slug": "varka-coffee-ul-repina-4-minsk-minskaya-oblast-220035-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "ул. Репина 4"
+    },
+    {
+      "slug": "varka-coffee-ul-slobodskaya-57-minsk-minskaya-oblast-220051-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "ул. Слободская 57"
+    },
+    {
+      "slug": "varka-coffee-vulitsa-stanislava-manyushki-14-minsk-minskaya-voblasts-220112-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Coffee",
+      "city": "Минск",
+      "address": "вуліца Станіслава Манюшкі 14"
+    },
+    {
+      "slug": "varka-etazh-1-pr-nezavisimosti-164",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "Этаж 1, пр. Независимости 164"
+    },
+    {
+      "slug": "varka-etazh-1-ul-myastrovskaya-28",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "Этаж 1, ул. Мястровская 28"
+    },
+    {
+      "slug": "varka-etazh-1-ulitsa-iosifa-zhinovicha-22",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "Этаж 1, улица Иосифа Жиновича 22"
+    },
+    {
+      "slug": "varka-etazh-1-ulitsa-skryganova-16",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "Этаж 1, улица Скрыганова 16"
+    },
+    {
+      "slug": "varka-igumenskiy-trakt-14",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "Игуменский тракт 14"
+    },
+    {
+      "slug": "varka-partizanskiy-prospekt-20",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "Партизанский проспект, 20"
+    },
+    {
+      "slug": "varka-per-tuchinskiy-2a",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "пер. Тучинский 2А"
+    },
+    {
+      "slug": "varka-pr-mira-1",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "пр. Мира 1"
+    },
+    {
+      "slug": "varka-pr-nezavisimosti-94",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "пр. Независимости 94"
+    },
+    {
+      "slug": "varka-pr-t-pobediteley-101",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "пр-т. Победителей 101"
+    },
+    {
+      "slug": "varka-pr-t-pobediteley-135b",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "пр-т. Победителей 135Б"
+    },
+    {
+      "slug": "varka-prosp-dzerzhinskogo-94",
+      "coffeeWave": 3,
+      "name": "Varka",
+      "city": "Минск",
+      "address": "просп. Дзержинского, 94"
+    },
+    {
+      "slug": "varka-prosp-rokossovskogo-150b",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "просп. Рокоссовского, 150Б"
+    },
+    {
+      "slug": "varka-prosp-rokossovskogo-80",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "просп. Рокоссовского, 80"
+    },
+    {
+      "slug": "varka-prospekt-dzerzhinskogo-11",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "проспект Дзержинского 11"
+    },
+    {
+      "slug": "varka-prospekt-dzerzhinskogo-115",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "проспект Дзержинского 115"
+    },
+    {
+      "slug": "varka-prospekt-partizanskiy-85",
+      "coffeeWave": 3,
+      "name": "Varka",
+      "city": "Минск",
+      "address": "проспект Партизанский, 85"
+    },
+    {
+      "slug": "varka-soffee-ulitsa-zelyonaya-13-fanipol-minskaya-oblast-222751-belarus",
+      "coffeeWave": 3,
+      "name": "Varka Сoffee",
+      "city": "Минск",
+      "address": "улица Зелёная 13, Фаниполь"
+    },
+    {
+      "slug": "varka-tts-chervenskiy-ulitsa-mayakovskogo-6",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ТЦ Червенский, улица Маяковского 6"
+    },
+    {
+      "slug": "varka-tts-palazzo-ul-timiryazeva-74a",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ТЦ Palazzo, ул. Тимирязева 74А"
+    },
+    {
+      "slug": "varka-ul-50-let-pobedy-8",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. 50 лет Победы 8"
+    },
+    {
+      "slug": "varka-ul-aerodromnaya-26a",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Аэродромная, 26А"
+    },
+    {
+      "slug": "varka-ul-bel-skogo-14",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Бельского 14"
+    },
+    {
+      "slug": "varka-ul-brilevskaya-27",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Брилевская, 27"
+    },
+    {
+      "slug": "varka-ul-esenina-26",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Есенина 26"
+    },
+    {
+      "slug": "varka-ul-golodeda-15",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Голодеда 15"
+    },
+    {
+      "slug": "varka-ul-gurskogo-37",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Гурского 37, пом 1"
+    },
+    {
+      "slug": "varka-ul-igorya-luchenka-16",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Игоря Лученка 16"
+    },
+    {
+      "slug": "varka-ul-kozlova-16",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Козлова 16"
+    },
+    {
+      "slug": "varka-ul-leonida-bedy-44",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Леонида Беды 44"
+    },
+    {
+      "slug": "varka-ul-leonida-levina-11",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Леонида Левина, 11"
+    },
+    {
+      "slug": "varka-ul-matusevicha-70",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Матусевича, 70"
+    },
+    {
+      "slug": "varka-ul-nikoly-tesly-26",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Николы Теслы 26"
+    },
+    {
+      "slug": "varka-ul-novovilenskaya-31",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Нововиленская 31"
+    },
+    {
+      "slug": "varka-ul-nyomanskaya-35",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Нёманская 35"
+    },
+    {
+      "slug": "varka-ul-nyomanskaya-85",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Нёманская 85"
+    },
+    {
+      "slug": "varka-ul-oktyabr-skaya-16-24",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Октябрьская 16/24"
+    },
+    {
+      "slug": "varka-ul-petra-mstislavtsa-10",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Петра Мстиславца 10"
+    },
+    {
+      "slug": "varka-ul-pritytskogo-146",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Притыцкого 146"
+    },
+    {
+      "slug": "varka-ul-romanovskaya-sloboda-5",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Романовская Слобода 5"
+    },
+    {
+      "slug": "varka-ul-skripnikova-1",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Скрипникова 1"
+    },
+    {
+      "slug": "varka-ul-yakuba-kolasa-37",
+      "coffeeWave": 3,
+      "name": "Varka",
+      "city": "Минск",
+      "address": "ул. Якуба Коласа, 37"
+    },
+    {
+      "slug": "varka-ul-yakuba-kolasa-73k3",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Якуба Коласа, 73к3"
+    },
+    {
+      "slug": "varka-ul-yankovskogo-34",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "ул. Янковского, 34"
+    },
+    {
+      "slug": "varka-ulitsa-alibegova-12b",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "улица Алибегова 12Б"
+    },
+    {
+      "slug": "varka-ulitsa-doroshevicha-2",
+      "coffeeWave": 3,
+      "name": "Varka",
+      "city": "Минск",
+      "address": "улица Дорошевича, 2"
+    },
+    {
+      "slug": "varka-ulitsa-gamarnika-30",
+      "coffeeWave": 3,
+      "name": "Varka",
+      "city": "Минск",
+      "address": "улица Гамарника, 30"
+    },
+    {
+      "slug": "varka-ulitsa-kazintsa-120",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "улица Казинца 120"
+    },
+    {
+      "slug": "varka-ulitsa-mayakovskogo-14",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "улица Маяковского 14"
+    },
+    {
+      "slug": "varka-ulitsa-mayakovskogo-154",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "улица Маяковского 154"
+    },
+    {
+      "slug": "varka-ulitsa-rafieva-55",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "улица Рафиева 55"
+    },
+    {
+      "slug": "varka-ulitsa-yana-chechota-7",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "улица Яна Чечота 7"
+    },
+    {
+      "slug": "varka-ulitsa-yanki-kupaly-19",
+      "coffeeWave": 3,
+      "name": "Varka",
+      "city": "Минск",
+      "address": "улица Янки Купалы, 19"
+    },
+    {
+      "slug": "varka-vtoroy-etazh-magnit-prospekt-dzerzhinskogo-106",
+      "coffeeWave": 3,
+      "name": "VARKA",
+      "city": "Минск",
+      "address": "второй этаж, Магнит, проспект Дзержинского 106"
+    },
+    {
+      "slug": "vital-roast-vitebsk-ul-chkalova-25",
+      "coffeeWave": 3,
+      "name": "Vital Roast",
+      "city": "Витебск",
+      "address": "Витебск, ул. Чкалова, 25"
+    },
+    {
+      "slug": "why-knot-ul-volodarskogo-21",
+      "coffeeWave": 3,
+      "name": "Why Knot?",
+      "city": "Минск",
+      "address": "ул. Володарского, 21"
+    },
+    {
+      "slug": "yunost-pr-masherova-15-4",
+      "coffeeWave": 3,
+      "name": "Юность",
+      "city": "Минск",
+      "address": "пр. Машерова, 15/4"
+    },
+    {
+      "slug": "zerno-prosp-nezavisimosti-46",
+      "coffeeWave": 3,
+      "name": "Зерно",
+      "city": "Минск",
+      "address": "просп. Независимости, 46"
+    },
+    {
+      "slug": "zerno-ul-kozlova-6-minsk-minskaya-oblast-220034-belarus",
+      "coffeeWave": 3,
+      "name": "Зерно",
+      "city": "Минск",
+      "address": "ул. Козлова 6"
+    }
+  ]
+}

@@ -220,7 +220,7 @@ public class CoffeeShopQueries(
         GetShopsInBoundsQuery query,
         MapClusteringOptions options,
         CancellationToken ct = default) =>
-        new DiscoveryMapReader(context).ReadAsync(LegacyMapShops(context), query, options, ct);
+        new DiscoveryMapReader(context).ReadAsync(LegacyMapShops(context), query, options, ct, hideEmptyZones: query.CoffeeWave.HasValue);
 
     internal static IQueryable<DiscoveryMapReader.MapPoint> BuildMapPointsQuery(
         ShopsDbContext context, GetShopsInBoundsQuery query) =>

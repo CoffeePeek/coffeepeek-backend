@@ -25,6 +25,7 @@ public sealed class CoffeeShop : Entity<Guid>, IPublicSlugOwner
     public string? Description { get; private set; }
     public PriceRange PriceRange { get; private set; }
     public CoffeeFocusType? Type { get; private set; }
+    public int? CoffeeWave { get; private set; }
     public CoffeeShopStatus Status { get; private set; } = CoffeeShopStatus.Active;
     public long ProfileRevision { get; private set; }
 
@@ -131,6 +132,15 @@ public sealed class CoffeeShop : Entity<Guid>, IPublicSlugOwner
 
     public static Result ValidateCoffeeFocus(CoffeeFocusType? focus) =>
         focus is null || Enum.IsDefined(focus.Value) ? Result.Ok() : Result.Fail("Unknown shop coffee focus.");
+
+    public static Result ValidateCoffeeWave(int? wave) =>
+        wave is null or >= 1 and <= 4 ? Result.Ok() : Result.Fail("Coffee wave must be between 1 and 4, or null.");
+
+    public void SetCoffeeWave(int? wave)
+    {
+        ThrowIfInvalid(ValidateCoffeeWave(wave));
+        CoffeeWave = wave;
+    }
 
     private static void ThrowIfInvalid(Result validation)
     {

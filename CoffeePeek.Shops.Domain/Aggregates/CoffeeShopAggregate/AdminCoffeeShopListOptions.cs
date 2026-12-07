@@ -5,6 +5,7 @@ public sealed record AdminCoffeeShopListOptions
 {
     public Guid? CityId { get; init; }
     public CoffeeFocusType? Type { get; init; }
+    public int? CoffeeWave { get; init; }
     public PriceRange? PriceRange { get; init; }
     public Guid[] EquipmentIds { get; init; } = [];
     public Guid[] BeanIds { get; init; } = [];

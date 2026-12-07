@@ -51,6 +51,13 @@ public static class UpdateAdminCoffeeShopHandler
                 throw new ValidationException(validStatus.Errors[0].Message);
         }
 
+        if (command.CoffeeWaveSpecified)
+        {
+            var wave = DomainCoffeeShop.ValidateCoffeeWave(command.CoffeeWave);
+            if (wave.IsFailed)
+                throw new ValidationException(wave.Errors[0].Message);
+        }
+
         var applied = await ShopProfileApplier.ApplyAsync(
             shop,
             new ShopProfilePatch(command.Location, command.Contacts, command.Schedules, command.Catalogs),
@@ -63,6 +70,8 @@ public static class UpdateAdminCoffeeShopHandler
             shop.SetStatus(command.Status.Value);
         if (command.IsNew.HasValue)
             shop.SetNew(command.IsNew.Value);
+        if (command.CoffeeWaveSpecified)
+            shop.SetCoffeeWave(command.CoffeeWave);
         shop.AdvanceProfileRevision();
 
         await bus.PublishAsync(new ShopProfileCacheInvalidationRequested(shop.Id));

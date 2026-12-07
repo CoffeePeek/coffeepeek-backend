@@ -12,6 +12,7 @@ public record GetAllModerationShopsQuery(
     Guid? UserId = null) : IValidatableObject
 {
     public Guid? CityId { get; init; }
+    [Range(1, 4)] public int? CoffeeWave { get; init; }
     public PriceRange? PriceRange { get; init; }
     public Guid[] EquipmentIds { get; init; } = [];
     public Guid[] BeanIds { get; init; } = [];
@@ -35,6 +36,7 @@ public record GetAllModerationShopsQuery(
         if (Search?.Length > 100) yield return Error(nameof(Search), "Search must contain at most 100 characters.");
         if (Status.HasValue && !Enum.IsDefined(Status.Value)) yield return Error(nameof(Status), "Unknown moderation status.");
         if (Type.HasValue && !Enum.IsDefined(Type.Value)) yield return Error(nameof(Type), "Unknown coffee shop type.");
+        if (CoffeeWave is < 1 or > 4) yield return Error(nameof(CoffeeWave), "Coffee wave must be between 1 and 4.");
         if (PriceRange.HasValue && !Enum.IsDefined(PriceRange.Value)) yield return Error(nameof(PriceRange), "Unknown price range.");
         if (CityId == Guid.Empty) yield return Error(nameof(CityId), "City must be a nonempty identifier.");
         if (Latitude is < -90 or > 90) yield return Error(nameof(Latitude), "Latitude must be between -90 and 90.");

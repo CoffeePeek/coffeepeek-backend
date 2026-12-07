@@ -61,6 +61,7 @@ public sealed partial class DiscoveryQueryStore
                     AddressLine = s.Location.Address, CoverPhoto = Photo(s.ShopPhotos.OrderBy(p => p.SortIndex).FirstOrDefault()?.StorageKey),
                     Rating = Math.Round(h.Rating, 2), CheckInCount = checkInCounts.GetValueOrDefault(s.Id),
                     IsOpen = s.IsOpenAtUtc(now),
+                    CoffeeWave = s.CoffeeWave,
                     IsVisited = userId.HasValue ? visited.Contains(s.Id) : null,
                     IsFavorite = userId.HasValue ? favorites.Contains(s.Id) : null,
                     DistanceMeters = h.Distance.HasValue ? (int)Math.Round(h.Distance.Value) : null,

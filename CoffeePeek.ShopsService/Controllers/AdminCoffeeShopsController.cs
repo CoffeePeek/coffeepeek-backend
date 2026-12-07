@@ -103,7 +103,9 @@ public class AdminCoffeeShopsController(IMessageBus bus, IUserContext userContex
                     request.Catalogs.BrewMethodIds),
             request.IsNew)
         {
-            ExpectedRevision = expectedRevision
+            ExpectedRevision = expectedRevision,
+            CoffeeWave = request.CoffeeWave,
+            CoffeeWaveSpecified = request.CoffeeWaveSpecified
         };
         try
         {

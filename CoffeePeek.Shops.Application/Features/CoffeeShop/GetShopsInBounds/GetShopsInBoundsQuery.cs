@@ -9,4 +9,7 @@ public record GetShopsInBoundsQuery(
     [Range(-BusinessConstants.MaxLocationLatitude, BusinessConstants.MaxLocationLatitude)] decimal MaxLat,
     [Range(-BusinessConstants.MaxLocationLongitude, BusinessConstants.MaxLocationLongitude)] decimal MaxLon,
     [Range(0, 22)] int? Zoom = null
-);
+)
+{
+    [Range(1, 4)] public int? CoffeeWave { get; init; }
+}

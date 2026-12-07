@@ -8,6 +8,8 @@ namespace CoffeePeek.Contract.Dtos.Discovery;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class CoffeeShopCard
 {
+    [Range(1, 4)]
+    public int? CoffeeWave { get; set; }
     [JsonRequired]
     [Required]
     public PublicAddress Address { get; set; } = new();

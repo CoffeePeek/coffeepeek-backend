@@ -16,6 +16,7 @@ public sealed record PublicModerationShopDto
     public string? Description { get; init; }
     public PriceRange PriceRange { get; init; }
     public CoffeeShopType? Type { get; init; }
+    public int? CoffeeWave { get; init; }
     public PublicAddressDto? City { get; init; }
     public ModerationStatus ModerationStatus { get; init; }
     public string? RejectedReason { get; init; }

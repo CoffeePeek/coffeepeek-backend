@@ -39,6 +39,9 @@ public static class UpdateModerationCoffeeShopHandler
                 "Approved shop is already published; submit a shop change request instead");
         }
 
+        if (moderationShopDto.CoffeeWaveSpecified && moderationShopDto.CoffeeWave is < 1 or > 4)
+            throw new CoffeePeek.Shared.Kernel.Exceptions.ValidationException("Coffee wave must be between 1 and 4, or null.");
+
         // shortcut: the legacy DTO encodes an unspecified range as 0; make it nullable in a versioned API.
         var domainPriceRange = moderationShopDto.PriceRange == 0
             ? (DomainPriceRange?)null
@@ -53,6 +56,9 @@ public static class UpdateModerationCoffeeShopHandler
             domainPriceRange,
             moderationShopDto.CityId,
             domainCoffeeFocus);
+
+        if (moderationShopDto.CoffeeWaveSpecified)
+            shop.SetCoffeeWave(moderationShopDto.CoffeeWave);
 
         var submittedAddress = moderationShopDto.Address ?? shop.Location?.Address;
         if (submittedAddress != null &&

@@ -20,6 +20,8 @@ internal sealed class DiscoveryMapReader(ShopsDbContext context)
         CancellationToken ct = default,
         bool hideEmptyZones = false)
     {
+        if (query.CoffeeWave is { } wave)
+            eligibleShops = eligibleShops.Where(s => s.CoffeeWave == wave);
         var baseQuery = BuildMapPointsQuery(eligibleShops, query);
 
         if (!query.Zoom.HasValue)
@@ -70,7 +72,7 @@ internal sealed class DiscoveryMapReader(ShopsDbContext context)
                 .OrderBy(s => s.Id)
                 .Select(s => new MapPoint(
                     s.Id, s.Location.CityId, s.Location.Latitude!.Value, s.Location.Longitude!.Value,
-                    s.Name, (CoffeeShopType?)(int?)s.Type))
+                    s.Name, (CoffeeShopType?)(int?)s.Type, s.CoffeeWave))
                 .ToArrayAsync(ct);
         var zoneIds = visibleZones.Select(z => z.Id).ToArray();
         var overrides = zoneIds.Length == 0
@@ -149,6 +151,7 @@ internal sealed class DiscoveryMapReader(ShopsDbContext context)
         IQueryable<CoffeeShop> eligibleShops,
         GetShopsInBoundsQuery query) =>
         eligibleShops
+            .Where(s => !query.CoffeeWave.HasValue || s.CoffeeWave == query.CoffeeWave)
             .Where(s => s.Location.Latitude.HasValue &&
                         s.Location.Longitude.HasValue &&
                         s.Location.Latitude >= query.MinLat &&
@@ -164,7 +167,7 @@ internal sealed class DiscoveryMapReader(ShopsDbContext context)
                 s.Location.Latitude!.Value,
                 s.Location.Longitude!.Value,
                 s.Name,
-                (CoffeeShopType?)(int?)s.Type));
+                (CoffeeShopType?)(int?)s.Type, s.CoffeeWave));
 
     private static MapShopDto ToMapShop(MapPoint point) => new()
     {
@@ -172,7 +175,8 @@ internal sealed class DiscoveryMapReader(ShopsDbContext context)
         Latitude = point.Latitude,
         Longitude = point.Longitude,
         Title = point.Title,
-        Type = point.Type
+        Type = point.Type,
+        CoffeeWave = point.CoffeeWave
     };
 
     private static bool IsMember(
@@ -196,6 +200,6 @@ internal sealed class DiscoveryMapReader(ShopsDbContext context)
         decimal Latitude,
         decimal Longitude,
         string Title,
-        CoffeeShopType? Type);
+        CoffeeShopType? Type, int? CoffeeWave = null);
 
 }

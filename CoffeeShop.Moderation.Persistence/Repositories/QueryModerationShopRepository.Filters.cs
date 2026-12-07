@@ -12,6 +12,7 @@ public partial class QueryModerationShopRepository
     private static IQueryable<ModerationShop> FilterShops(
         IQueryable<ModerationShop> query, ModerationShopListOptions options, DateTime now)
     {
+        if (options.CoffeeWave is { } wave) query = query.Where(s => s.CoffeeWave == wave);
         if (options.CityId.HasValue) query = query.Where(s => s.CityId == options.CityId);
         if (options.PriceRange.HasValue) query = query.Where(s => s.PriceRange == options.PriceRange);
         if (options.EquipmentIds.Length > 0)

@@ -26,6 +26,7 @@ public record ShopDto
 
     public PriceRange PriceRange { get; set; }
     public CoffeeShopType? Type { get; set; }
+    public int? CoffeeWave { get; set; }
 
     public LocationDto? Location { get; set; }
     public CoffeeBeansDto[]? CoffeeBeans { get; set; }

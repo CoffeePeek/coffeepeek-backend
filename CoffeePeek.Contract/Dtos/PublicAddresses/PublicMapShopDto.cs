@@ -8,4 +8,4 @@ using CoffeePeek.Contract.Enums;
 namespace CoffeePeek.Contract.Dtos.PublicAddresses;
 
 public sealed record PublicMapShopDto(PublicAddressDto Address, decimal Latitude, decimal Longitude, string Title,
-    CoffeeShopType? Type, PublicAddressDto? PrimaryZone);
+    CoffeeShopType? Type, PublicAddressDto? PrimaryZone, int? CoffeeWave = null);
