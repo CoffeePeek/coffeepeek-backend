@@ -6,6 +6,11 @@ on:
     paths: [.github/workflows/coffee-import-production.yml]
   workflow_dispatch:
     inputs:
+      operation:
+        description: Install the collector release, or resume a stopped rollout after successful smoke verification.
+        type: choice
+        default: rollout
+        options: [rollout, resume]
       expected_application_tag:
         description: Exact inspected application image tag; this rollout preserves the running images.
         type: string
@@ -103,11 +108,13 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           EXPECTED_APPLICATION_TAG: ${{ inputs.expected_application_tag || 'sha-e9724221205d12f09ba07d1ca90d8316f780e8fc' }}
+          COFFEE_ROLLOUT_OPERATION: ${{ inputs.operation || 'resume' }}
         run: |
           [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$EXPECTED_APPLICATION_TAG" =~ ^sha-[0-9a-f]{40}$ ]]
+          [[ "$COFFEE_ROLLOUT_OPERATION" == rollout || "$COFFEE_ROLLOUT_OPERATION" == resume ]]
           ssh -T -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
-            "$VPS_USER@$VPS_HOST" "bash /opt/coffeepeek-coffee-import/releases/$GITHUB_SHA/deploy/scripts/rollout-coffee-import.sh /opt/coffeepeek-coffee-import/releases/$GITHUB_SHA $EXPECTED_APPLICATION_TAG"
+            "$VPS_USER@$VPS_HOST" "bash /opt/coffeepeek-coffee-import/releases/$GITHUB_SHA/deploy/scripts/rollout-coffee-import.sh /opt/coffeepeek-coffee-import/releases/$GITHUB_SHA $EXPECTED_APPLICATION_TAG $COFFEE_ROLLOUT_OPERATION"
 
   verify_and_enable:
     needs: rollout

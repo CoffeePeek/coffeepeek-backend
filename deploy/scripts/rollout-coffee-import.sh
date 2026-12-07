@@ -5,6 +5,8 @@ set +x
 umask 077
 release_dir="$(realpath "${1:?versioned release directory is required}")"
 expected_tag="${2:?inspected application image tag is required}"
+operation="${3:-rollout}"
+[[ "$operation" == rollout || "$operation" == resume ]]
 [[ "$release_dir" =~ ^/opt/coffeepeek-coffee-import/releases/[0-9a-f]{40}$ ]]
 [[ "$expected_tag" =~ ^sha-[0-9a-f]{40}$ ]]
 repo=/opt/coffeepeek
@@ -20,7 +22,6 @@ python3 scripts/validate-storage-provider.py
 bash scripts/check-coffee-import.sh
 state="$(systemctl show coffeepeek-coffee-import.service -p ActiveState --value)"
 [[ "$state" == inactive || "$state" == failed ]]
-[[ ! -e /run/coffeepeek/coffee-import-override.env ]]
 python3 - <<'PY'
 import json, os, subprocess
 for service in ('shops','media'):
@@ -30,6 +31,29 @@ for service in ('shops','media'):
     assert env.get('CoffeeImportAuthOptions__Token') == os.environ['COFFEE_IMPORT_TOKEN'], 'Running import token differs; reconcile before collector rollout'
     assert container['Config']['Image'].endswith(':'+os.environ['IMAGE_TAG']), 'Running application image differs from inspected tag'
 PY
+if [[ "$operation" == resume ]]; then
+  python3 - <<'PY'
+import json, sys
+from pathlib import Path
+sys.path.insert(0,'/opt/coffeepeek/dev/coffee-import')
+from validate_deployment import read_env, validate_job
+from verify_deployment_smoke import fingerprint
+expected=['coffee-embassy.by','lovecoffee.by','blancoti.by','sbmrne.ru','camcoffee.ru','fornax.by','verleshop.com']
+backup=Path(Path('/opt/coffeepeek-coffee-import/latest-rollout-backup').read_text().strip()).resolve()
+assert backup.parent==Path('/var/backups/coffeepeek') and backup.name.startswith('coffee-import-'), 'Unexpected backup path'
+assert (backup/'new-sources.txt').read_text().split(',')==expected, 'Unexpected resume sources'
+marker=json.loads(Path('/etc/coffeepeek/coffee-import-smoke.json').read_text())
+assert marker['fingerprint']==fingerprint('/etc/coffeepeek/roaster-mapping.json','/etc/coffeepeek/coffee-import.env','/opt/coffeepeek/dev/coffee-import/requirements.txt'), 'Configuration changed after successful smoke'
+override=read_env('/run/coffeepeek/coffee-import-override.env')
+assert override=={'COFFEE_IMPORT_SOURCES':','.join(expected)}, 'Unexpected transient source override'
+print('Resuming verified rollout',str(backup))
+PY
+  cp -a "$release_dir/dev/coffee-import/." "$repo/dev/coffee-import/"
+  systemctl start --no-block coffeepeek-coffee-import.service
+  echo 'Seven-source import resumed through the regular unit.'
+  exit 0
+fi
+[[ ! -e /run/coffeepeek/coffee-import-override.env ]]
 backup="/var/backups/coffeepeek/coffee-import-$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$backup"
 cp -a /etc/coffeepeek/roaster-mapping.json /etc/coffeepeek/coffee-import.env "$backup/"
@@ -97,6 +121,5 @@ bash "$repo/deploy/scripts/smoke-coffee-import.sh" --source coffee-embassy.by
 install -d -m 0755 /run/coffeepeek
 printf 'COFFEE_IMPORT_SOURCES="%s"\n' "$(cat "$backup/new-sources.txt")" > /run/coffeepeek/coffee-import-override.env
 chmod 0600 /run/coffeepeek/coffee-import-override.env
-systemctl reset-failed coffeepeek-coffee-import.service
 systemctl start --no-block coffeepeek-coffee-import.service
 echo "New-source import started through the regular unit. Backup: $backup"
