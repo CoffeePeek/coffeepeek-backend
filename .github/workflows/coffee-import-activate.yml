@@ -1,0 +1,74 @@
+name: Activate verified coffee import schedule
+
+on:
+  push:
+    branches: [codex/coffee-import-production]
+    paths: [.github/workflows/coffee-import-activate.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coffeepeek-coffee-import-rollout
+  cancel-in-progress: false
+
+jobs:
+  activate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+      - name: Trust deployment host
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: bash deploy/scripts/configure-vps-ssh.sh
+      - name: Activate the verified 22-source daily job
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -T -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 \
+            "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          set +x
+          cd /opt/coffeepeek/deploy
+          source scripts/release-lock.sh
+          lock_release
+          require_no_pending_release
+          state="$(systemctl show coffeepeek-coffee-import.service -p ActiveState --value)"
+          [[ "$state" == inactive ]]
+          set -a
+          source .env
+          source /etc/coffeepeek/coffee-import.env
+          set +a
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0,'/opt/coffeepeek/dev/coffee-import')
+          from validate_deployment import validate_job, validate_mapping
+          from verify_deployment_smoke import fingerprint
+          expected={'coffee-embassy.by','lovecoffee.by','blancoti.by','sbmrne.ru','camcoffee.ru','fornax.by','verleshop.com'}
+          sources=validate_job(os.environ)
+          mapping=validate_mapping('/etc/coffeepeek/roaster-mapping.json')
+          assert len(sources)==22 and expected.issubset(sources) and set(sources).issubset(mapping)
+          backup=Path(Path('/opt/coffeepeek-coffee-import/latest-rollout-backup').read_text().strip()).resolve()
+          assert backup.parent==Path('/var/backups/coffeepeek') and backup.name.startswith('coffee-import-')
+          verified=json.loads((backup/'verified.json').read_text())
+          assert len(verified)==7 and {row['source'] for row in verified}==expected
+          assert all(row['products']>0 and row['variants']>0 for row in verified)
+          marker=json.loads(Path('/etc/coffeepeek/coffee-import-smoke.json').read_text())
+          assert marker['fingerprint']==fingerprint('/etc/coffeepeek/roaster-mapping.json','/etc/coffeepeek/coffee-import.env','/opt/coffeepeek/dev/coffee-import/requirements.txt')
+          print('All seven verification records and the 22-source configuration are valid.')
+          PY
+          rm -f /run/coffeepeek/coffee-import-override.env
+          bash scripts/enable-coffee-import.sh </dev/null
+          systemctl is-enabled --quiet coffeepeek-coffee-import.timer
+          systemctl is-active --quiet coffeepeek-coffee-import.timer
+          test ! -e /run/coffeepeek/coffee-import-override.env
+          echo 'Confirmed: daily timer enabled and active; all 22 configured sources selected.'
+          REMOTE
