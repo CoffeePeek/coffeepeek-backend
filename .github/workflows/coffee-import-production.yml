@@ -1,0 +1,60 @@
+name: Coffee import production
+
+on:
+  push:
+    branches: [codex/coffee-import-production]
+    paths: [.github/workflows/coffee-import-production.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coffeepeek-coffee-import-production
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+      - name: Trust deployment host
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: bash deploy/scripts/configure-vps-ssh.sh
+      - name: Inspect coffee job without changing production
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -T -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 \
+            "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          set +x
+          cd /opt/coffeepeek
+          hostname
+          df -h /
+          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
+          systemctl show coffeepeek-coffee-import.timer -p ActiveState -p UnitFileState -p NextElapseUSecRealtime
+          systemctl show coffeepeek-coffee-import.service -p ActiveState -p SubState -p Result -p ExecMainStatus
+          python3 - <<'PY'
+          import json, shlex
+          from pathlib import Path
+          for file, allowed in ((Path('deploy/.env'), {'STORAGE_PROVIDER','IMAGE_TAG','COFFEE_IMPORT_MAPPING_FILE','COFFEE_IMPORT_SHOPS_PORT','COFFEE_IMPORT_MEDIA_PORT'}),
+                                (Path('/etc/coffeepeek/coffee-import.env'), {'COFFEE_IMPORT_SOURCES','COFFEE_IMPORT_SHOPS_URL','COFFEE_IMPORT_MEDIA_URL'})):
+              if file.exists():
+                  for line in file.read_text().splitlines():
+                      key, _, value = line.partition('=')
+                      if key in allowed: print(key, shlex.split(value))
+          for file in ('/etc/coffeepeek/roaster-mapping.json','/var/lib/coffeepeek-coffee-import/last-run.json'):
+              path=Path(file)
+              if path.exists(): print(file, json.dumps(json.loads(path.read_text()), ensure_ascii=False))
+          pending=Path('deploy/.release-state/pending')
+          print('PENDING_RELEASE', pending.read_text().strip() if pending.exists() else None)
+          PY
+          REMOTE
