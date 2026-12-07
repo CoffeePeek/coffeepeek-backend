@@ -17,7 +17,7 @@ def storage_probe_url(env, key):
     if provider == "minio":
         origin, bucket = "http://minio:9000", "coffeepeek.shops"
     elif provider == "s3":
-        origin, bucket = env.get("S3_PUBLIC_READ_ENDPOINT", ""), env.get("S3_SHOP_BUCKET", "")
+        origin, bucket = env.get("S3_PUBLIC_READ_ENDPOINT", ""), env.get("S3_SHOP_BUCKET") or "coffeepeek.shops"
         parsed = urlsplit(origin)
         if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
                 or parsed.path or parsed.query or parsed.fragment or parsed.port

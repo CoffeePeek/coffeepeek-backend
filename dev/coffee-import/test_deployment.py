@@ -82,6 +82,8 @@ class DeploymentSmokeTests(unittest.TestCase):
         self.assertEqual("http://minio:9000/coffeepeek.shops/" + key, storage_probe_url({}, key))
         env = {"STORAGE_PROVIDER": "s3", "S3_PUBLIC_READ_ENDPOINT": "https://storage.example.org", "S3_SHOP_BUCKET": "coffeepeek.shops"}
         self.assertEqual("https://storage.example.org/coffeepeek.shops/" + key, storage_probe_url(env, key))
+        self.assertEqual("https://storage.example.org/coffeepeek.shops/" + key,
+                         storage_probe_url({k: v for k, v in env.items() if k != "S3_SHOP_BUCKET"}, key))
         for bad in (env | {"S3_PUBLIC_READ_ENDPOINT": ""}, env | {"S3_PUBLIC_READ_ENDPOINT": "http://minio:9000"},
                     env | {"S3_SHOP_BUCKET": "../other"}, env | {"STORAGE_PROVIDER": "unknown"}):
             with self.assertRaises(ValueError):
