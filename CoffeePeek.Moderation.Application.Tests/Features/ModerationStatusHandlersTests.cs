@@ -206,4 +206,31 @@ public class ModerationStatusHandlersTests
         _bus.Verify(b => b.PublishAsync(It.Is<ModerationGeocodingRequested>(r =>
             r.EntityId == shop.Id && r.SubmittedAddress == "Validated street")), Times.Once);
     }
+    [Theory]
+    [InlineData(false, null, 3)] [InlineData(true, null, null)] [InlineData(true, 2, 2)]
+    public async Task WaveEditPreservesMissingAndClearsExplicitNull(bool supplied, int? wave, int? expected)
+    {
+        var shop = ApprovableShop(); shop.SetCoffeeWave(3);
+        var repo = new Mock<IModerationShopRepository>();
+        repo.Setup(r => r.GetByIdAsync(shop.Id, _ct)).ReturnsAsync(shop);
+        var dto = new ModerationShopDto { Id = shop.Id, Name = shop.Name, CityId = shop.CityId };
+        if (supplied) dto.CoffeeWave = wave;
+        var response = await UpdateModerationCoffeeShopHandler.Handle(new(dto, Guid.NewGuid(), true),
+            repo.Object, _mapper.Object, _bus.Object, _uow.Object, _ct);
+        Assert.True(response.IsSuccess);
+        Assert.Equal(expected, shop.CoffeeWave);
+    }
+    [Fact]
+    public async Task InvalidWaveDoesNotPartiallyEditModerationShop()
+    {
+        var shop = ApprovableShop(); shop.SetCoffeeWave(3);
+        var repo = new Mock<IModerationShopRepository>();
+        repo.Setup(r => r.GetByIdAsync(shop.Id, _ct)).ReturnsAsync(shop);
+        var dto = new ModerationShopDto { Id = shop.Id, Name = "Changed", CityId = shop.CityId, CoffeeWave = 0 };
+        await Assert.ThrowsAsync<ValidationException>(() => UpdateModerationCoffeeShopHandler.Handle(new(dto, Guid.NewGuid(), true),
+            repo.Object, _mapper.Object, _bus.Object, _uow.Object, _ct));
+        Assert.Equal("Test Cafe", shop.Name); Assert.Equal(3, shop.CoffeeWave);
+        Assert.Empty(_uow.Invocations);
+    }
+
 }

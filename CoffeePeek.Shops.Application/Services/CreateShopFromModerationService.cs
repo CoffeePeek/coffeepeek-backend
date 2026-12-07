@@ -41,6 +41,8 @@ public class CreateShopFromModerationService(
 
         var shop = new CoffeeShop(creatorId, shopDto.Name, shopDto.Description, priceRange, moderationId);
 
+        shop.SetCoffeeWave(shopDto.CoffeeWave);
+
         if (shopDto.Type.HasValue)
             shop.SetCoffeeFocus((CoffeeFocusType)(int)shopDto.Type.Value);
 

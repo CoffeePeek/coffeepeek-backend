@@ -10,6 +10,7 @@ public class MapShopDto
     public decimal Longitude { get; set; }
     public string Title { get; set; } = string.Empty;
     public CoffeeShopType? Type { get; set; }
+    public int? CoffeeWave { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? PrimaryZoneId { get; set; }
 }

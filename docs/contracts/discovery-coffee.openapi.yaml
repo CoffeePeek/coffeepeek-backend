@@ -286,6 +286,12 @@ paths:
                               - type: string
                                 enum: [Specialty, CoffeeBar, Cafe]
                               - type: 'null'
+                            coffeeWave:
+                              anyOf:
+                                - type: integer
+                                  minimum: 1
+                                  maximum: 4
+                                - type: 'null'
                             primaryZone:
                               anyOf:
                               - $ref: '#/components/schemas/PublicAddress'
@@ -2405,6 +2411,13 @@ components:
       type: object
       additionalProperties: false
       properties:
+        coffeeWave:
+          description: Coffee wave 1–4; null or omitted means unclassified in responses and no restriction in filters.
+          anyOf:
+            - type: integer
+              minimum: 1
+              maximum: 4
+            - type: 'null'
         city:
           $ref: '#/components/schemas/PublicSlug'
         tags:
@@ -2669,6 +2682,13 @@ components:
       type: object
       additionalProperties: false
       properties:
+        coffeeWave:
+          description: Coffee wave 1–4; null or omitted means unclassified in responses and no restriction in filters.
+          anyOf:
+            - type: integer
+              minimum: 1
+              maximum: 4
+            - type: 'null'
         address:
           $ref: '#/components/schemas/PublicAddress'
         name:

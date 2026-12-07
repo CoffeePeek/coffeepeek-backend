@@ -93,4 +93,16 @@ public class MapsterConfigurationCoffeeShopTests
         photo.Urls.Detail.Should().Be(photo.FullUrl);
         photo.Urls.Fullscreen.Should().Be(photo.FullUrl);
     }
+    [Theory]
+    [InlineData(null)] [InlineData(3)]
+    public void WaveIsPreservedAcrossFullSummaryAndAdminProjections(int? wave)
+    {
+        var config = MapsterConfiguration.CreateConfig(new MediaPublicUrlOptions());
+        var shop = ShopWithPhoto(); shop.SetCoffeeWave(wave);
+        Assert.Equal(wave, shop.Adapt<CoffeeShopDetailsDto>(config).CoffeeWave);
+        Assert.Equal(wave, shop.Adapt<ShortShopDto>(config).CoffeeWave);
+        Assert.Equal(wave, shop.Adapt<ShopDto>(config).CoffeeWave);
+        Assert.Equal(wave, AdminPublishedShopMapper.Map(shop, new()).CoffeeWave);
+    }
+
 }

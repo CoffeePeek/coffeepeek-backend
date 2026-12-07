@@ -7,6 +7,14 @@ namespace CoffeePeek.Moderation.Domain.Aggregates;
 
 public sealed partial class ModerationShop
 {
+    public void SetCoffeeWave(int? wave)
+    {
+        EnsureEditable();
+        if (wave is < 1 or > 4)
+            throw new DomainException("Coffee wave must be between 1 and 4, or null.");
+        CoffeeWave = wave;
+    }
+
     public static ModerationShop Create(
         string name,
         Guid? userId,

@@ -21,6 +21,7 @@ public record PublicShopSummaryDto
     public int DataCompletenessScore { get; init; }
     public PriceRange PriceRange { get; init; }
     public CoffeeShopType? Type { get; init; }
+    public int? CoffeeWave { get; init; }
     public LocationDto? Location { get; init; }
     public PublicBeanDto[] Beans { get; init; } = [];
     public PublicRoasterSummaryDto[] Roasters { get; init; } = [];

@@ -12,6 +12,9 @@ public class ModerationShopConfiguration : IEntityTypeConfiguration<ModerationSh
         entity.UsePropertyAccessMode(PropertyAccessMode.Field);
 
         entity.HasKey(e => e.Id);
+        entity.Property(e => e.CoffeeWave);
+        entity.ToTable(table => table.HasCheckConstraint(
+            "CK_ModerationShops_CoffeeWave_Range", "\"CoffeeWave\" IS NULL OR \"CoffeeWave\" BETWEEN 1 AND 4"));
 
         // Optimistic concurrency on PostgreSQL xmin: two moderators deciding the same item at once must not both win.
         entity.Property<uint>("Version").IsRowVersion();
