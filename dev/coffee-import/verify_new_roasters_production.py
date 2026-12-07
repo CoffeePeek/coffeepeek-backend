@@ -17,7 +17,7 @@ def sql(database, query):
     command = ["docker", "compose", "exec", "-T", "-e", "PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=15000",
                "postgres", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U", os.environ["POSTGRES_USER"],
                "-d", database, "--csv", "-t", "-c", query]
-    return list(csv.reader(io.StringIO(subprocess.check_output(command, text=True))))
+    return list(csv.reader(io.StringIO(subprocess.check_output(command, text=True, stdin=subprocess.DEVNULL))))
 
 
 def main():
@@ -48,7 +48,7 @@ def main():
         if {k: v for k, v in replay.items() if k != "appliedAtUtc"} != {k: v for k, v in imported.items() if k != "appliedAtUtc"}:
             raise ValueError(f"Snapshot replay result changed: {source}")
         url = storage_probe_url(os.environ, probe["storageKey"])
-        data = subprocess.check_output(["docker", "compose", "exec", "-T", "media", "curl", "--fail", "--silent", "--show-error", "--max-time", "30", url])
+        data = subprocess.check_output(["docker", "compose", "exec", "-T", "media", "curl", "--fail", "--silent", "--show-error", "--max-time", "30", url], stdin=subprocess.DEVNULL)
         if len(data) != probe["sizeBytes"] or hashlib.sha256(data).hexdigest() != probe["storageKey"].split("/")[1].split(".")[0]:
             raise ValueError(f"Stored image differs from its metadata: {source}")
         item = {"source": source, "products": imported["products"], "variants": imported["variants"],
