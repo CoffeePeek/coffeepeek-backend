@@ -1,0 +1,171 @@
+[
+  {
+    "id": 2804,
+    "name": "Бразилия Серрадо, 250 гр",
+    "parent": 0,
+    "type": "simple",
+    "permalink": "https://lovecoffee.by/product/braziliya-serrado-2/",
+    "short_description": "",
+    "description": "<p><span style=\"font-family: Montserrat;font-size: 15px\">Во вкусе: ореховая паста, шоколад и карамель</span><br />\n<span style=\"font-family: Montserrat;font-size: 15px\">Регион: Серрадо</span><br />\n<span style=\"font-family: Montserrat;font-size: 15px\">Обработка: натуральная</span><br />\n<span style=\"font-family: Montserrat;font-size: 15px\">Степень обжарки: эспрессо</span></p>\n<p>Базовый сорт для эспрессо натуральной обработки из региона Серрадо — одного из трёх основных кофепроизводящих регионов Бразилии.<br />\nВо вкусе можно почувствовать жареные орехи кешью и фундук, шоколад и карамельные ноты.</p>",
+    "prices": {
+      "price": "2500",
+      "regular_price": "2500",
+      "sale_price": "2500",
+      "price_range": null,
+      "currency_code": "BYN",
+      "currency_symbol": "руб.",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " руб."
+    },
+    "images": [
+      {
+        "src": "https://lovecoffee.by/wp-content/uploads/2026/04/2-2.jpg"
+      }
+    ],
+    "categories": [],
+    "brands": [
+      {
+        "id": 427,
+        "name": "ЛАВ",
+        "slug": "lav",
+        "link": "https://lovecoffee.by/бренд/lav/"
+      }
+    ],
+    "attributes": [
+      {
+        "id": 10,
+        "name": "Обжарщик",
+        "taxonomy": "pa_obzharshhik",
+        "has_variations": false,
+        "terms": [
+          {
+            "id": 406,
+            "name": "ЛАВ",
+            "slug": "lav-coffe"
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "name": "Страна",
+        "taxonomy": "pa_strana",
+        "has_variations": false,
+        "terms": [
+          {
+            "id": 402,
+            "name": "Бразилия",
+            "slug": "braziliya"
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "name": "Вес",
+        "taxonomy": "pa_ves",
+        "has_variations": true,
+        "terms": [
+          {
+            "id": 399,
+            "name": "250 гр",
+            "slug": "250g",
+            "default": true
+          }
+        ]
+      },
+      {
+        "id": 14,
+        "name": "Степень обжарки",
+        "taxonomy": "pa_stepen-obzharki",
+        "has_variations": false,
+        "terms": [
+          {
+            "id": 470,
+            "name": "Эспрессо",
+            "slug": "espresso"
+          }
+        ]
+      }
+    ],
+    "variations": [],
+    "is_purchasable": true,
+    "is_in_stock": true
+  },
+  {
+    "id": 2776,
+    "name": "Какао-порошок алкализованный (жирн 22-24%), 1000 гр",
+    "parent": 0,
+    "type": "simple",
+    "permalink": "https://lovecoffee.by/product/kakao-poroshok-alkalizovannyj-zhirn-22-24/",
+    "short_description": "",
+    "description": "<p><span style=\"font-family: Montserrat;font-size: 24px\">Ароматный какао-порошок</span><br />\n<span style=\"font-family: Montserrat;font-size: 24px\">Изготовлен французской компанией Barry Callebaut. Это продукт экстра-класса, сочетающий в себе отменное качество яркий, насыщенный, неповторимый вкус какао. Полностью натуральный продукт ультратонкого помола, алкализованный, изготовленный из западно-африканских какао-бобов. Без примесей, красителей и химических добавок, обладающий тёмно-красным оттенком. Имеет степень жирности 22-24%.</span></p>\n<p><span style=\"font-family: Montserrat;font-size: 24px\"><strong>Как готовить?</strong></span><br />\n<span style=\"font-family: Montserrat;font-size: 24px\">Расход 10 гр на стакан 350 мл и 7 гр на стакан 250 мл</span><br />\n<span style=\"font-family: Montserrat;font-size: 24px\">1. В питчер добавляем 10 гр какао и 40 мл горячей воды</span><br />\n<span style=\"font-family: Montserrat;font-size: 24px\">2. Перемешиваем вилкой или ручным венчиком</span><br />\n<span style=\"font-family: Montserrat;font-size: 24px\">3. Взбиваем 280 гр молока с расширением как на латте</span><br />\n<span style=\"font-family: Montserrat;font-size: 24px\">4. Вливаем молоко в какао как в капучино</span><br />\n<span style=\"font-family: Montserrat;font-size: 24px\">5. Напиток готов. Можно готовить классический какао и сладкий. В сладкий нужно добавить 20 гр сгущенки или сахара</span></p>",
+    "prices": {
+      "price": "8150",
+      "regular_price": "8150",
+      "sale_price": "8150",
+      "price_range": null,
+      "currency_code": "BYN",
+      "currency_symbol": "руб.",
+      "currency_minor_unit": 2,
+      "currency_decimal_separator": ",",
+      "currency_thousand_separator": " ",
+      "currency_prefix": "",
+      "currency_suffix": " руб."
+    },
+    "images": [
+      {
+        "src": "https://lovecoffee.by/wp-content/uploads/2026/04/dsc00696.jpg"
+      }
+    ],
+    "categories": [
+      {
+        "id": 393,
+        "name": "Какао",
+        "slug": "kakao",
+        "link": "https://lovecoffee.by/product-category/kakao/"
+      }
+    ],
+    "brands": [
+      {
+        "id": 427,
+        "name": "ЛАВ",
+        "slug": "lav",
+        "link": "https://lovecoffee.by/бренд/lav/"
+      }
+    ],
+    "attributes": [
+      {
+        "id": 8,
+        "name": "Вес",
+        "taxonomy": "pa_ves",
+        "has_variations": true,
+        "terms": [
+          {
+            "id": 442,
+            "name": "1000 гр",
+            "slug": "1kg",
+            "default": false
+          }
+        ]
+      },
+      {
+        "id": 13,
+        "name": "Производитель",
+        "taxonomy": "pa_proizvoditel",
+        "has_variations": false,
+        "terms": [
+          {
+            "id": 469,
+            "name": "ЛАВ",
+            "slug": "lav"
+          }
+        ]
+      }
+    ],
+    "variations": [],
+    "is_purchasable": true,
+    "is_in_stock": true
+  }
+]

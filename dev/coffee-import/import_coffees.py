@@ -11,9 +11,18 @@ from sources import TILDA_ENDPOINTS, collect_river, collect_spiritus
 from catalogues import (collect_blaser, collect_daloni, collect_ideal, collect_kcr, collect_marconi,
                         collect_mcoffee, collect_sense, collect_singlestep, collect_sorso,
                         collect_sova, collect_tasty, collect_welder)
+from new_roasters import (collect_blancoti, collect_camera, collect_embassy, collect_fornax,
+                          collect_lovecoffee, collect_submarine, collect_verle)
 
 
 SOURCES = {
+    "coffee-embassy.by": ("embassy", ("coffee-embassy.by",), collect_embassy),
+    "lovecoffee.by": ("lovecoffee", ("lovecoffee.by",), collect_lovecoffee),
+    "blancoti.by": ("blancoti", ("blancoti.by",), collect_blancoti),
+    "sbmrne.ru": ("submarine", ("sbmrne.ru",), collect_submarine),
+    "camcoffee.ru": ("camera-obscura", ("camcoffee.ru",) + TILDA_ENDPOINTS, collect_camera),
+    "fornax.by": ("fornax", ("fornax.by",) + TILDA_ENDPOINTS, collect_fornax),
+    "verleshop.com": ("verle", ("verleshop.com",), collect_verle),
     "roast.by": ("roast-by", ("roast.by",), collect),
     "spiritus.by": ("spiritus-by", ("spiritus.by",) + TILDA_ENDPOINTS, collect_spiritus),
     "espressoclub.by": ("espressoclub-by", ("espressoclub.by", "raw.githubusercontent.com"), collect_river),

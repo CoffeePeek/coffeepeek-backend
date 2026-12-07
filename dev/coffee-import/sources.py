@@ -98,12 +98,13 @@ def spiritus_product(item):
             "reviewWarnings": warnings}
 
 
-def collect_tilda(fetcher, url=SPIRITUS_URL, product_parser=spiritus_product, *, require_root=True):
+def collect_tilda(fetcher, url=SPIRITUS_URL, product_parser=spiritus_product, *, require_root=True, currency="BYN"):
     html = fetcher.fetch(url)
     options = re.search(r"options\s*=\s*\{recid:'(\d+)',storepart:'(\d+)'", html)
-    if not options or not (re.search(r"currency(?:Txt|Code):'BYN'", html)
-                           or 'data-project-currency-code="BYN"' in html):
-        raise ParseError("Tilda catalogue block or BYN currency not found")
+    if currency not in ("BYN", "RUB") or not options or not (
+            re.search(r"currency(?:Txt|Code):'" + currency + "'", html)
+            or f'data-project-currency-code="{currency}"' in html):
+        raise ParseError(f"Tilda catalogue block or {currency} currency not found")
     recid, part = options.groups()
     endpoint = TILDA_ENDPOINTS[0]
     products, excluded, seen, slices = [], [], set(), set()

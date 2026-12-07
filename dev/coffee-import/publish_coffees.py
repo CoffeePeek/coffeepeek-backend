@@ -20,7 +20,9 @@ MAX_IMAGE = 8 * 1024 * 1024
 IMAGE_HOSTS = {"roast.by", "spiritus.by", "espressoclub.by", "theweldercatherine.ru",
                "s3.shop.tastycoffee.ru", "static.tildacdn.biz", "static.tildacdn.com",
                "xn--80ad9al.xn--90ais", "sorso.by", "singlestep.by", "sensecoffee.by", "marconi.by",
-               "mcoffee.by", "kcr.by", "idealcoffee.by", "dalonicoffee.by", "www.blasercafe.by"}
+               "mcoffee.by", "kcr.by", "idealcoffee.by", "dalonicoffee.by", "www.blasercafe.by",
+               "coffee-embassy.by", "lovecoffee.by", "blancoti.by", "sbmrne.ru", "camcoffee.ru",
+               "fornax.by", "verleshop.com"}
 
 
 class ImportApplyError(ParseError):

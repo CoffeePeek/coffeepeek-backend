@@ -1,4 +1,4 @@
-"""Verify a real import against PostgreSQL rows and its stored MinIO image."""
+"""Verify a real import against PostgreSQL rows and its stored image."""
 
 import argparse
 import csv
@@ -7,6 +7,25 @@ import json
 import re
 from decimal import Decimal
 from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def storage_probe_url(env, key):
+    if not re.fullmatch(r"coffees/[a-f0-9]{64}\.(jpg|png|webp|gif|avif)", key):
+        raise ValueError("Invalid coffee probe key")
+    provider = env.get("STORAGE_PROVIDER") or "minio"
+    if provider == "minio":
+        origin, bucket = "http://minio:9000", "coffeepeek.shops"
+    elif provider == "s3":
+        origin, bucket = env.get("S3_PUBLIC_READ_ENDPOINT", ""), env.get("S3_SHOP_BUCKET", "")
+        parsed = urlsplit(origin)
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+                or parsed.path or parsed.query or parsed.fragment or parsed.port
+                or not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", bucket)):
+            raise ValueError("Configure the S3 public read origin and shop bucket for smoke verification")
+    else:
+        raise ValueError("Unknown smoke storage provider")
+    return f"{origin}/{bucket}/{key}"
 
 
 def rows(path):
