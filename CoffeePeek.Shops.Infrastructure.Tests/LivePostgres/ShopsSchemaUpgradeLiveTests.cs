@@ -68,7 +68,7 @@ public sealed class ShopsSchemaUpgradeLiveTests
             Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await ArchiveAsync(db, ct))));
             Assert.Equal(2, await db.ShopEquipments.CountAsync(ct));
             Assert.All(await db.ShopEquipments.ToArrayAsync(ct), a => { Assert.False(a.IsPrimary); Assert.Equal(500, a.CategoryId); });
-            Assert.All(await db.Shops.ToArrayAsync(ct), s => Assert.Equal(0, s.ProfileRevision));
+            Assert.All(await db.Shops.ToArrayAsync(ct), s => { Assert.Equal(0, s.ProfileRevision); Assert.Null(s.CoffeeWave); });
             Assert.True(await db.Database.SqlQueryRaw<bool>("SELECT bool_and(\"IsPrimary\") AS \"Value\" FROM \"Equipments\"").SingleAsync(ct));
             var script = db.GetService<IMigrator>().GenerateScript(Previous, null, MigrationsSqlGenerationOptions.Idempotent);
             await db.Database.ExecuteSqlRawAsync(script, ct);
@@ -120,7 +120,7 @@ public sealed class ShopsSchemaUpgradeLiveTests
     private static Task<string> ArchiveAsync(ShopsDbContext db, CancellationToken ct) => db.Database.SqlQueryRaw<string>("""
         SELECT jsonb_build_object(
             'cities',(SELECT jsonb_agg(to_jsonb(c) ORDER BY c."Id") FROM "Cities" c),
-            'shops',(SELECT jsonb_agg(to_jsonb(s)-'ProfileRevision'-'IsNew' ORDER BY s."Id") FROM "Shops" s),
+            'shops',(SELECT jsonb_agg(to_jsonb(s)-'ProfileRevision'-'IsNew'-'CoffeeWave' ORDER BY s."Id") FROM "Shops" s),
             'equipment',(SELECT jsonb_agg(to_jsonb(e) ORDER BY e."Id") FROM "Equipments" e),
             'assignments',(SELECT jsonb_agg(to_jsonb(a)-'CategoryId'-'IsPrimary' ORDER BY a."CoffeeShopId",a."EquipmentId") FROM "CoffeeShopEquipments" a),
             'menus',(SELECT jsonb_agg(to_jsonb(m) ORDER BY m."Id") FROM "ShopMenus" m),
