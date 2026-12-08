@@ -13,15 +13,14 @@ public class AdminUserQueryRepository(AccountDbContext dbContext) : IAdminUserQu
         string? search,
         string? role,
         UserActivityFilter? activity,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        AdminUserActivityOrdering? ordering = null)
     {
         var query = BuildUsersQuery(search, role, activity, DateTime.UtcNow);
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(user => user.CreatedAtUtc)
-            .ThenBy(user => user.Id)
+        var items = await ApplyOrdering(query, ordering)
             .Skip((int)Math.Min((long)(page - 1) * pageSize, int.MaxValue))
             .Take(pageSize)
             .Select(user => new AdminUserListItem(
@@ -29,6 +28,32 @@ public class AdminUserQueryRepository(AccountDbContext dbContext) : IAdminUserQu
             .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    internal static IOrderedQueryable<User> ApplyOrdering(IQueryable<User> query, AdminUserActivityOrdering? ordering)
+    {
+        if (ordering is null || ordering.SortBy == "createdAtUtc")
+            return ordering?.SortDirection == "asc"
+                ? query.OrderBy(u => u.CreatedAtUtc).ThenBy(u => u.Id)
+                : query.OrderByDescending(u => u.CreatedAtUtc).ThenBy(u => u.Id);
+        var values = ordering.Counts.Where(p => p.Value.Value(ordering.SortBy) > 0);
+        var ascending = ordering.SortDirection == "asc";
+        var ids = (ascending
+            ? values.OrderBy(p => p.Value.Value(ordering.SortBy)).ThenBy(p => p.Key)
+            : values.OrderByDescending(p => p.Value.Value(ordering.SortBy)).ThenBy(p => p.Key))
+            .Select(p => p.Key).ToArray();
+        // Both Contains and Array.IndexOf translate to parameterized PostgreSQL array operations.
+        // All matching account users remain in the SQL query, including the complete zero-count tail.
+        var grouped = ascending ? query.OrderBy(u => ids.Contains(u.Id)) : query.OrderByDescending(u => ids.Contains(u.Id));
+        return grouped.ThenBy(u => Array.IndexOf(ids, u.Id)).ThenBy(u => u.Id);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, int>> GetRoasterActivityAsync(Guid[] publishedRoasterIds, CancellationToken ct)
+    {
+        // Publication dates come from Shops. Credit receipt/backfill time is deliberately irrelevant.
+        var credits = dbContext.UserRoasterCredits.AsNoTracking().Where(c => publishedRoasterIds.Contains(c.RoasterId));
+        return await credits.GroupBy(c => c.UserId).Select(g => new { UserId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(c => c.UserId, c => c.Count, ct);
     }
 
     internal IQueryable<User> BuildUsersQuery(

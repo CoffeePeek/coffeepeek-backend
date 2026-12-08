@@ -2,7 +2,9 @@
 #pragma warning disable
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using System;
 using System.Collections.Generic;
+using System.Net.Http;
 
 namespace Internal.Generated.WolverineHandlers
 {
@@ -11,16 +13,24 @@ namespace Internal.Generated.WolverineHandlers
     public sealed class GetAdminUsersQueryHandler915390041 : Wolverine.Runtime.Handlers.MessageHandler
     {
         private readonly Microsoft.Extensions.DependencyInjection.IServiceScopeFactory _serviceScopeFactory;
+        private readonly Microsoft.Extensions.Options.IOptions<CoffeePeek.Account.Infrastructure.Options.AdminStatsOptions> _optionsOfAdminStatsOptions;
         private readonly Microsoft.Extensions.Options.IOptions<CoffeePeek.Account.Infrastructure.Options.MinIOOptions> _optionsOfMinIOOptions;
+        private readonly Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Auth.Options.GatewayAuthOptions> _optionsOfGatewayAuthOptions;
         private readonly Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.MediaPublicUrlOptions> _optionsOfMediaPublicUrlOptions;
         private readonly System.Collections.Generic.IEnumerable<Wolverine.EntityFrameworkCore.IDomainEventScraper> _domainEventScraperIEnumerable;
+        private readonly System.Net.Http.IHttpClientFactory _httpClientFactory;
+        private readonly System.TimeProvider _timeProvider;
 
-        public GetAdminUsersQueryHandler915390041(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory serviceScopeFactory, Microsoft.Extensions.Options.IOptions<CoffeePeek.Account.Infrastructure.Options.MinIOOptions> optionsOfMinIOOptions, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.MediaPublicUrlOptions> optionsOfMediaPublicUrlOptions, System.Collections.Generic.IEnumerable<Wolverine.EntityFrameworkCore.IDomainEventScraper> domainEventScraperIEnumerable)
+        public GetAdminUsersQueryHandler915390041(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory serviceScopeFactory, Microsoft.Extensions.Options.IOptions<CoffeePeek.Account.Infrastructure.Options.AdminStatsOptions> optionsOfAdminStatsOptions, Microsoft.Extensions.Options.IOptions<CoffeePeek.Account.Infrastructure.Options.MinIOOptions> optionsOfMinIOOptions, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Auth.Options.GatewayAuthOptions> optionsOfGatewayAuthOptions, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Kernel.Options.MediaPublicUrlOptions> optionsOfMediaPublicUrlOptions, System.Collections.Generic.IEnumerable<Wolverine.EntityFrameworkCore.IDomainEventScraper> domainEventScraperIEnumerable, System.Net.Http.IHttpClientFactory httpClientFactory, System.TimeProvider timeProvider)
         {
             _serviceScopeFactory = serviceScopeFactory;
+            _optionsOfAdminStatsOptions = optionsOfAdminStatsOptions;
             _optionsOfMinIOOptions = optionsOfMinIOOptions;
+            _optionsOfGatewayAuthOptions = optionsOfGatewayAuthOptions;
             _optionsOfMediaPublicUrlOptions = optionsOfMediaPublicUrlOptions;
             _domainEventScraperIEnumerable = domainEventScraperIEnumerable;
+            _httpClientFactory = httpClientFactory;
+            _timeProvider = timeProvider;
         }
 
 
@@ -31,12 +41,13 @@ namespace Internal.Generated.WolverineHandlers
             Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Wolverine.Runtime.ScopedMessageContextHolder>(serviceScope.ServiceProvider).Context = context;
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var accountDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Account.Persistence.Configuration.AccountDbContext>(serviceScope.ServiceProvider);
+            var adminUserActivityClient = new CoffeePeek.Account.Infrastructure.Admin.AdminUserActivityClient(_httpClientFactory, _optionsOfAdminStatsOptions, _optionsOfGatewayAuthOptions);
             var mediaUrlProvider = new CoffeePeek.Account.Infrastructure.Media.MediaUrlProvider(_optionsOfMinIOOptions, _optionsOfMediaPublicUrlOptions);
             var adminUserQueryRepository = new CoffeePeek.Account.Persistence.Repositories.AdminUserQueryRepository(accountDbContext);
             // The actual message body
             var getAdminUsersQuery = (CoffeePeek.Account.Application.Features.Admin.Users.GetAdminUsersQuery)context.Envelope.Message;
 
-            
+
             // Enroll the DbContext & IMessagingContext in the outgoing Wolverine outbox transaction
             var efCoreEnvelopeTransaction = new Wolverine.EntityFrameworkCore.Internals.EfCoreEnvelopeTransaction(accountDbContext, context, _domainEventScraperIEnumerable);
             await context.EnlistInOutboxAsync(efCoreEnvelopeTransaction).ConfigureAwait(false);
@@ -50,15 +61,15 @@ namespace Internal.Generated.WolverineHandlers
             {
                 System.Diagnostics.Activity.Current?.SetTag("message.handler", "CoffeePeek.Account.Application.Features.Admin.Users.GetAdminUsersHandler");
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Application.Features.Admin.Users.GetAdminUsersHandler");
-                
-                // The actual message execution
-                var outgoing1 = await CoffeePeek.Account.Application.Features.Admin.Users.GetAdminUsersHandler.Handle(getAdminUsersQuery, adminUserQueryRepository, mediaUrlProvider, cancellation).ConfigureAwait(false);
 
-                
+                // The actual message execution
+                var outgoing1 = await CoffeePeek.Account.Application.Features.Admin.Users.GetAdminUsersHandler.Handle(getAdminUsersQuery, adminUserQueryRepository, mediaUrlProvider, adminUserActivityClient, _timeProvider, cancellation).ConfigureAwait(false);
+
+
                 // Outgoing, cascaded message
                 await context.EnqueueCascadingAsync(outgoing1).ConfigureAwait(false);
 
-                
+
                 // Added by EF Core Transaction Middleware
                 var result_of_SaveChangesAsync = await accountDbContext.SaveChangesAsync(cancellation).ConfigureAwait(false);
 
@@ -77,7 +88,6 @@ namespace Internal.Generated.WolverineHandlers
     }
 
     // END: GetAdminUsersQueryHandler915390041
-    
-    
-}
 
+
+}

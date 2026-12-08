@@ -10,12 +10,25 @@ public static class GetAdminUsersHandler
         GetAdminUsersQuery query,
         IAdminUserQueryRepository repository,
         IMediaUrlProvider mediaUrlProvider,
+        IAdminUserActivityClient activityClient,
+        TimeProvider clock,
         CancellationToken ct)
     {
+        var period = AdminUserActivityPeriod.Create(query.Period, query.Date, clock.GetUtcNow());
+        var snapshot = await activityClient.GetAsync(period, ct);
+        var counts = new Dictionary<Guid, AdminUserActivityCounts>(snapshot.Counts);
+        var roasters = await repository.GetRoasterActivityAsync(snapshot.PublishedRoasterIds, ct);
+        foreach (var row in roasters)
+        {
+            var existing = counts.GetValueOrDefault(row.Key) ?? new AdminUserActivityCounts();
+            counts[row.Key] = existing with { AddedRoasters = row.Value };
+        }
         var (items, totalCount) = await repository.GetUsersAsync(
-            query.Page, query.PageSize, query.Search, query.Role, query.Activity, ct);
+            query.Page, query.PageSize, query.Search, query.Role, query.Activity, ct,
+            new(query.SortBy, query.SortDirection, counts));
 
-        var users = items.Select(u => MapUser(u, mediaUrlProvider)).ToArray();
+        var users = items.Select(u => MapUser(u, mediaUrlProvider) with
+            { Activity = counts.GetValueOrDefault(u.User.Id) ?? new AdminUserActivityCounts() }).ToArray();
         var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
 
         return Response<GetAdminUsersResponse>.Success(new GetAdminUsersResponse(
@@ -23,7 +36,7 @@ public static class GetAdminUsersHandler
             totalCount,
             totalPages,
             query.Page,
-            query.PageSize));
+            query.PageSize, period));
     }
 
     private static AdminUserResponse MapUser(AdminUserListItem item, IMediaUrlProvider mediaUrlProvider)

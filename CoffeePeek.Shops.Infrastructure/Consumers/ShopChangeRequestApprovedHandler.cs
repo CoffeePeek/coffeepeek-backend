@@ -109,10 +109,6 @@ public class ShopChangeRequestApprovedHandler(
         dbContext.AppliedShopChangeRequests.Add(AppliedShopChangeRequest.Create(
             message.RequestId, message.ShopId, message.ApprovedByUserId, DateTime.UtcNow));
         await bus.PublishAsync(new ShopProfileCacheInvalidationRequested(message.ShopId));
-        if (changed)
-            await bus.PublishAsync(new CoffeePeek.Contract.Events.Leaderboards.ActivityScoreChanged(
-                CoffeePeek.Shared.Kernel.Leaderboards.LeaderboardActivityKind.ShopEdited,
-                message.RequestId, message.SubmittedByUserId, 1, true, DateTime.UtcNow));
         await dbContext.SaveChangesAsync(ct);
         logger.LogInformation(
             "Applied {Section} from shop change request {RequestId} to shop {ShopId}",

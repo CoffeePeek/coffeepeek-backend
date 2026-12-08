@@ -1,3 +1,5 @@
+using CoffeePeek.Account.Domain.Entities.UserAggregate;
+
 namespace CoffeePeek.Account.Application.Features.Admin.Users;
 
 public record AdminUserResponse(
@@ -11,4 +13,5 @@ public record AdminUserResponse(
     int AddedShopsCount,
     string[] Roles,
     bool IsBlocked,
-    DateTime? LastActiveAtUtc);
+    DateTime? LastActiveAtUtc,
+    AdminUserActivityCounts? Activity = null);

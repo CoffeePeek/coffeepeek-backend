@@ -78,12 +78,7 @@ public sealed class CurrentCheckInsReader(ShopsDbContext db) : ICurrentCheckInsR
                 CheckInCurrentState.Published => ModerationStatus.Approved,
                 CheckInCurrentState.Rejected => ModerationStatus.Rejected,
                 _ => ModerationStatus.Pending
-            },
-            LeaderboardGeoStatus = checkIn.LeaderboardGeoStatus,
-            ShopDistanceMeters = checkIn.ShopDistanceMeters,
-            LocationAccuracyMeters = checkIn.LocationAccuracyMeters,
-            LocationCapturedAtUtc = checkIn.LocationCapturedAtUtc,
-            LeaderboardOverride = checkIn.LeaderboardOverride
+            }
         };
     }
 }

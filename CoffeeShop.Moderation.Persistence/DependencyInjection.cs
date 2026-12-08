@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IModerationShopRepository, ModerationShopRepository>();
         services.AddScoped<IModerationReviewRepository, ModerationReviewRepository>();
         services.AddScoped<IAdminModerationStatsQueryRepository, AdminModerationStatsQueryRepository>();
+        services.AddScoped<IAdminUserEditActivityReader, AdminUserEditActivityReader>();
         services.AddScoped<IModerationAuditLogRepository, ModerationAuditLogRepository>();
         services.AddScoped<IShopImportCandidateRepository, ShopImportCandidateRepository>();
         services.AddScoped<IShopImportDuplicateSuggestionRepository, ShopImportDuplicateSuggestionRepository>();

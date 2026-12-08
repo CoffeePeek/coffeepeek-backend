@@ -5,7 +5,6 @@ using CoffeePeek.Contract.Dtos.CoffeeShop;
 using CoffeePeek.Contract.Dtos.Menu;
 using CoffeePeek.Contract.Events.Moderation;
 using CoffeePeek.Contract.Events.Leaderboards;
-using CoffeePeek.Shared.Kernel.Leaderboards;
 using CoffeePeek.Contract.Enums;
 using CoffeePeek.Shops.Domain.Aggregates.BrewMethods;
 using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
@@ -53,12 +52,11 @@ public class ShopChangeRequestApprovedHandlerTests
         (await db.AppliedShopChangeRequests.CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
         bus.Verify(b => b.PublishAsync(It.Is<ShopProfileCacheInvalidationRequested>(
             e => e.ShopId == shop.Id)), Times.Once);
-        bus.Verify(b => b.PublishAsync(It.Is<ActivityScoreChanged>(e => e.Kind == LeaderboardActivityKind.ShopEdited
-            && e.SourceId == message.RequestId && e.UserId == message.SubmittedByUserId && e.IsEligible)), Times.Once);
+        bus.Verify(b => b.PublishAsync(It.IsAny<ActivityScoreChanged>()), Times.Never);
     }
 
     [Fact]
-    public async Task UnchangedDescriptionAndFailedEditGiveNoPoints()
+    public async Task UnchangedDescriptionAndFailedEditEmitNoRetiredScoreEvents()
     {
         await using var db = CreateDbContext();
         var shop = CreateShop(); db.Shops.Add(shop);

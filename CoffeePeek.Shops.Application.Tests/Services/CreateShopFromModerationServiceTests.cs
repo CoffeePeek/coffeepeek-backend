@@ -51,9 +51,7 @@ public class CreateShopFromModerationServiceTests
         var id = await CreateSut().CreateShopFromApprovedEventAsync(dto, author, Guid.NewGuid(), _ct);
         _bus.Verify(b => b.PublishAsync(It.Is<CoffeePeek.Contract.Events.Shops.ShopPublished>(
             e => e.ShopId == id && e.Name == dto.Name && e.CityId == dto.CityId)), Times.Once);
-        _bus.Verify(b => b.PublishAsync(It.Is<CoffeePeek.Contract.Events.Leaderboards.ActivityScoreChanged>(e =>
-            e.Kind == CoffeePeek.Shared.Kernel.Leaderboards.LeaderboardActivityKind.ShopAdded
-            && e.UserId == author && e.SourceId == id && e.IsEligible)), Times.Once);
+        _bus.Verify(b => b.PublishAsync(It.IsAny<CoffeePeek.Contract.Events.Leaderboards.ActivityScoreChanged>()), Times.Never);
     }
 
     private readonly Mock<IQueryCoffeeShopRepository> _shopRepoMock = new();

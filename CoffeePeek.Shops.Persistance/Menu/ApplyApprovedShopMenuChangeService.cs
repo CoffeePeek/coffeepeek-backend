@@ -35,10 +35,6 @@ public sealed class ApplyApprovedShopMenuChangeService(ShopsDbContext db,
                 await bus.PublishAsync(new ShopPhotosAttachedEvent(message.SubmittedByUserId,
                     message.ShopId, ShopPhotoAttachmentKind.Menu, newPhotoKeys));
             await bus.PublishAsync(new ShopProfileCacheInvalidationRequested(message.ShopId));
-            if (changed)
-                await bus.PublishAsync(new CoffeePeek.Contract.Events.Leaderboards.ActivityScoreChanged(
-                    CoffeePeek.Shared.Kernel.Leaderboards.LeaderboardActivityKind.ShopEdited,
-                    message.RequestId, message.SubmittedByUserId, 1, true, DateTime.UtcNow));
             await db.SaveChangesAsync(ct);
         }
         catch (Exception ex) when (ex is DomainException or NotFoundException or ArgumentException

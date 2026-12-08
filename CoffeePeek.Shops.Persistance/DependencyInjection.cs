@@ -57,6 +57,8 @@ public static class DependencyInjection
         services.AddShopsModule();
         services.AddMenuModule();
         services.AddCommunityModule();
+        services.AddScoped<CoffeePeek.Shops.Application.Features.Admin.Stats.IAdminUserActivitySourceReader,
+            CoffeePeek.Shops.Persistance.Queries.AdminUserActivitySourceReader>();
         services.AddCoffeeCatalogModule();
         services.AddDiscoveryModule();
         services.AddShelfModule();

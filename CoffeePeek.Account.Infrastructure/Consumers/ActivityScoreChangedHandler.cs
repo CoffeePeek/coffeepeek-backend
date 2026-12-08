@@ -1,9 +1,9 @@
-using CoffeePeek.Account.Application.Features.Leaderboards;
 using CoffeePeek.Contract.Events.Leaderboards;
 
 namespace CoffeePeek.Account.Infrastructure.Consumers;
 
-public sealed class ActivityScoreChangedHandler(ILeaderboardStore store)
+/// <summary>Drains pre-retirement outbox messages without recording or awarding activity points.</summary>
+public sealed class ActivityScoreChangedHandler
 {
-    public Task Handle(ActivityScoreChanged message, CancellationToken ct) => store.ApplyAsync(message, ct);
+    public Task Handle(ActivityScoreChanged message, CancellationToken ct) => Task.CompletedTask;
 }

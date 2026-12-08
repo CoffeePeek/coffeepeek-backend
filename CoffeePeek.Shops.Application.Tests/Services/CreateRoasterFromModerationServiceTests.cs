@@ -38,9 +38,7 @@ public class CreateRoasterFromModerationServiceTests
             ct, author);
 
         result.Should().NotBeEmpty();
-        bus.Verify(b => b.PublishAsync(It.Is<CoffeePeek.Contract.Events.Leaderboards.ActivityScoreChanged>(e =>
-            e.Kind == CoffeePeek.Shared.Kernel.Leaderboards.LeaderboardActivityKind.RoasterAdded
-            && e.UserId == author && e.SourceId == result && e.IsEligible)), Times.Once);
+        bus.Verify(b => b.PublishAsync(It.IsAny<CoffeePeek.Contract.Events.Leaderboards.ActivityScoreChanged>()), Times.Never);
         repository.Verify(r => r.Add(It.Is<Roaster>(roaster => roaster.Id == result && roaster.ModerationId == moderationId)), Times.Once);
     }
 

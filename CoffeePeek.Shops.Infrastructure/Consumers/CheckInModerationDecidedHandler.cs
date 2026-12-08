@@ -23,8 +23,7 @@ public static class CheckInModerationDecidedHandler
         };
         var oldState = checkIn.ModerationState;
         if (!checkIn.ApplyModerationDecision(message.ContentRevision, message.SubmissionId,
-                message.DecisionSequence, state, message.RejectionReason, message.DecidedAtUtc, message.LeaderboardOverride)) return;
-        await bus.PublishAsync(CheckInMapping.ScoreChange(checkIn));
+                message.DecisionSequence, state, message.RejectionReason, message.DecidedAtUtc)) return;
         // The independent concurrency token rejects an edit/hide that won after this aggregate was loaded.
         // Wolverine retries on a fresh context and rechecks revision, visibility and decision order.
         await unitOfWork.SaveChangesAsync(ct);

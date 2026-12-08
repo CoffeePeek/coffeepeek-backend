@@ -21,8 +21,6 @@ public static class RemoveCheckInByModeratorHandler
 
         if (!checkIn.DeleteByModerator(command.ModeratorId, command.Reason))
             return Response.Success();
-
-        await bus.PublishAsync(CheckInMapping.ScoreChange(checkIn));
         await bus.PublishAsync(new CheckInPhotosDeletedEvent(checkIn.Id, checkIn.UserId, checkIn.DeletedAtUtc!.Value));
         await bus.PublishAsync(new CheckInCacheInvalidationRequested(checkIn.Id, checkIn.ShopId, checkIn.UserId));
         await unitOfWork.SaveChangesAsync(ct);

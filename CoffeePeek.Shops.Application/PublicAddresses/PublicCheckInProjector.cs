@@ -27,8 +27,7 @@ public sealed class PublicCheckInProjector(IPublicAddressService addresses, IPro
             DrinkNameRu = x.Drink?.NameRu, DrinkNameEn = x.Drink?.NameEn, Photos = x.Photos, DrinkPhotoUrl = x.DrinkPhoto?.Url,
             DrinkPhotoVariants = x.DrinkPhoto?.Variants,
             ShelfBagPhotoUrl = x.ShelfBagPhoto?.Url, ShelfBagPhotoVariants = x.ShelfBagPhoto?.Variants,
-            HelpfulCount = x.HelpfulCount, IsHelpfulByCurrentUser = x.IsHelpfulByCurrentUser,
-            CountsForLeaderboard = x.CountsForLeaderboard, LeaderboardStatus = x.LeaderboardStatus
+            HelpfulCount = x.HelpfulCount, IsHelpfulByCurrentUser = x.IsHelpfulByCurrentUser
         }).ToArray();
     }
 }

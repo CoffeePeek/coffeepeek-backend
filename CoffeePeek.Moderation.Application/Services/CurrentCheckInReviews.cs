@@ -28,9 +28,7 @@ public sealed class CurrentCheckInReviews(
                     ModerationStatus = submission.ModerationStatus,
                     RejectedReason = submission.RejectedReason,
                     ModeratedBy = submission.ModeratedBy,
-                    ModeratedAt = submission.ModeratedAt,
-                    LeaderboardOverride = submission.LeaderboardOverride,
-                    LeaderboardReason = submission.LeaderboardReason
+                    ModeratedAt = submission.ModeratedAt
                 }
                 : checkIn).ToArray()
         };

@@ -41,9 +41,7 @@
         "drinkPhotoUrl": null,
         "shelfBagPhotoUrl": null,
         "kind": "Shop",
-        "home": null,
-        "countsForLeaderboard": false,
-        "leaderboardStatus": "MissingLocation"
+        "home": null
       }
     ],
     "nextCursor": null
