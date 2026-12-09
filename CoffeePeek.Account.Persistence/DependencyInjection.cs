@@ -14,6 +14,8 @@ using CoffeePeek.Shared.Persistence;
 using CoffeePeek.Shared.Persistence.Data;
 using CoffeePeek.Shared.Persistence.Extensions;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -31,7 +33,7 @@ public static class DependencyInjection
         {
             builder.AddNpgsqlDbContext<AccountDbContext>(
                 connectionName: AppResources.AccountDb,
-                configureDbContextOptions: opt => opt.AddInterceptors(new AuditInterceptor()),
+                configureDbContextOptions: ConfigureAccountDatabase,
                 configureSettings: settings => { settings.DisableRetry = true; }
             );
         }
@@ -41,7 +43,7 @@ public static class DependencyInjection
 
             services.AddDatabase<AccountDbContext>(
                 connectionString,
-                opt => opt.AddInterceptors(new AuditInterceptor())
+                ConfigureAccountDatabase
             );
         }
 
@@ -67,4 +69,8 @@ public static class DependencyInjection
 
         return services;
     }
+
+    internal static void ConfigureAccountDatabase(DbContextOptionsBuilder options) =>
+        options.AddInterceptors(new AuditInterceptor(), new AccountTransactionFailureLogger())
+            .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.TransactionError));
 }

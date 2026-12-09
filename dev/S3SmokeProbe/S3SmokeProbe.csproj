@@ -8,5 +8,6 @@
     <PackageReference Include="Minio" />
     <Compile Include="../../CoffeePeek.MediaService/Services/MinioClients.cs" Link="MinioClients.cs" />
     <Compile Include="../../CoffeePeek.MediaService/Services/S3MissingPolicyResponseHandler.cs" Link="S3MissingPolicyResponseHandler.cs" />
+    <Compile Include="../../CoffeePeek.MediaService/Services/S3RedirectResponseHandler.cs" Link="S3RedirectResponseHandler.cs" />
   </ItemGroup>
 </Project>
