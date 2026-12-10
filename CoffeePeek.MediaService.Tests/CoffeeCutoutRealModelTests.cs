@@ -27,7 +27,7 @@ public sealed class CoffeeCutoutRealModelTests
             if (result.Bytes is not null)
             {
                 ready++;
-                await File.WriteAllBytesAsync(Path.Combine(output, Path.GetFileNameWithoutExtension(file) + ".webp"), result.Bytes, TestContext.Current.CancellationToken);
+                await File.WriteAllBytesAsync(Path.Combine(output, Path.GetFileName(file) + ".webp"), result.Bytes, TestContext.Current.CancellationToken);
             }
             reports.Add(new { Source = Path.GetFileName(file), Ready = result.Bytes != null, result.UsedSegmentation, result.Width, result.Height, result.QualityScore, result.FallbackReason });
         }

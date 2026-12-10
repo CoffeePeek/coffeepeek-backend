@@ -52,6 +52,45 @@ class WorkerProtocolTests(unittest.TestCase):
             self.assertEqual(png, response.read())
         self.assertEqual(1, self.calls)
 
+    def test_busy_slot_returns_503_with_retry_after_without_second_inference(self):
+        entered = threading.Event()
+        release = threading.Event()
+        def slow_segment(data):
+            self.calls += 1
+            entered.set()
+            release.wait(timeout=5)
+            return data
+        with io.BytesIO() as data:
+            Image.new("RGB", (40, 60), "white").save(data, "PNG")
+            png = data.getvalue()
+        busy_server = ThreadingHTTPServer(("127.0.0.1", 0), create_handler(slow_segment, self.token))
+        busy_thread = threading.Thread(target=busy_server.serve_forever, daemon=True)
+        busy_thread.start()
+        busy_url = "http://127.0.0.1:" + str(busy_server.server_address[1]) + "/mask"
+        try:
+            first_result = []
+            def send_first():
+                with urlopen(Request(busy_url, data=png, headers={"Authorization": "Bearer " + self.token}), timeout=5) as response:
+                    first_result.append(response.status)
+            worker = threading.Thread(target=send_first, daemon=True)
+            worker.start()
+            self.assertTrue(entered.wait(timeout=5))
+            try:
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(Request(busy_url, data=png, headers={"Authorization": "Bearer " + self.token}), timeout=5)
+                self.assertEqual(503, error.exception.code)
+                self.assertIsNotNone(error.exception.headers.get("Retry-After"))
+                error.exception.close()
+            finally:
+                release.set()
+            worker.join(timeout=5)
+            self.assertEqual([200], first_result)
+            self.assertEqual(1, self.calls)
+        finally:
+            busy_server.shutdown()
+            busy_server.server_close()
+            busy_thread.join(timeout=2)
+
 
 if __name__ == "__main__":
     unittest.main()

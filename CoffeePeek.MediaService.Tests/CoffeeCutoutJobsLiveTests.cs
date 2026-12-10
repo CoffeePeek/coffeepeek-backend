@@ -77,35 +77,35 @@ public sealed class CoffeeCutoutJobsLiveTests(MediaVariantsLiveDatabase fixture)
                 .Take(limit).Select(p => new CoffeeCutoutCandidate(p.Id, p.StorageKey, [product])).ToArray());
         var jobs = Jobs(db);
         var runs = new CoffeeCutoutBackfills(db, jobs, inventory.Object, TimeProvider.System);
-        var run = await runs.CreateAsync(2, Ct);
-        await runs.AdvanceAsync(run.Id, Ct);
-        Assert.Null(run.AfterPhotoId);
-        await runs.ControlAsync(run.Id, "resume", Ct);
-        await runs.AdvanceAsync(run.Id, Ct);
-        Assert.Equal(2, (await runs.StatusAsync(run.Id, Ct))!.UniquePhotos);
-        await runs.ControlAsync(run.Id, "pause", Ct);
+        var runId = await runs.CreateAsync(2, Ct);
+        Assert.Equal(CoffeeCutoutBackfillCommandOutcome.Succeeded, (await runs.AdvanceAsync(runId, Ct)).Outcome);
+        Assert.Null((await runs.StatusAsync(runId, Ct))!.Run.AfterPhotoId);
+        await runs.ControlAsync(runId, "resume", Ct);
+        await runs.AdvanceAsync(runId, Ct);
+        Assert.Equal(2, (await runs.StatusAsync(runId, Ct))!.UniquePhotos);
+        await runs.ControlAsync(runId, "pause", Ct);
         Assert.Null(await jobs.ClaimAsync(Ct));
         // A new daily import promotes the shared pending job even if its archive run is paused.
         await jobs.EnqueueAsync(photos[0].Id, photos[0].StorageKey, 0, Ct);
         var promoted = (await jobs.ClaimAsync(Ct))!;
         Assert.Equal(photos[0].Id, promoted.PhotoId);
         await jobs.CompleteAsync(promoted, null, null, "Fallback", "mask_area", Ct);
-        await runs.ControlAsync(run.Id, "resume", Ct);
-        await runs.AdvanceAsync(run.Id, Ct);
+        await runs.ControlAsync(runId, "resume", Ct);
+        await runs.AdvanceAsync(runId, Ct);
         for (var i = 0; i < 2; i++)
         {
             var job = (await jobs.ClaimAsync(Ct))!;
             await jobs.CompleteAsync(job, null, null, "Fallback", "fragmented_mask", Ct);
         }
-        var status = (await runs.StatusAsync(run.Id, Ct))!;
+        var status = (await runs.StatusAsync(runId, Ct))!;
         Assert.True(status.Complete); Assert.Equal(3, status.UniquePhotos); Assert.Equal(1, status.Products);
         Assert.Equal(3, status.Jobs["Fallback"]);
-        var again = await runs.CreateAsync(100, Ct);
-        await runs.ControlAsync(again.Id, "resume", Ct); await runs.AdvanceAsync(again.Id, Ct);
-        Assert.True((await runs.StatusAsync(again.Id, Ct))!.Complete);
+        var againId = await runs.CreateAsync(100, Ct);
+        await runs.ControlAsync(againId, "resume", Ct); await runs.AdvanceAsync(againId, Ct);
+        Assert.True((await runs.StatusAsync(againId, Ct))!.Complete);
         Assert.Equal(3, await db.CoffeeCutoutJobs.CountAsync(j => photos.Select(p => p.Id).Contains(j.PhotoId), Ct));
-        await runs.ControlAsync(again.Id, "cancel", Ct);
-        await Assert.ThrowsAsync<ArgumentException>(() => runs.ControlAsync(again.Id, "resume", Ct));
+        await runs.ControlAsync(againId, "cancel", Ct);
+        Assert.Equal(CoffeeCutoutBackfillCommandOutcome.InvalidArgument, (await runs.ControlAsync(againId, "resume", Ct)).Outcome);
     }
 
     [Fact]
@@ -151,23 +151,23 @@ public sealed class CoffeeCutoutJobsLiveTests(MediaVariantsLiveDatabase fixture)
             .ReturnsAsync([new(photo.Id, photo.StorageKey, [Guid.NewGuid()])]);
         var jobs = Jobs(db, 1);
         var runs = new CoffeeCutoutBackfills(db, jobs, inventory.Object, TimeProvider.System);
-        var run = await runs.CreateAsync(10, Ct);
-        await runs.ControlAsync(run.Id, "resume", Ct); await runs.AdvanceAsync(run.Id, Ct);
+        var runId = await runs.CreateAsync(10, Ct);
+        await runs.ControlAsync(runId, "resume", Ct); await runs.AdvanceAsync(runId, Ct);
         var failed = (await jobs.ClaimAsync(Ct))!;
         await jobs.FailAsync(failed, "processor_unavailable", false, Ct);
-        Assert.False((await runs.StatusAsync(run.Id, Ct))!.Complete);
-        Assert.Equal(1, (await runs.StatusAsync(run.Id, Ct))!.Jobs["Failed"]);
-        await runs.ControlAsync(run.Id, "retry-failed", Ct);
+        Assert.False((await runs.StatusAsync(runId, Ct))!.Complete);
+        Assert.Equal(1, (await runs.StatusAsync(runId, Ct))!.Jobs["Failed"]);
+        await runs.ControlAsync(runId, "retry-failed", Ct);
         var retry = (await jobs.ClaimAsync(Ct))!;
         Assert.Equal(1, retry.Attempts);
         await jobs.CompleteAsync(retry, null, null, "Fallback", "mask_area", Ct);
-        Assert.True((await runs.StatusAsync(run.Id, Ct))!.Complete);
+        Assert.True((await runs.StatusAsync(runId, Ct))!.Complete);
         var missingPhoto = Photo(); // Intentionally absent from Media.
         inventory.Setup(c => c.ReadAsync(null, 10, It.IsAny<CancellationToken>()))
             .ReturnsAsync([new(missingPhoto.Id, missingPhoto.StorageKey, [Guid.NewGuid()])]);
-        var missing = await runs.CreateAsync(10, Ct);
-        await runs.ControlAsync(missing.Id, "resume", Ct); await runs.AdvanceAsync(missing.Id, Ct);
-        var status = (await runs.StatusAsync(missing.Id, Ct))!;
+        var missingId = await runs.CreateAsync(10, Ct);
+        await runs.ControlAsync(missingId, "resume", Ct); await runs.AdvanceAsync(missingId, Ct);
+        var status = (await runs.StatusAsync(missingId, Ct))!;
         Assert.Equal(1, status.Run.MissingPhotos); Assert.False(status.Complete); Assert.True(status.Run.ScanComplete);
     }
 
@@ -183,14 +183,92 @@ public sealed class CoffeeCutoutJobsLiveTests(MediaVariantsLiveDatabase fixture)
             .ReturnsAsync((Guid? after, int _, CancellationToken _) => photos.Where(p => !after.HasValue || p.Id.CompareTo(after.Value) > 0)
                 .Take(1).Select(p => new CoffeeCutoutCandidate(p.Id, p.StorageKey, [Guid.NewGuid()])).ToArray());
         var initial = new CoffeeCutoutBackfills(seed, Jobs(seed), inventory.Object, TimeProvider.System);
-        var run = await initial.CreateAsync(1, Ct); await initial.ControlAsync(run.Id, "resume", Ct);
+        var runId = await initial.CreateAsync(1, Ct); await initial.ControlAsync(runId, "resume", Ct);
         await using var a = fixture.Context(); await using var b = fixture.Context();
         var first = new CoffeeCutoutBackfills(a, Jobs(a), inventory.Object, TimeProvider.System);
         var second = new CoffeeCutoutBackfills(b, Jobs(b), inventory.Object, TimeProvider.System);
-        await Task.WhenAll(first.AdvanceAsync(run.Id, Ct), second.AdvanceAsync(run.Id, Ct));
-        Assert.Equal(2, await seed.CoffeeCutoutBackfillItems.CountAsync(i => i.RunId == run.Id, Ct));
-        Assert.Equal(photos[^1].Id, (await seed.CoffeeCutoutBackfillRuns.AsNoTracking().SingleAsync(r => r.Id == run.Id, Ct)).AfterPhotoId);
-        await initial.ControlAsync(run.Id, "cancel", Ct); // Do not leave active archive work for other tests in this fixture.
+        await Task.WhenAll(first.AdvanceAsync(runId, Ct), second.AdvanceAsync(runId, Ct));
+        Assert.Equal(2, await seed.CoffeeCutoutBackfillItems.CountAsync(i => i.RunId == runId, Ct));
+        Assert.Equal(photos[^1].Id, (await seed.CoffeeCutoutBackfillRuns.AsNoTracking().SingleAsync(r => r.Id == runId, Ct)).AfterPhotoId);
+        await initial.ControlAsync(runId, "cancel", Ct); // Do not leave active archive work for other tests in this fixture.
+    }
+
+    [Fact]
+    public async Task Backfill_RecipeMismatchReturnsConflictResult_AndDeferBusyDoesNotConsumeAttempt()
+    {
+        Assert.SkipUnless(LivePostgresServer.IsConfigured, LivePostgresServer.SkipReason);
+        await using var db = fixture.Context();
+        var photo = Photo(); db.Photos.Add(photo); await db.SaveChangesAsync(Ct);
+        var inventory = new Mock<ICoffeeCutoutCandidateSource>();
+        var jobs = Jobs(db, 1);
+        var runs = new CoffeeCutoutBackfills(db, jobs, inventory.Object, TimeProvider.System);
+        var runId = await runs.CreateAsync(10, Ct);
+        await runs.ControlAsync(runId, "resume", Ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE \"CoffeeCutoutBackfillRuns\" SET \"RecipeVersion\" = \"RecipeVersion\" - 1 WHERE \"Id\" = {runId}", Ct);
+        db.ChangeTracker.Clear();
+        Assert.Equal(CoffeeCutoutBackfillCommandOutcome.RecipeConflict, (await runs.AdvanceAsync(runId, Ct)).Outcome);
+        Assert.Equal(CoffeeCutoutBackfillCommandOutcome.RecipeConflict, (await runs.ControlAsync(runId, "pause", Ct)).Outcome);
+
+        var authSecret = new string('a', 40);
+        var controller = new CoffeePeek.MediaService.Controllers.InternalCoffeeCutoutBackfillsController(
+            runs, inventory.Object, Options.Create(new CoffeePeek.Shared.Auth.Options.GatewayAuthOptions { SecretKey = authSecret }))
+        {
+            ControllerContext = new() { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() }
+        };
+        controller.Request.Headers[CoffeePeek.Shared.Auth.Constants.GatewayHeaderConsts.XGatewayAuth] = authSecret;
+        Assert.IsType<Microsoft.AspNetCore.Mvc.ConflictObjectResult>(await controller.Advance(runId, Ct));
+        Assert.IsType<Microsoft.AspNetCore.Mvc.ConflictObjectResult>(await controller.Control(runId, "pause", Ct));
+
+        await jobs.EnqueueAsync(photo.Id, photo.StorageKey, 0, Ct);
+        var claimed = (await jobs.ClaimAsync(Ct))!;
+        Assert.Equal(1, claimed.Attempts);
+        await jobs.DeferBusyAsync(claimed, TimeSpan.FromSeconds(5), Ct);
+        var deferred = await db.CoffeeCutoutJobs.AsNoTracking().SingleAsync(j => j.Id == claimed.Id, Ct);
+        Assert.Equal("RetryScheduled", deferred.Status);
+        Assert.Equal(0, deferred.Attempts);
+        Assert.Equal("segmenter_busy", deferred.FailureCode);
+    }
+
+    [Fact]
+    public async Task Backfill_RetryFailedRespectsOutstandingCapAcrossSharedRuns()
+    {
+        Assert.SkipUnless(LivePostgresServer.IsConfigured, LivePostgresServer.SkipReason);
+        await using var db = fixture.Context();
+        var sharedFailed = Enumerable.Range(0, 50).Select(_ => Photo()).ToArray();
+        var extraPending = Enumerable.Range(0, 180).Select(_ => Photo()).ToArray();
+        db.Photos.AddRange(sharedFailed); db.Photos.AddRange(extraPending);
+        await db.SaveChangesAsync(Ct);
+        var inventory = Mock.Of<ICoffeeCutoutCandidateSource>();
+        var jobs = Jobs(db, 1);
+        var runs = new CoffeeCutoutBackfills(db, jobs, inventory, TimeProvider.System);
+        var runA = await runs.CreateAsync(100, Ct);
+        var runB = await runs.CreateAsync(100, Ct);
+
+        foreach (var p in sharedFailed)
+        {
+            var job = (await jobs.EnqueueAsync(p.Id, p.StorageKey, 1, Ct))!;
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE \"CoffeeCutoutJobs\" SET \"Status\" = 'Failed', \"Attempts\" = 1, \"FailureCode\" = 'processor_unavailable' WHERE \"Id\" = {job.Id}", Ct);
+            db.CoffeeCutoutBackfillItems.Add(new() { RunId = runA, PhotoId = p.Id, JobId = job.Id, ProductIds = [Guid.NewGuid()] });
+            db.CoffeeCutoutBackfillItems.Add(new() { RunId = runB, PhotoId = p.Id, JobId = job.Id, ProductIds = [Guid.NewGuid()] });
+        }
+        foreach (var p in extraPending)
+        {
+            var job = (await jobs.EnqueueAsync(p.Id, p.StorageKey, 1, Ct))!;
+            db.CoffeeCutoutBackfillItems.Add(new() { RunId = runB, PhotoId = p.Id, JobId = job.Id, ProductIds = [Guid.NewGuid()] });
+        }
+        await db.SaveChangesAsync(Ct);
+
+        Assert.Equal(CoffeeCutoutBackfillCommandOutcome.Succeeded, (await runs.ControlAsync(runA, "retry-failed", Ct)).Outcome);
+        var statusA = (await runs.StatusAsync(runA, Ct))!;
+        var statusB = (await runs.StatusAsync(runB, Ct))!;
+        Assert.Equal(20, statusA.Jobs["Pending"]);
+        Assert.Equal(30, statusA.Jobs["Failed"]);
+        Assert.Equal(200, statusB.Jobs["Pending"]);
+        Assert.Equal(30, statusB.Jobs["Failed"]);
+        await runs.ControlAsync(runA, "cancel", Ct);
+        await runs.ControlAsync(runB, "cancel", Ct);
     }
 
     internal static PhotoMetadata Photo()

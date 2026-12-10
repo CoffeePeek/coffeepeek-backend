@@ -101,7 +101,8 @@ public static class InfrastructureExtensions
             var outbox = provider.GetRequiredService<IDbContextOutbox>();
             outbox.Enroll(db);
             return new(db, provider.GetRequiredService<IOptions<CoffeeCutoutOptions>>(),
-                provider.GetRequiredService<TimeProvider>(), outbox);
+                provider.GetRequiredService<TimeProvider>(), outbox,
+                provider.GetService<ILogger<CoffeeCutoutJobs>>());
         });
         services.AddScoped<CoffeeCutoutRenderer>();
         services.AddScoped<ICoffeeCutoutQueue>(p => p.GetRequiredService<CoffeeCutoutJobs>());

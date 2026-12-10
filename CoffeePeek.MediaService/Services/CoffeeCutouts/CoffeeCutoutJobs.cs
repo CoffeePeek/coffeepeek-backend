@@ -9,7 +9,7 @@ using Wolverine.EntityFrameworkCore;
 namespace CoffeePeek.MediaService.Services.CoffeeCutouts;
 
 public sealed class CoffeeCutoutJobs(MediaDbContext db, IOptions<CoffeeCutoutOptions> options,
-    TimeProvider time, IDbContextOutbox outbox) : ICoffeeCutoutQueue
+    TimeProvider time, IDbContextOutbox outbox, ILogger<CoffeeCutoutJobs>? logger = null) : ICoffeeCutoutQueue
 {
     public async Task<CoffeeCutoutJob?> EnqueueAsync(Guid photoId, string sourceKey, int priority, CancellationToken ct)
     {
@@ -75,8 +75,53 @@ public sealed class CoffeeCutoutJobs(MediaDbContext db, IOptions<CoffeeCutoutOpt
         await outbox.PublishAsync(message);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        await outbox.FlushOutgoingMessagesAsync();
+        await FlushAfterCommitAsync(outbox.FlushOutgoingMessagesAsync(), job.Id, logger, ct);
         return true;
+    }
+
+    internal static async Task FlushAfterCommitAsync(Task flushTask, Guid jobId, ILogger? logger, CancellationToken ct)
+    {
+        if (flushTask.IsCompleted)
+        {
+            await ObserveFlushAsync(flushTask, jobId, logger);
+            return;
+        }
+        try
+        {
+            await flushTask.WaitAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Result and durable outbox message are already committed; observe late completion/faults safely.
+            _ = ObserveFlushAsync(flushTask, jobId, logger);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            logger?.LogWarning(error, "Deferred coffee cutout outbox flush failed after commit for {JobId}.", jobId);
+        }
+    }
+
+    private static async Task ObserveFlushAsync(Task flushTask, Guid jobId, ILogger? logger)
+    {
+        try
+        {
+            await flushTask;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            logger?.LogWarning(error, "Late coffee cutout outbox flush failed after commit for {JobId}.", jobId);
+        }
+    }
+
+    public async Task DeferBusyAsync(CoffeeCutoutJob job, TimeSpan delay, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE "CoffeeCutoutJobs" SET "Status" = 'RetryScheduled',
+                "Attempts" = GREATEST(0, "Attempts" - 1), "LeaseToken" = NULL, "LeaseUntilUtc" = NULL,
+                "NextAttemptAtUtc" = now() + {delay}, "FailureCode" = 'segmenter_busy', "UpdatedAtUtc" = now()
+            WHERE "Id" = {job.Id} AND "Status" = 'Processing' AND "LeaseToken" = {job.LeaseToken}
+                AND "LeaseUntilUtc" > now()
+            """, ct);
     }
 
     public async Task FailAsync(CoffeeCutoutJob job, string code, bool permanent, CancellationToken ct)

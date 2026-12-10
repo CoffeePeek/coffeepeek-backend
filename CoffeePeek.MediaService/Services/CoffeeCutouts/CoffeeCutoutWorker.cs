@@ -29,6 +29,11 @@ public sealed class CoffeeCutoutWorker(IServiceScopeFactory scopes, IOptions<Cof
                             await jobs.CompleteAsync(job, null, null, "Failed", "attempts_exhausted", timeout.Token);
                         else await scope.ServiceProvider.GetRequiredService<CoffeeCutoutProcessor>().ProcessAsync(job, timeout.Token);
                     }
+                    catch (CoffeeSegmenterBusyException) when (!ct.IsCancellationRequested)
+                    {
+                        await jobs.DeferBusyAsync(job, TimeSpan.FromSeconds(5), ct);
+                        logger.LogWarning("Coffee cutout segmenter busy; deferred {JobId} without consuming an attempt.", job.Id);
+                    }
                     catch (Exception error) when (!ct.IsCancellationRequested && error is not OutOfMemoryException)
                     {
                         await jobs.FailAsync(job, error is InvalidDataException ? "invalid_image" : "processor_unavailable",

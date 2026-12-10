@@ -13,6 +13,8 @@ public sealed class CoffeeBackgroundSegmenter(HttpClient http, IOptions<CoffeeCu
         request.Content = new ByteArrayContent(png);
         request.Content.Headers.ContentType = new("image/png");
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable && response.Headers.RetryAfter is not null)
+            throw new CoffeeSegmenterBusyException("Segmentation worker is busy.");
         if (response.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
             throw new InvalidDataException("Segmentation rejected the image.");
         response.EnsureSuccessStatusCode();

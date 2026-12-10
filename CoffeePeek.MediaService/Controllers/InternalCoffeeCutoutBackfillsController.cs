@@ -29,7 +29,9 @@ public sealed class InternalCoffeeCutoutBackfillsController(CoffeeCutoutBackfill
     {
         if (!Trusted) return Unauthorized();
         if (batchSize is < 1 or > 100) return BadRequest();
-        return Ok(await runs.CreateAsync(batchSize, ct));
+        var id = await runs.CreateAsync(batchSize, ct);
+        var status = await runs.StatusAsync(id, ct);
+        return status is null ? NotFound() : Ok(status.Run);
     }
 
     [HttpGet("runs/{id:guid}")]
@@ -44,20 +46,25 @@ public sealed class InternalCoffeeCutoutBackfillsController(CoffeeCutoutBackfill
     public async Task<IActionResult> Advance(Guid id, CancellationToken ct)
     {
         if (!Trusted) return Unauthorized();
-        var result = await runs.AdvanceAsync(id, ct);
-        return result is null ? NotFound() : Ok(result);
+        return await CommandResponseAsync(id, await runs.AdvanceAsync(id, ct), ct);
     }
 
     [HttpPost("runs/{id:guid}/{operation:regex(^(pause|resume|cancel|retry-failed)$)}")]
     public async Task<IActionResult> Control(Guid id, string operation, CancellationToken ct)
     {
         if (!Trusted) return Unauthorized();
-        try
-        {
-            var result = await runs.ControlAsync(id, operation, ct);
-            return result is null ? NotFound() : Ok(result);
-        }
-        catch (ArgumentException) { return BadRequest(); }
-        catch (InvalidOperationException) { return Conflict(); }
+        return await CommandResponseAsync(id, await runs.ControlAsync(id, operation, ct), ct);
     }
+
+    private async Task<IActionResult> CommandResponseAsync(Guid id, CoffeeCutoutBackfillCommandResult result, CancellationToken ct) =>
+        result.Outcome switch
+        {
+            CoffeeCutoutBackfillCommandOutcome.NotFound => NotFound(),
+            CoffeeCutoutBackfillCommandOutcome.InvalidArgument => BadRequest(new { error = result.Error }),
+            CoffeeCutoutBackfillCommandOutcome.RecipeConflict => Conflict(new { error = result.Error }),
+            CoffeeCutoutBackfillCommandOutcome.Succeeded => (await runs.StatusAsync(id, ct)) is { } status
+                ? Ok(status.Run)
+                : NotFound(),
+            _ => BadRequest()
+        };
 }

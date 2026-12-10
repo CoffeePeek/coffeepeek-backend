@@ -21,10 +21,12 @@ def create_handler(segment, token):
         def log_message(self, *_):
             pass  # Never log authorization headers or image contents.
 
-        def reply(self, status, data=b"", content_type="text/plain"):
+        def reply(self, status, data=b"", content_type="text/plain", headers=None):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(data)
 
@@ -44,7 +46,7 @@ def create_handler(segment, token):
             if not 0 < length <= MAX_BYTES or self.headers.get("Transfer-Encoding"):
                 return self.reply(413)
             if not lock.acquire(blocking=False):
-                return self.reply(503)
+                return self.reply(503, b"busy", headers={"Retry-After": "2"})
             try:
                 self.connection.settimeout(30)
                 data = self.rfile.read(length)
