@@ -31,6 +31,12 @@ public static class DependencyInjection
     {
         services.Configure<PublicAddressOptions>(builder.Configuration.GetSection("PublicAddresses"));
         services.Configure<CoffeePeek.Shops.Application.Features.CoffeeCatalog.CoffeeImportOptions>(builder.Configuration.GetSection("CoffeeImportOptions"));
+        services.AddOptions<CoffeePeek.Shops.Application.Features.CoffeeCatalog.RoasterCoffeeShelfOptions>()
+            .Bind(builder.Configuration.GetSection("RoasterCoffeeShelfOptions"))
+            .Validate(o => o.DefaultCurrency is "BYN" or "RUB" &&
+                o.PreferredCurrencies.All(p => p.Key != Guid.Empty && p.Value is "BYN" or "RUB"),
+                "Shelf currencies must be BYN or RUB and roaster IDs must be nonempty.")
+            .ValidateOnStart();
         services.AddScoped<IPublicAddressService, PublicAddressService>();
         services.AddSingleton<IPublicAddressOwnerWriter, PublicAddressOwnerWriter>();
         if (builder.Environment.IsDevelopment())

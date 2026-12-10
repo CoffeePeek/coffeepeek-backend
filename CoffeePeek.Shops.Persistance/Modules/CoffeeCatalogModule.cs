@@ -14,6 +14,8 @@ public static class CoffeeCatalogModule
     public static IServiceCollection AddCoffeeCatalogModule(this IServiceCollection services)
     {
         services.AddScoped<CoffeeCatalogStore>();
+        services.AddScoped<ICoffeeCutoutProjection, CoffeeCutoutProjection>();
+        services.AddScoped<ICoffeeCutoutCandidates, CoffeeCutoutCandidates>();
         services.AddScoped<IAdminCoffeeCatalogReader>(provider => provider.GetRequiredService<CoffeeCatalogStore>());
         services.AddScoped<ICoffeeCatalogTagStorage, CoffeeCatalogTagStorage>();
         services.AddScoped<ICoffeeCatalogTagWriter, CoffeeCatalogTagWriter>();

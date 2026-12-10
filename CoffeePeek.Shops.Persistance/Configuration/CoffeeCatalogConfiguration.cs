@@ -9,6 +9,13 @@ internal static class CoffeeCatalogConfiguration
 {
     public static void Configure(ModelBuilder model)
     {
+        var cutout = model.Entity<CoffeePhotoCutout>();
+        cutout.ToTable("CoffeePhotoCutouts");
+        cutout.HasKey(x => new { x.MediaPhotoId, x.RecipeVersion });
+        cutout.Property(x => x.SourceKey).HasMaxLength(255);
+        cutout.Property(x => x.StorageKey).HasMaxLength(255);
+        cutout.Property(x => x.Status).HasMaxLength(20);
+        cutout.Property(x => x.FailureCode).HasMaxLength(80);
         var country = model.Entity<Country>();
         country.ToTable("Countries"); country.HasKey(c => c.Code);
         country.Property(c => c.Code).HasMaxLength(2);

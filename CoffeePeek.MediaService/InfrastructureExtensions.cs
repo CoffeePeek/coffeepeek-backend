@@ -19,6 +19,7 @@ using CoffePeek.ServiceDefaults;
 using CoffeePeek.MediaService.Services.Variants;
 using CoffeePeek.MediaService.Services.Backfill;
 using Wolverine.EntityFrameworkCore;
+using CoffeePeek.MediaService.Services.CoffeeCutouts;
 using Microsoft.Extensions.Options;
 
 namespace CoffeePeek.MediaService;
@@ -92,6 +93,28 @@ public static class InfrastructureExtensions
         services.AddValidateOptions<MinIOOptions>();
 
         services.AddScoped<IStorageService, MinIOStorageService>();
+        services.AddOptions<CoffeeCutoutOptions>().BindConfiguration(nameof(CoffeeCutoutOptions))
+            .Validate(o => o.IsValid(), "Invalid coffee cutout options.").ValidateOnStart();
+        services.AddScoped<CoffeeCutoutJobs>(provider =>
+        {
+            var db = provider.GetRequiredService<MediaDbContext>();
+            var outbox = provider.GetRequiredService<IDbContextOutbox>();
+            outbox.Enroll(db);
+            return new(db, provider.GetRequiredService<IOptions<CoffeeCutoutOptions>>(),
+                provider.GetRequiredService<TimeProvider>(), outbox,
+                provider.GetService<ILogger<CoffeeCutoutJobs>>());
+        });
+        services.AddScoped<CoffeeCutoutRenderer>();
+        services.AddScoped<ICoffeeCutoutQueue>(p => p.GetRequiredService<CoffeeCutoutJobs>());
+        services.AddScoped<CoffeeCutoutProcessor>();
+        services.AddScoped<CoffeeCutoutBackfills>();
+        services.AddHttpClient<ICoffeeBackgroundSegmenter, CoffeeBackgroundSegmenter>(http => http.Timeout = TimeSpan.FromSeconds(120))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }).RemoveAllLoggers();
+        services.AddHttpClient<ICoffeeCutoutCandidateSource, CoffeeCutoutCandidateClient>(http =>
+            { http.BaseAddress = new Uri($"http://{AppResources.ShopsService}"); http.Timeout = TimeSpan.FromSeconds(20); })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers().AddServiceDiscovery();
+        services.AddHostedService<CoffeeCutoutWorker>();
         services.AddOptions<CheckInPhotoReadOptions>().BindConfiguration(nameof(CheckInPhotoReadOptions))
             .ValidateDataAnnotations()
             .Validate<IOptions<MinIOOptions>>((reader, storage) => reader.AccessKey != storage.Value.AccessKey,

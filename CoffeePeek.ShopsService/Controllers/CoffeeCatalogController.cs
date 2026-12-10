@@ -23,10 +23,6 @@ public sealed class CoffeeCatalogController(IPublicCoffeeCatalogReader store) : 
     [ResponseCache(Duration = 120, Location = ResponseCacheLocation.Any, VaryByQueryKeys = new[] { "*" })]
     public async Task<IActionResult> List([FromQuery] CoffeeCatalogFilter filter, CancellationToken ct) =>
         Ok(Response<PublicPage<CoffeeProductDto>>.Success(await store.ListAsync(filter, ct)));
-    [HttpGet("api/roasters/{slug}/coffees")]
-    [ResponseCache(Duration = 120, Location = ResponseCacheLocation.Any, VaryByQueryKeys = new[] { "*" })]
-    public async Task<IActionResult> ForRoaster(string slug, [FromQuery] CoffeeCatalogFilter filter, CancellationToken ct)
-    { filter.RoasterSlug = slug; return await List(filter, ct); }
     [HttpGet("api/coffees/{slug}")]
     [ResponseCache(Duration = 120, Location = ResponseCacheLocation.Any)]
     public async Task<IActionResult> Get(string slug, CancellationToken ct)

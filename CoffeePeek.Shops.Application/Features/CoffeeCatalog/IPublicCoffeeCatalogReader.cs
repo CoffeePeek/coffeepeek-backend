@@ -10,6 +10,8 @@ public interface IPublicCoffeeCatalogReader
     Task<RoasterTagDto[]> PublicTagsAsync(CancellationToken ct);
     Task<PublicRoasterDto[]> RoastersAsync(string[] tags, CancellationToken ct);
     Task<CoffeeRoasterOverviewDto> RoasterOverviewAsync(string slug, CancellationToken ct);
+    Task<RoasterCoffeeShelfPageDto?> RoasterShelfAsync(string slug, int offset, int limit,
+        string? shelfVersion, CancellationToken ct);
     Task<PublicPage<CoffeeProductDto>> ListAsync(CoffeeCatalogFilter filter, CancellationToken ct);
     Task<CoffeeProductDto?> GetAsync(string slug, CancellationToken ct);
 }

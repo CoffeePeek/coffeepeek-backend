@@ -268,7 +268,6 @@ public sealed partial class DiscoveryHttpContractTests : IAsyncLifetime
 
     [Theory]
     [InlineData("/api/coffees?search=one", "/api/coffees?search=two")]
-    [InlineData("/api/roasters/example/coffees?search=one", "/api/roasters/example/coffees?search=two")]
     public async Task CoffeeLists_CacheSuccessfulResponsesByQuery(string firstUrl, string secondUrl)
     {
         catalog.Setup(c => c.ListAsync(It.IsAny<CoffeeCatalogFilter>(), It.IsAny<CancellationToken>()))

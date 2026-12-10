@@ -20,7 +20,7 @@ namespace CoffeePeek.Shops.Persistance.CoffeeCatalog;
 
 public sealed partial class CoffeeCatalogStore(ShopsDbContext db, IOptions<MediaPublicUrlOptions> media,
     IOptions<CoffeeImportOptions> importOptions, IPublicAddressService addresses,
-    ILogger<CoffeeCatalogStore> logger) : IPublicCoffeeCatalogReader, IAdminCoffeeCatalogReader, ICoffeeCatalogTagWriter, ICoffeeProductWriter, ICoffeeImportWriter
+    ILogger<CoffeeCatalogStore> logger, IOptions<RoasterCoffeeShelfOptions>? shelfOptions = null) : IPublicCoffeeCatalogReader, IAdminCoffeeCatalogReader, ICoffeeCatalogTagWriter, ICoffeeProductWriter, ICoffeeImportWriter
 {
     public Task<CountryDto[]> CountriesAsync(CancellationToken ct) => db.Countries.AsNoTracking()
         .Where(c => c.IsActive).OrderBy(c => c.NameRu).Select(c => new CountryDto(c.Code, c.NameRu, c.NameEn)).ToArrayAsync(ct);

@@ -188,6 +188,11 @@ jobs:
           dotnet test CoffeePeek.MediaService.Tests/CoffeePeek.MediaService.Tests.csproj --configuration Release --no-build \
             --filter 'FullyQualifiedName~CheckInPhotoStorageLiveTests|FullyQualifiedName~PhotoVariantQueueLiveTests|FullyQualifiedName~PhotoVariantPipelineLiveTests|FullyQualifiedName~PhotoVariantOutboxLiveTests|FullyQualifiedName~OwnershipEvidenceBindingLiveTests|FullyQualifiedName~AvatarReplacementLiveTests' --verbosity normal
           mkdir -p .test-results/media-backfill
+          for class in CoffeeCutoutJobsLiveTests CoffeeCutoutOutboxLiveTests; do
+            dotnet CoffeePeek.MediaService.Tests/bin/Release/net11.0/CoffeePeek.MediaService.Tests.dll \
+              -class "CoffeePeek.MediaService.Tests.${class}" \
+              -failSkips -noAutoReporters -trx ".test-results/media-backfill/${class}.trx"
+          done
           dotnet CoffeePeek.MediaService.Tests/bin/Release/net11.0/CoffeePeek.MediaService.Tests.dll \
             -class 'CoffeePeek.MediaService.Tests.PhotoBackfillRunLiveTests' \
             -failSkips -noAutoReporters -trx .test-results/media-backfill/runs.trx
@@ -240,6 +245,8 @@ jobs:
             DiscoveryFuzzySearchLiveTests \
             DiscoveryMapQueryLiveTests \
             CoffeeImportRecoveryLiveTests \
+            RoasterCoffeeShelfLiveTests \
+            CoffeeCutoutProjectionLiveTests \
             ShopProfileWolverineLiveTests \
             ShopProfileRevisionLiveTests \
             BusinessOwnershipLiveTests \
@@ -366,6 +373,8 @@ jobs:
         run: |
           python -m pip install -r dev/coffee-import/requirements.txt
           python -m pip install 'PyYAML==6.0.3'
+          python -m pip install 'pillow==13.0.0'
+          python -X utf8 -m unittest discover -s dev/coffee-cutout -p 'test_*.py' -v
           python -X utf8 -m unittest discover -s dev -p 'test_discovery_contract.py' -v
           python -X utf8 dev/test_ownership_smoke.py
           python -X utf8 -m unittest discover -s dev/performance -p 'test_*.py' -v

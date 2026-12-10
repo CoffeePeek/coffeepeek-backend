@@ -27,7 +27,7 @@ public class TableOwnershipTests
             [
                 "Roasters", "RoasterPhotos", "RoasterTags", "RoasterTagAssignments",
                 "CoffeeProducts", "CoffeeProductCountries", "CoffeeProductSources",
-                "CoffeeProductPhotos", "CoffeeVariants", "CoffeeImportRuns", "CoffeeFilterValues", "Countries"
+                "CoffeeProductPhotos", "CoffeePhotoCutouts", "CoffeeVariants", "CoffeeImportRuns", "CoffeeFilterValues", "Countries"
             ],
             ["Discovery"] =
             [

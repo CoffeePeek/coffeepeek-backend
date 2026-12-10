@@ -8,6 +8,7 @@ using CoffeePeek.Shared.Kernel.Options;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using CoffeePeek.MediaService.Services.CoffeeCutouts;
 
 namespace CoffeePeek.MediaService.Controllers;
 
@@ -15,7 +16,7 @@ namespace CoffeePeek.MediaService.Controllers;
 [ApiExplorerSettings(IgnoreApi = true)]
 [Route("internal/coffee-photos")]
 public sealed class InternalCoffeePhotosController(IStorageService storage, MediaDbContext db,
-    IOptions<CoffeeImportAuthOptions> auth) : ControllerBase
+    IOptions<CoffeeImportAuthOptions> auth, ICoffeeCutoutQueue cutouts) : ControllerBase
 {
     [HttpPost]
     [RequestSizeLimit(8 * 1024 * 1024 + 65536)]
@@ -56,6 +57,7 @@ public sealed class InternalCoffeePhotosController(IStorageService storage, Medi
                 if (photo is null) throw;
             }
         }
+        await cutouts.EnqueueAsync(photo.Id, key, 0, ct);
         return Ok(new StoredCoffeePhotoDto(photo.Id, key, photo.FileName, photo.ContentType, photo.SizeBytes));
     }
 }
