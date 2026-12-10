@@ -39,6 +39,7 @@ public static class InfrastructureExtensions
             [typeof(ShopsDbContext), typeof(CoffeePeek.Shops.Application.Features.Attribution.IAttributionPrivacyStore), typeof(CoffeePeek.Shops.Application.Features.Attribution.IAttributionStore), typeof(CoffeePeek.Shared.Kernel.Drinks.IDrinkCatalog), typeof(CoffeePeek.Shops.Domain.Aggregates.MenuAggregate.ICoffeeDrinkRepository), typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.IPublicCoffeeCatalogReader), typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeCatalogTagWriter),
                 typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeProductWriter),
                 typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeImportWriter),
+                typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeCutoutProjection),
                 typeof(CoffeePeek.Shops.Application.Features.Discovery.IDiscoveryFavoritesStore),
                 typeof(CoffeePeek.Shops.Application.Features.Discovery.IFavoriteCollectionsStore),
                 typeof(CoffeePeek.Shops.Application.Features.Discovery.ISavedCollectionsStore),

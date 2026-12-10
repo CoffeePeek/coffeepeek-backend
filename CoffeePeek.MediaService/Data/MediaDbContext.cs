@@ -11,6 +11,9 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
     public DbSet<PhotoVariantArtifact> PhotoVariantArtifacts => Set<PhotoVariantArtifact>();
     public DbSet<CheckInPhotoTombstone> CheckInPhotoTombstones => Set<CheckInPhotoTombstone>();
     public DbSet<PhotoBackfillRun> PhotoBackfillRuns => Set<PhotoBackfillRun>();
+    public DbSet<CoffeeCutoutJob> CoffeeCutoutJobs => Set<CoffeeCutoutJob>();
+    public DbSet<CoffeeCutoutBackfillRun> CoffeeCutoutBackfillRuns => Set<CoffeeCutoutBackfillRun>();
+    public DbSet<CoffeeCutoutBackfillItem> CoffeeCutoutBackfillItems => Set<CoffeeCutoutBackfillItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -73,5 +76,6 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
             entity.HasOne<PhotoVariantJob>().WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Restrict);
         });
         base.OnModelCreating(modelBuilder);
+        CoffeeCutoutConfiguration.Configure(modelBuilder);
     }
 }

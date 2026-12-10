@@ -1,5 +1,11 @@
 # ShopsService: карта владения данными и контрактов (P03)
 
+Дополнение от 10 декабря 2026 (#390–391): `CoffeePhotoCutouts` принадлежит CoffeeCatalog и хранит
+read-проекцию результатов Media по `(MediaPhotoId, RecipeVersion)`, независимо от привязки к товару.
+Единственный writer — `ICoffeeCutoutProjection`; Media публикует результат через durable outbox,
+а consumer передаёт его этому порту. Инвентаризация для backfill — read-only `ICoffeeCutoutCandidates`.
+Очередь/статусы обработки/прогоны находятся в собственной БД Media; cross-database writes отсутствуют.
+
 Дополнение от 28 октября 2026: `BusinessOwnershipClaims` и `BusinessOwnershipChanges` принадлежат Shops.
 Одобрение заявки, назначение владельца, аудит и outbox сохраняются в одной транзакции `ShopsDbContext`.
 Изменение владельца обжарщика выполняется через `IRoasterOwnershipWriter` модуля CoffeeCatalog;

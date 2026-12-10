@@ -1500,6 +1500,52 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.ToTable("CoffeeImportRuns", (string)null);
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeePhotoCutout", b =>
+                {
+                    b.Property<Guid>("MediaPhotoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RecipeVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("QualityScore")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StorageKey")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Width")
+                        .HasColumnType("integer");
+
+                    b.HasKey("MediaPhotoId", "RecipeVersion");
+
+                    b.ToTable("CoffeePhotoCutouts", (string)null);
+                });
+
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct", b =>
                 {
                     b.Property<Guid>("Id")

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using CoffeePeek.Contract.Dtos;
+using CoffeePeek.Contract.Dtos.Coffee;
 using CoffeePeek.Contract.Dtos.CheckIns;
 using CoffeePeek.Contract.Dtos.CoffeeShop;
 using CoffeePeek.Contract.Dtos.PublicAddresses;
@@ -243,7 +244,32 @@ public sealed class PublicAddressGatewaySmokeTests
         shopsBuilder.Services.AddHttpClient("account-user-lookup", c => c.BaseAddress = new Uri(Address(account)));
         shopsBuilder.Services.AddScoped<PublicDiscoveryService>();
         shopsBuilder.Services.AddScoped<IPublicCheckInProjector, PublicCheckInProjector>();
-        shopsBuilder.Services.AddScoped<IPublicCoffeeCatalogReader, CoffeeCatalogStore>();
+        shopsBuilder.Services.AddScoped<IPublicCoffeeCatalogReader>(services =>
+        {
+            // This routing smoke uses EF InMemory. RoasterCoffeeShelfLiveTests exercise
+            // the PostgreSQL shelf query; existing reads still use their original adapter.
+            var inner = ActivatorUtilities.CreateInstance<CoffeeCatalogStore>(services);
+            var catalog = new Mock<IPublicCoffeeCatalogReader>();
+            catalog.Setup(c => c.RoasterCountsAsync(It.IsAny<Guid[]>(), It.IsAny<CancellationToken>()))
+                .Returns((Guid[] ids, CancellationToken ct) => inner.RoasterCountsAsync(ids, ct));
+            catalog.Setup(c => c.CountriesAsync(It.IsAny<CancellationToken>()))
+                .Returns((CancellationToken ct) => inner.CountriesAsync(ct));
+            catalog.Setup(c => c.PublicTagsAsync(It.IsAny<CancellationToken>()))
+                .Returns((CancellationToken ct) => inner.PublicTagsAsync(ct));
+            catalog.Setup(c => c.RoastersAsync(It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
+                .Returns((string[] tags, CancellationToken ct) => inner.RoastersAsync(tags, ct));
+            catalog.Setup(c => c.RoasterOverviewAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Returns((string slug, CancellationToken ct) => inner.RoasterOverviewAsync(slug, ct));
+            catalog.Setup(c => c.ListAsync(It.IsAny<CoffeeCatalogFilter>(), It.IsAny<CancellationToken>()))
+                .Returns((CoffeeCatalogFilter filter, CancellationToken ct) => inner.ListAsync(filter, ct));
+            catalog.Setup(c => c.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Returns((string slug, CancellationToken ct) => inner.GetAsync(slug, ct));
+            catalog.Setup(c => c.RoasterShelfAsync("beans-roastery", It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new RoasterCoffeeShelfPageDto(
+                    [new(coffee.Id, "colombia-test", "/coffees/colombia-test", coffee.Name,
+                        new("card", null, null, null), null, 30, "BYN", 250)], [], 1, 0, 18, false, "smoke-shelf", null));
+            return catalog.Object;
+        });
         shopsBuilder.Services.AddOptions<CoffeeImportOptions>();
         await using var shops = shopsBuilder.Build();
         MapControllers(shops, "shops");
@@ -318,7 +344,7 @@ public sealed class PublicAddressGatewaySmokeTests
             NoInternalIds(catalogJson);
             catalogJson!["data"]!.AsArray().Should().HaveCount(1);
         }
-        NoInternalIds(await Get("/api/Roasters/beans-roastery", HttpStatusCode.OK, "shops"));
+        CheckShelfIdentifiers(await Get("/api/Roasters/beans-roastery", HttpStatusCode.OK, "shops"), true);
         var roasters = await Get("/api/roasters", HttpStatusCode.OK, "shops");
         NoInternalIds(roasters);
         var publicRoaster = roasters!["data"]!.AsArray().Should().ContainSingle().Which!;
@@ -331,7 +357,7 @@ public sealed class PublicAddressGatewaySmokeTests
                 ? await http.PostAsJsonAsync(route, new { }, Ct) : await http.GetAsync(route, Ct);
             removed.StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
-        NoInternalIds(await Get("/api/roasters/beans-roastery/coffees", HttpStatusCode.OK, "shops"));
+        CheckShelfIdentifiers(await Get("/api/roasters/beans-roastery/coffees", HttpStatusCode.OK, "shops"), false);
         var coffees = await Get("/api/coffees?weightGrams=250&currency=BYN&maxPrice=30", HttpStatusCode.OK, "shops");
         NoInternalIds(coffees);
         coffees!["data"]!["items"]!.AsArray().Should().HaveCount(1);
@@ -504,6 +530,22 @@ public sealed class PublicAddressGatewaySmokeTests
             var json = node!.ToJsonString();
             foreach (var id in internalIds) json.Should().NotContain(id.ToString());
             json.Should().NotContain("entityId").And.NotContain("cityId").And.NotContain("userId").And.NotContain("shopId").And.NotContain("coffeeShopId");
+        }
+
+        void CheckShelfIdentifiers(JsonNode? node, bool profile)
+        {
+            var copy = node!.DeepClone();
+            var shelf = profile ? copy["data"]!["coffeeShelf"]! : copy["data"]!;
+            shelf["items"]!.AsArray().Should().ContainSingle();
+            shelf["shelfVersion"]!.GetValue<string>().Should().Be("smoke-shelf");
+            foreach (var bag in shelf["items"]!.AsArray().Concat(shelf["previewItems"]!.AsArray()))
+            {
+                // #389 exposes a stable bag id; navigation still uses the canonical slug.
+                bag!["id"]!.GetValue<Guid>().Should().Be(coffee.Id);
+                bag["canonicalPath"]!.GetValue<string>().Should().Be("/coffees/colombia-test");
+                bag.AsObject().Remove("id");
+            }
+            NoInternalIds(copy); // Other database identifiers remain forbidden, also inside the shelf.
         }
 
         async Task<JsonNode?> Get(string path, HttpStatusCode status, string service)

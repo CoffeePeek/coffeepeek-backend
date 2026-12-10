@@ -1,0 +1,20 @@
+services:
+  coffee-cutout:
+    build: .
+    environment:
+      COFFEE_CUTOUT_TOKEN: ${COFFEE_CUTOUT_TOKEN:?Set a local private segmentation token}
+    ports:
+      - "127.0.0.1:18099:8080"
+    mem_limit: 1g
+    cpus: 1
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      start_period: 90s
+      interval: 10s
+      timeout: 5s
+      retries: 6
