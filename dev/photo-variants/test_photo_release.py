@@ -111,7 +111,7 @@ fi
 set -euo pipefail
 printf 'tag=%s|%s\\n' "${IMAGE_TAG:-unset}" "$*" >> "$PHOTO_TEST_EVENT_LOG"
 if [[ "${1:-}" == login ]]; then cat >/dev/null; fi
-if [[ "${PHOTO_FAIL:-}" == app && "$*" == 'compose pull account shops moderation media gateway' ]]; then exit 19; fi
+if [[ "${PHOTO_FAIL:-}" == app && "$*" == 'compose pull account shops moderation media gateway coffee-cutout' ]]; then exit 19; fi
 if [[ "${PHOTO_FAIL:-}" == sdk && "$*" == 'pull mcr.microsoft.com/dotnet/sdk:11.0' ]]; then exit 20; fi
 if [[ "$*" == 'image inspect --format {{.Id}} mcr.microsoft.com/dotnet/sdk:11.0' ]]; then
   printf 'sha256:%064d\\n' 1
@@ -192,7 +192,7 @@ exec "$target" "$@"
             ["compose stop " + service for service in ("gateway", "shops", "moderation", "account", "media")],
             [events[i].split("|", 1)[1] for i in stops],
         )
-        required = ("|login -u test-user --password-stdin", "|compose pull account shops moderation media gateway",
+        required = ("|login -u test-user --password-stdin", "|compose pull account shops moderation media gateway coffee-cutout",
                     "|pull mcr.microsoft.com/dotnet/sdk:11.0", "|compose build minio-init",
                     "|compose pull --policy missing postgres redis rabbitmq imgproxy checkin-renderer")
         for action in required:
@@ -295,7 +295,7 @@ exec "$target" "$@"
         result = self.run_script("ci-deploy.sh", DOCKER_HUB_USERNAME="", DOCKER_HUB_PASSWORD="")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         events = self.events()
-        build = next(i for i, line in enumerate(events) if "|compose build account shops moderation media gateway" in line)
+        build = next(i for i, line in enumerate(events) if "|compose build account shops moderation media gateway coffee-cutout" in line)
         stop = next(i for i, line in enumerate(events) if "|compose stop " in line)
         self.assertLess(build, stop)
         self.assertFalse(any("|compose pull account " in line or "|login " in line for line in events))

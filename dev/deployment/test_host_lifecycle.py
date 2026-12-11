@@ -103,7 +103,7 @@ if os.environ.get('FAIL_APP_DRAIN') and 'stop' in sys.argv and 'shops' in sys.ar
         self.assertTrue(any("up" in call and "gateway" in call for call in calls))
         self.assertTrue(all("--no-deps" in call for call in calls
                             if "up" in call and call[-1] in
-                            ("checkin-renderer", "account", "media", "shops", "moderation", "gateway", "imgproxy")))
+                            ("checkin-renderer", "coffee-cutout", "account", "media", "shops", "moderation", "gateway", "imgproxy")))
 
     def test_s3_ci_deploy_needs_no_local_minio_and_keeps_it_stopped(self):
         self.configure_storage("s3")

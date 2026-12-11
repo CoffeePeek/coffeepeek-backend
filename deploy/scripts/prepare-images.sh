@@ -14,10 +14,10 @@ fi
 if [[ -n "${DOCKER_HUB_USERNAME:-}" && -n "${DOCKER_HUB_PASSWORD:-}" ]]; then
   echo "==> Logging in and preparing application images..."
   printf '%s' "${DOCKER_HUB_PASSWORD}" | docker login -u "${DOCKER_HUB_USERNAME}" --password-stdin
-  "${COMPOSE[@]}" pull account shops moderation media gateway
+  "${COMPOSE[@]}" pull account shops moderation media gateway coffee-cutout
 else
   echo "==> Building application images (no registry credentials)..."
-  "${COMPOSE[@]}" build account shops moderation media gateway
+  "${COMPOSE[@]}" build account shops moderation media gateway coffee-cutout
 fi
 
 echo "==> Preparing migration SDK, photo provisioning image and pinned renderer..."

@@ -39,7 +39,7 @@ export CoffeeCutoutOptions__SegmenterToken="$COFFEE_CUTOUT_TOKEN"
 export CoffeeCutoutOptions__Concurrency=1
 ```
 
-Настройки передаются при локальном запуске Media. Для Media в контейнере нужен адрес сервиса в общей приватной Docker-сети; localhost указывает на сам контейнер. Production compose и настройки запуска этой работой не переключаются.
+Настройки передаются при локальном запуске Media. В production compose (`deploy/docker-compose.yml`) сервис `coffee-cutout` подключён в изолированной внутренней сети `coffee-cutout` без опубликованных портов, образ собирается и публикуется в CI (`coffeepeek.coffee-cutout`), `ensure-secrets.sh` автоматически генерирует `COFFEE_CUTOUT_TOKEN`, а `media` запускается с `COFFEE_CUTOUT_ENABLED=true` по умолчанию (можно отключить в `deploy/.env`).
 
 ## Управляемый backfill
 

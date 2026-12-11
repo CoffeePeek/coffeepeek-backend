@@ -411,6 +411,10 @@ jobs:
           - service: gateway
             dockerfile: CoffeePeek.Gateway/Gateway.Dockerfile
             image: gateway
+          - service: coffee-cutout
+            context: dev/coffee-cutout
+            dockerfile: dev/coffee-cutout/Dockerfile
+            image: coffeepeek.coffee-cutout
 
     env:
       REGISTRY: docker.io
@@ -432,7 +436,7 @@ jobs:
       - name: Build and push image
         uses: docker/build-push-action@v7
         with:
-          context: .
+          context: ${{ matrix.context || '.' }}
           file: ${{ matrix.dockerfile }}
           push: true
           tags: |

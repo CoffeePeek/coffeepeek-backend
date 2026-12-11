@@ -217,6 +217,32 @@ services:
     memswap_limit: 512m
     cpus: 1.0
 
+  # Private CPU segmentation worker for coffee pack cutouts: no published ports, internal network only.
+  coffee-cutout:
+    networks: [coffee-cutout]
+    image: ${DOCKER_IMAGE_PREFIX}/coffeepeek.coffee-cutout:${IMAGE_TAG}
+    build:
+      context: ../dev/coffee-cutout
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      COFFEE_CUTOUT_TOKEN: ${COFFEE_CUTOUT_TOKEN:?COFFEE_CUTOUT_TOKEN is required}
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      start_period: 90s
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 1.0
+
   account:
     networks:
       default:
@@ -381,7 +407,7 @@ services:
     memswap_limit: 1536m
 
   media:
-    networks: [default, checkin-render]
+    networks: [default, checkin-render, coffee-cutout]
     healthcheck: *app-healthcheck
     image: ${DOCKER_IMAGE_PREFIX}/coffeepeek.mediaservice:${IMAGE_TAG}
     build:
@@ -420,6 +446,10 @@ services:
       PGUSER: cp_media_app
       PGPASSWORD: ${PG_MEDIA_APP_PASSWORD:?PG_MEDIA_APP_PASSWORD is required}
       CoffeeImportAuthOptions__Token: ${COFFEE_IMPORT_TOKEN:-}
+      CoffeeCutoutOptions__Enabled: ${COFFEE_CUTOUT_ENABLED:-true}
+      CoffeeCutoutOptions__SegmenterEndpoint: http://coffee-cutout:8080
+      CoffeeCutoutOptions__SegmenterToken: ${COFFEE_CUTOUT_TOKEN:?COFFEE_CUTOUT_TOKEN is required}
+      CoffeeCutoutOptions__Concurrency: ${COFFEE_CUTOUT_CONCURRENCY:-1}
       MinIOOptions__Endpoint: ${S3_ENDPOINT:-${MINIO_ENDPOINT:-http://minio:9000}}
       MinIOOptions__UploadEndpoint: ${S3_UPLOAD_ENDPOINT:-}
       MinIOOptions__Region: ${S3_REGION:-us-east-1}
@@ -512,6 +542,8 @@ services:
 # Stable proxy IPs without trusting the default network or other application containers.
 networks:
   checkin-render:
+    internal: true
+  coffee-cutout:
     internal: true
   # Default MinIO mode remains isolated. Only the renderer can opt into S3 HTTPS egress.
   renderer-isolated:

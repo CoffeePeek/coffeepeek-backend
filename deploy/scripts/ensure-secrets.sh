@@ -132,3 +132,9 @@ if [[ -z "$(current_value MINIO_CHECKIN_VARIANT_READ_PASSWORD)" ]]; then
   command -v openssl >/dev/null 2>&1 || { echo "openssl is required to generate variant reader password" >&2; exit 1; }
   upsert_if_empty MINIO_CHECKIN_VARIANT_READ_PASSWORD "$(openssl rand -hex 32)"
 fi
+
+if [[ -z "$(current_value COFFEE_CUTOUT_TOKEN)" ]]; then
+  command -v openssl >/dev/null 2>&1 || { echo "openssl is required to generate COFFEE_CUTOUT_TOKEN" >&2; exit 1; }
+  upsert_if_empty COFFEE_CUTOUT_TOKEN "$(openssl rand -hex 32)"
+  echo "==> Writing COFFEE_CUTOUT_TOKEN to .env"
+fi

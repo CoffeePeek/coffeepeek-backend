@@ -112,6 +112,7 @@ if [[ "${STORAGE_PROVIDER:-minio}" == "minio" ]]; then
   "${COMPOSE[@]}" run --rm --no-deps --pull never minio-init
 fi
 "${COMPOSE[@]}" up -d --no-deps checkin-renderer
+"${COMPOSE[@]}" up -d --no-deps --no-build coffee-cutout
 
 # Start one backend at a time to avoid simultaneous initialization spikes.
 for service in account media shops moderation; do
