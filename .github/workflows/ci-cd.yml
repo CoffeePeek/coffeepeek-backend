@@ -12,6 +12,7 @@ on:
       - develop
       - main
       - 'codex/photo-*'
+      - 'codex/migration-loyalty-*'
   workflow_dispatch:
     inputs:
       recover_failed_release:

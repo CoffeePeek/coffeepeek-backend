@@ -12,7 +12,7 @@ public class TableOwnershipTests
     private static readonly IReadOnlyDictionary<string, string[]> TablesByOwner =
         new Dictionary<string, string[]>
         {
-            ["Loyalty"] = ["LoyaltyBusinesses", "LoyaltyPoints", "LoyaltyPrograms", "LoyaltyRuleVersions", "LoyaltyMemberships", "LoyaltyCampaigns", "LoyaltyOrders", "LoyaltyCoupons", "LoyaltyLedgerEntries", "LoyaltyPaperTransfers", "LoyaltyReviewCases", "LoyaltyCouponRestorations", "LoyaltyOperationReceipts", "LoyaltyOrderSnapshots"],
+            ["Loyalty"] = ["LoyaltyBusinesses", "LoyaltyPoints", "LoyaltyPrograms", "LoyaltyRuleVersions", "LoyaltyMemberships", "LoyaltyCampaigns", "LoyaltyOrders", "LoyaltyCoupons", "LoyaltyLedgerEntries", "LoyaltyPaperTransfers", "LoyaltyReviewCases", "LoyaltyCouponRestorations", "LoyaltyOperationReceipts", "LoyaltyOrderSnapshots", "LoyaltyStaffInvitations", "LoyaltyInvitationPoints", "LoyaltyStaffGrants", "LoyaltyGrantPoints"],
             ["Shops"] =
             [
                 "Shops", "Cities", "CoffeeZones", "CoffeeZoneMembershipOverrides",

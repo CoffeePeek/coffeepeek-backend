@@ -34,7 +34,7 @@ public sealed class LoyaltyFoundationMigrationLiveTests
             Assert.Equal("Preserved shop", (await db.Shops.SingleAsync(x => x.Id == shop.Id, ct)).Name);
 
             var migration = (await db.Database.GetAppliedMigrationsAsync(ct)).Last();
-            Assert.EndsWith("AddLoyaltyFoundation", migration);
+            Assert.Contains(await db.Database.GetAppliedMigrationsAsync(ct), x => x.EndsWith("AddLoyaltyFoundation"));
             var business = new LoyaltyBusiness(Guid.NewGuid(), "Synthetic", DateTime.UtcNow);
             db.Add(business);
             await db.SaveChangesAsync(ct);
