@@ -1,5 +1,11 @@
 # ShopsService: карта владения данными и контрактов (P03)
 
+BE-02 добавляет под владельцем Loyalty `LoyaltyStaffInvitations`,
+`LoyaltyInvitationPoints`, `LoyaltyStaffGrants`, `LoyaltyGrantPoints`.
+Shops-owned `LoyaltyShopAccess` предоставляет read/lock контекст текущего владения;
+Loyalty не получает tracked shop и не меняет чужие таблицы.
+[Протокол доступа и evidence](loyalty-access.md).
+
 Дополнение от 12 декабря 2026 (BE-01): модуль **Loyalty** владеет 14 новыми
 `Loyalty*` таблицами: Businesses, Points, Programs, RuleVersions, Memberships,
 Campaigns, Orders, OrderSnapshots, Coupons, LedgerEntries, PaperTransfers,
