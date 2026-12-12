@@ -32,6 +32,9 @@ and `ErrorResponse` envelopes; response schema metadata is declared for OpenAPI.
 | --- | --- |
 | GET `/programs/{programId}` | Anonymous, published terms only |
 | GET `/programs/by-shop/{slug}` | Anonymous, a current participating point or active published campaign point |
+| GET `/owner/businesses?cursor=&limit=` | Current owner groups; private paginated discovery |
+| GET `/owner/businesses/{id}/programs?cursor=&limit=` | Owner programs and drafts; private paginated discovery |
+| GET `/owner/programs/{id}/campaigns?businessId=&cursor=&limit=` | Owner campaigns, including drafts/stopped; paginated |
 | POST `/owner/businesses` | Current shop owner; requestId, title, shopIds |
 | POST `/owner/businesses/{id}/programs/drafts` | Owner; requestId, rules |
 | GET `/owner/programs/{id}?businessId=` | Owner draft and published snapshot |
@@ -108,7 +111,11 @@ authority; later operations must recheck current rights in their transaction.
 The wallet returns `cards`, `coupons`, `nextCursor`, `serverTime`. A single keyset
 page spans both collections, ordered by creation time, kind and UUID. Limits are
 1–100, default 20. The protected cursor is bound to the account and purpose.
-History cursors are additionally bound to the membership. Global unique UUID
+History cursors are additionally bound to the membership. Owner discovery lists
+use the same account/resource-bound keysets and limits, so a new device can find
+server-held drafts without cached resource IDs. Group pages omit stale ownership
+bindings; follow `nextCursor` even if such filtering produces an empty page.
+Global unique UUID
 indexes make externally routed program/campaign/membership/coupon IDs unambiguous.
 
 History omits staff actor IDs and private correction reasons. Coupon status
@@ -131,17 +138,17 @@ Executed on Linux, SDK 11.0.101, pinned EF 10.0.5/Npgsql 10.0.1 and isolated
 disposable PostgreSQL 17 (internal network, no published port):
 
 - Complete CI solution Release build passed with zero errors; final build reported
-  624 analyzer/XML/dependency warnings. No dependency versions changed.
+  710 analyzer/XML/dependency warnings. No dependency versions changed.
 - All 377 Shops domain tests passed, including 5 new lifecycle/snapshot tests.
-- 23 HTTP/auth, architecture and generated-handler coverage tests passed, including
+- 24 HTTP/auth, architecture and generated-handler coverage tests passed, including
   guest/private separation, trusted actors, defaults and oversized-body rejection.
 - All 144 Gateway tests passed, including anonymous GET specificity and authenticated writes.
-- 36 real PostgreSQL Loyalty tests passed: 11 foundation, 12 access and 13 new
+- 37 real PostgreSQL Loyalty tests passed: 11 foundation, 12 access and 14 new
   program cases. New cases cover grouping/publication/join races, immutable terms,
-  old/new point scopes, pause, expiry/reservations, user-bound pagination and guarded Down.
+  old/new point scopes, pause, expiry/reservations, user-bound pagination, owner discovery and guarded Down.
 - Initial 10-case PostgreSQL run and the expanded runs passed without failures.
   Final HTTP/PostgreSQL reruns verified the snapshot and request-size changes.
-- Fifteen new Wolverine adapters and the updated registry were generated and
+- Eighteen new Wolverine adapters and the updated registry were generated and
   compiled. Unrelated existing-adapter generation-order/whitespace churn was excluded.
 
 Original test receipts remain in ignored `TestResults`; sanitized logs are outside

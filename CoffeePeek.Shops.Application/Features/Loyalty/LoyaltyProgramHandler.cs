@@ -32,4 +32,10 @@ public static class LoyaltyProgramHandler
         Response<LoyaltyWalletPage>.Success(await store.GetWalletAsync(request, ct));
     public static async Task<Response<LoyaltyHistoryPage>> Handle(GetLoyaltyHistoryQuery request, ILoyaltyProgramReader store, CancellationToken ct) =>
         Response<LoyaltyHistoryPage>.Success(await store.GetHistoryAsync(request, ct));
+    public static async Task<Response<LoyaltyPage<LoyaltyBusinessDto>>> Handle(GetOwnerLoyaltyBusinessesQuery request, ILoyaltyProgramReader store, CancellationToken ct) =>
+        Response<LoyaltyPage<LoyaltyBusinessDto>>.Success(await store.GetOwnerBusinessesAsync(request, ct));
+    public static async Task<Response<LoyaltyPage<LoyaltyProgramSummary>>> Handle(GetOwnerLoyaltyProgramsQuery request, ILoyaltyProgramReader store, CancellationToken ct) =>
+        Response<LoyaltyPage<LoyaltyProgramSummary>>.Success(await store.GetOwnerProgramsAsync(request, ct));
+    public static async Task<Response<LoyaltyPage<LoyaltyCampaignDto>>> Handle(GetOwnerLoyaltyCampaignsQuery request, ILoyaltyProgramReader store, CancellationToken ct) =>
+        Response<LoyaltyPage<LoyaltyCampaignDto>>.Success(await store.GetOwnerCampaignsAsync(request, ct));
 }

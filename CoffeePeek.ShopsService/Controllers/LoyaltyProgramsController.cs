@@ -77,6 +77,18 @@ public sealed class LoyaltyProgramsController(IMessageBus bus, IUserContext user
     [ProducesResponseType<Response<LoyaltyHistoryPage>>(StatusCodes.Status200OK)]
     public Task<IActionResult> History(Guid id, CancellationToken ct, [FromQuery] string? cursor = null, [FromQuery] int limit = 20) =>
         Send<LoyaltyHistoryPage>(new GetLoyaltyHistoryQuery(user.GetUserIdOrThrow(), id, cursor, limit), ct);
+    [HttpGet("owner/businesses")]
+    [ProducesResponseType<Response<LoyaltyPage<LoyaltyBusinessDto>>>(StatusCodes.Status200OK)]
+    public Task<IActionResult> Businesses(CancellationToken ct, [FromQuery] string? cursor = null, [FromQuery] int limit = 20) =>
+        Send<LoyaltyPage<LoyaltyBusinessDto>>(new GetOwnerLoyaltyBusinessesQuery(user.GetUserIdOrThrow(), cursor, limit), ct);
+    [HttpGet("owner/businesses/{id:guid}/programs")]
+    [ProducesResponseType<Response<LoyaltyPage<LoyaltyProgramSummary>>>(StatusCodes.Status200OK)]
+    public Task<IActionResult> Programs(Guid id, CancellationToken ct, [FromQuery] string? cursor = null, [FromQuery] int limit = 20) =>
+        Send<LoyaltyPage<LoyaltyProgramSummary>>(new GetOwnerLoyaltyProgramsQuery(user.GetUserIdOrThrow(), id, cursor, limit), ct);
+    [HttpGet("owner/programs/{id:guid}/campaigns")]
+    [ProducesResponseType<Response<LoyaltyPage<LoyaltyCampaignDto>>>(StatusCodes.Status200OK)]
+    public Task<IActionResult> Campaigns(Guid id, [FromQuery] Guid businessId, CancellationToken ct, [FromQuery] string? cursor = null, [FromQuery] int limit = 20) =>
+        Send<LoyaltyPage<LoyaltyCampaignDto>>(new GetOwnerLoyaltyCampaignsQuery(user.GetUserIdOrThrow(), businessId, id, cursor, limit), ct);
     private async Task<IActionResult> Send<T>(object command, CancellationToken ct)
     {
         if (!configuration.GetValue<bool>("Loyalty:ProgramsEnabled")) return StatusCode(503, new ErrorResponse("Loyalty programs are not enabled.", "FEATURE_DISABLED"));

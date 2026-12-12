@@ -113,6 +113,20 @@ public sealed class LoyaltyProgramsHttpTests
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
         Assert.Empty(f.Bus.Invocations);
     }
+    [Fact]
+    public async Task OwnerDiscoveryListsUseTrustedActorAndPageParameters()
+    {
+        await using var f = await Fixture.Start(true);
+        f.Success<LoyaltyPage<LoyaltyBusinessDto>>(); f.Success<LoyaltyPage<LoyaltyProgramSummary>>(); f.Success<LoyaltyPage<LoyaltyCampaignDto>>();
+        var business = Guid.NewGuid(); var program = Guid.NewGuid();
+        foreach (var path in new[] { "owner/businesses?limit=2", $"owner/businesses/{business}/programs?limit=2", $"owner/programs/{program}/campaigns?businessId={business}&limit=2" })
+        {
+            using var request = f.Request(HttpMethod.Get, "/api/loyalty/" + path + "&actorId=" + Guid.NewGuid());
+            using var response = await f.Client.SendAsync(request, Ct); Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+        f.Bus.Verify(x => x.InvokeAsync<Response<LoyaltyPage<LoyaltyBusinessDto>>>(new GetOwnerLoyaltyBusinessesQuery(f.Actor, null, 2), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()), Times.Once);
+        f.Bus.Verify(x => x.InvokeAsync<Response<LoyaltyPage<LoyaltyProgramSummary>>>(new GetOwnerLoyaltyProgramsQuery(f.Actor, business, null, 2), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()), Times.Once);
+    }
     private static LoyaltyPublicProgramDto Public() => new(Guid.NewGuid(), Guid.NewGuid(), "Published", LoyaltyProgramStatus.Active,
         new(Guid.NewGuid(), 1, 6, [Guid.NewGuid()], [Guid.NewGuid()], [Guid.NewGuid()], false, 90), [], [], DateTime.UtcNow);
     private sealed class Fixture(WebApplication app, HttpClient client, Mock<IMessageBus> bus) : IAsyncDisposable

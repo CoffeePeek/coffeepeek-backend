@@ -226,6 +226,25 @@ public sealed class LoyaltyProgramsLiveTests : IClassFixture<ShopsLiveDatabase>
         var publicOldShop = await store.GetPublicAsync(new(null, seed.Shop.PublicSlug), Ct);
         Assert.Equal(new[] { oldPoint }, Assert.Single(publicOldShop.Campaigns).PointIds);
     }
+    [Fact]
+    public async Task OwnerCanDiscoverGroupsDraftsAndCampaignsAfterLosingLocalIds()
+    {
+        var setup = await Setup(); await using var db = fixture.Context(false); var store = Store(db);
+        var otherDraft = await store.CreateProgramAsync(new(setup.Seed.Owner, setup.Business.BusinessId, Guid.NewGuid(), setup.Program.Draft), Ct);
+        var first = await store.GetOwnerProgramsAsync(new(setup.Seed.Owner, setup.Business.BusinessId, Limit: 1), Ct);
+        var second = await store.GetOwnerProgramsAsync(new(setup.Seed.Owner, setup.Business.BusinessId, first.NextCursor, 1), Ct);
+        Assert.Equal(2, first.Items.Concat(second.Items).Select(x => x.ProgramId).Distinct().Count());
+        var businesses = await store.GetOwnerBusinessesAsync(new(setup.Seed.Owner), Ct);
+        Assert.Equal(setup.Business.BusinessId, Assert.Single(businesses.Items).BusinessId);
+        Assert.Empty((await store.GetOwnerBusinessesAsync(new(Guid.NewGuid()), Ct)).Items);
+        await store.CreateCampaignAsync(new(setup.Seed.Owner, setup.Business.BusinessId, setup.Program.ProgramId, Guid.NewGuid(), Terms(setup)), Ct);
+        await store.CreateCampaignAsync(new(setup.Seed.Owner, setup.Business.BusinessId, setup.Program.ProgramId, Guid.NewGuid(), Terms(setup)), Ct);
+        var offers = await store.GetOwnerCampaignsAsync(new(setup.Seed.Owner, setup.Business.BusinessId, setup.Program.ProgramId, Limit: 1), Ct);
+        var more = await store.GetOwnerCampaignsAsync(new(setup.Seed.Owner, setup.Business.BusinessId, setup.Program.ProgramId, offers.NextCursor, 1), Ct);
+        Assert.Equal(2, offers.Items.Concat(more.Items).Select(x => x.CampaignId).Distinct().Count());
+        await Assert.ThrowsAsync<NotFoundException>(() => store.GetOwnerProgramsAsync(new(Guid.NewGuid(), setup.Business.BusinessId), Ct));
+        await Assert.ThrowsAsync<ValidationException>(() => store.GetOwnerCampaignsAsync(new(setup.Seed.Owner, setup.Business.BusinessId, setup.Program.ProgramId, first.NextCursor), Ct));
+    }
     private LoyaltyProgramStore Store(ShopsDbContext db) => new(db, new LoyaltyShopAccess(db), new LoyaltyShopDirectory(db), new LoyaltyDrinkEligibility(db), pages, clock);
     private async Task<SetupData> Setup(bool publish = true)
     {
