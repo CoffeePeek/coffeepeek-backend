@@ -13,6 +13,7 @@ public sealed class LoyaltyProgramConfiguration : IEntityTypeConfiguration<Loyal
         entity.HasKey(x => new { x.BusinessId, x.Id });
         entity.HasOne<LoyaltyRuleVersion>().WithMany().HasForeignKey(x => new { x.BusinessId, x.CurrentRuleVersionId, ProgramId = x.Id }).HasPrincipalKey(x => new { x.BusinessId, x.Id, x.ProgramId }).OnDelete(DeleteBehavior.Restrict);
         entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
+        entity.HasIndex(x => x.Id).IsUnique();
         entity.Property(x => x.Revision).IsConcurrencyToken();
         entity.HasOne<LoyaltyBusiness>().WithMany().HasForeignKey(x => x.BusinessId).HasPrincipalKey(x => x.Id).OnDelete(DeleteBehavior.Restrict);
         entity.HasIndex(x => x.BusinessId).IsUnique().HasFilter("\"Status\" IN (1, 2, 3)");

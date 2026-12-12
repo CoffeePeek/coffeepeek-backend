@@ -11,6 +11,7 @@ public sealed class LoyaltyMembershipConfiguration : IEntityTypeConfiguration<Lo
     {
         entity.ToTable("LoyaltyMemberships", table => table.HasCheckConstraint("CK_LoyaltyMemberships_Values", "\"Threshold\" > 0 AND \"Progress\" >= 0 AND \"Progress\" < \"Threshold\""));
         entity.HasKey(x => new { x.BusinessId, x.Id });
+        entity.HasIndex(x => x.Id).IsUnique();
         entity.Property(x => x.Revision).IsConcurrencyToken();
         entity.HasOne<LoyaltyProgram>().WithMany().HasForeignKey(x => new { x.BusinessId, x.ProgramId }).HasPrincipalKey(x => new { x.BusinessId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         entity.HasOne<LoyaltyRuleVersion>().WithMany().HasForeignKey(x => new { x.BusinessId, x.RuleVersionId, x.ProgramId, x.Threshold }).HasPrincipalKey(x => new { x.BusinessId, x.Id, x.ProgramId, x.Threshold }).OnDelete(DeleteBehavior.Restrict);

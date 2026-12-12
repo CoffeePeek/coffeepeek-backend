@@ -15,6 +15,7 @@ public sealed class LoyaltyOperationReceiptConfiguration : IEntityTypeConfigurat
         entity.Property(x => x.Fingerprint).HasMaxLength(64).IsRequired();
         entity.Property(x => x.ResponseJson).HasColumnType("jsonb").IsRequired();
         entity.HasOne<LoyaltyBusiness>().WithMany().HasForeignKey(x => x.BusinessId).HasPrincipalKey(x => x.Id).OnDelete(DeleteBehavior.Restrict);
+        entity.HasIndex(x => new { x.ActorId, x.Operation, x.RequestId }).IsUnique().HasFilter("\"Operation\" = 'CreateBusiness'");
         entity.HasIndex(x => new { x.BusinessId, x.ActorId, x.Operation, x.RequestId }).IsUnique();
     }
 }

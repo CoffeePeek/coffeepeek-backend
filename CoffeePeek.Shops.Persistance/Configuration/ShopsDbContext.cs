@@ -244,6 +244,9 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyStaffGrantConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyInvitationPointConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyGrantPointConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyProgramDraftConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyRulePointConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyCampaignPointConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyBusinessConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyPointConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyProgramConfiguration());

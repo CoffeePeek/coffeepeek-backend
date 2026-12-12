@@ -1,5 +1,11 @@
 # ShopsService: карта владения данными и контрактов (P03)
 
+BE-03 добавляет под владельцем Loyalty `LoyaltyProgramDrafts`, `LoyaltyRulePoints`
+и `LoyaltyCampaignPoints`. Menus-owned `LoyaltyDrinkEligibility` проверяет и
+блокирует definitions для публикации; Shops-owned `LoyaltyShopDirectory` возвращает
+только публичные сведения о точках. Межмодульных записей нет.
+[Протокол программ/кошелька и evidence](loyalty-programs.md).
+
 BE-02 добавляет под владельцем Loyalty `LoyaltyStaffInvitations`,
 `LoyaltyInvitationPoints`, `LoyaltyStaffGrants`, `LoyaltyGrantPoints`.
 Shops-owned `LoyaltyShopAccess` предоставляет read/lock контекст текущего владения;

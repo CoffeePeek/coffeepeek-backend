@@ -13,6 +13,7 @@ public sealed class LoyaltyCampaignConfiguration : IEntityTypeConfiguration<Loya
         entity.HasKey(x => new { x.BusinessId, x.Id });
         entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
         entity.Property(x => x.DrinkIds).HasField("_drinkIds").UsePropertyAccessMode(PropertyAccessMode.Field).HasColumnType("uuid[]").IsRequired();
+        entity.HasIndex(x => x.Id).IsUnique();
         entity.Property(x => x.Revision).IsConcurrencyToken();
         entity.HasOne<LoyaltyProgram>().WithMany().HasForeignKey(x => new { x.BusinessId, x.ProgramId }).HasPrincipalKey(x => new { x.BusinessId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }

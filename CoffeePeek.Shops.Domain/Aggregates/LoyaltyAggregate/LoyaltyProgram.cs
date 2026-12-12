@@ -20,4 +20,33 @@ public sealed class LoyaltyProgram
         Name = LoyaltyValidation.Text(name, 200);
         CreatedAtUtc = LoyaltyValidation.Utc(createdAtUtc);
     }
+
+    public void TouchDraft(long expectedRevision)
+    {
+        RequireEditable(expectedRevision);
+        Revision = checked(Revision + 1);
+    }
+    public void Publish(LoyaltyRuleVersion rule, string name, long expectedRevision)
+    {
+        RequireEditable(expectedRevision);
+        if (rule.BusinessId != BusinessId || rule.ProgramId != Id)
+            throw new DomainException("Rule belongs to another program.");
+        Name = LoyaltyValidation.Text(name, 200);
+        CurrentRuleVersionId = rule.Id;
+        if (Status == LoyaltyProgramStatus.Draft) Status = LoyaltyProgramStatus.Active;
+        Revision = checked(Revision + 1);
+    }
+    public void SetPaused(bool paused, long expectedRevision)
+    {
+        RequireEditable(expectedRevision);
+        var expected = paused ? LoyaltyProgramStatus.Active : LoyaltyProgramStatus.Paused;
+        if (Status != expected) throw new ConflictException("Program state changed.", "RULES_CHANGED");
+        Status = paused ? LoyaltyProgramStatus.Paused : LoyaltyProgramStatus.Active;
+        Revision = checked(Revision + 1);
+    }
+    private void RequireEditable(long expectedRevision)
+    {
+        if (expectedRevision != Revision || Status is LoyaltyProgramStatus.Closing or LoyaltyProgramStatus.Closed)
+            throw new ConflictException("Program revision or state changed.", "RULES_CHANGED");
+    }
 }

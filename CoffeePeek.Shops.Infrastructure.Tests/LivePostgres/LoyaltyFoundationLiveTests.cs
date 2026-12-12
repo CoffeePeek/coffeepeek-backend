@@ -29,7 +29,7 @@ public sealed class LoyaltyFoundationLiveTests : IClassFixture<ShopsLiveDatabase
         Assert.False(db.Database.HasPendingModelChanges());
         var rule = await db.Set<LoyaltyRuleVersion>().SingleAsync(x => x.BusinessId == seed.Business.Id, TestContext.Current.CancellationToken);
         Assert.Equal(seed.Rule.EligibleDrinkIds, rule.EligibleDrinkIds);
-        Assert.Equal(18, db.Model.GetEntityTypes().Select(x => x.GetTableName()).Distinct().Count(x => x?.StartsWith("Loyalty") == true));
+        Assert.Equal(21, db.Model.GetEntityTypes().Select(x => x.GetTableName()).Distinct().Count(x => x?.StartsWith("Loyalty") == true));
     }
 
     [Fact]

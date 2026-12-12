@@ -13,6 +13,11 @@ public static class LoyaltyModule
         services.AddScoped<LoyaltyAccessStore>();
         services.AddScoped<ILoyaltyAccessStore>(sp => sp.GetRequiredService<LoyaltyAccessStore>());
         services.AddScoped<ILoyaltyWorkAuthorization>(sp => sp.GetRequiredService<LoyaltyAccessStore>());
+        services.AddScoped<ILoyaltyDrinkEligibility, CoffeePeek.Shops.Persistance.Menu.LoyaltyDrinkEligibility>();
+        services.AddScoped<ILoyaltyShopDirectory, LoyaltyShopDirectory>();
+        services.AddScoped<LoyaltyProgramStore>();
+        services.AddScoped<ILoyaltyProgramWriter>(sp => sp.GetRequiredService<LoyaltyProgramStore>());
+        services.AddScoped<ILoyaltyProgramReader>(sp => sp.GetRequiredService<LoyaltyProgramStore>());
         return services;
     }
 }

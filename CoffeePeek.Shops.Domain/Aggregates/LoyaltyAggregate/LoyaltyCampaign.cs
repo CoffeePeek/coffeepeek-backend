@@ -37,4 +37,35 @@ public sealed class LoyaltyCampaign
         if (Kind == LoyaltyCampaignKind.Percent ? DiscountPercent is null or <= 0 or > 100 : DiscountPercent is not null)
             throw new DomainException("Campaign benefit is invalid.");
     }
+
+    public void Edit(string name, LoyaltyCampaignKind kind, decimal? percent, Guid[] drinks,
+        int limit, DateTime expiry, long expectedRevision, DateTime now)
+    {
+        RequireRevision(expectedRevision);
+        if (Published) throw new ConflictException("Published campaign terms are immutable.", "RULES_CHANGED");
+        if (expiry <= LoyaltyValidation.Utc(now)) throw new DomainException("Campaign must end in the future.");
+        var next = new LoyaltyCampaign(BusinessId, ProgramId, name, kind, percent, drinks, limit, expiry, CreatedAtUtc);
+        Name = next.Name; Kind = next.Kind; DiscountPercent = next.DiscountPercent;
+        _drinkIds = next.DrinkIds; Limit = next.Limit; ExpiresAtUtc = next.ExpiresAtUtc;
+        Revision = checked(Revision + 1);
+    }
+    public void Publish(long expectedRevision, DateTime now)
+    {
+        RequireRevision(expectedRevision);
+        if (Published || ExpiresAtUtc <= LoyaltyValidation.Utc(now))
+            throw new ConflictException("Campaign cannot be published.", "RULES_CHANGED");
+        Published = true;
+        Revision = checked(Revision + 1);
+    }
+    public void StopIssuance(long expectedRevision)
+    {
+        RequireRevision(expectedRevision);
+        if (!Published || Stopped) throw new ConflictException("Campaign state changed.", "RULES_CHANGED");
+        Stopped = true;
+        Revision = checked(Revision + 1);
+    }
+    private void RequireRevision(long expectedRevision)
+    {
+        if (expectedRevision != Revision) throw new ConflictException("Campaign revision changed.", "RULES_CHANGED");
+    }
 }
