@@ -29,7 +29,7 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
         await tx.CommitAsync(ct);
         return result;
     }
-    private async Task<T?> ReceiptAsync<T>(Guid actor, Guid businessId, Guid request, string operation, string hash, CancellationToken ct)
+    internal async Task<T?> ReceiptAsync<T>(Guid actor, Guid businessId, Guid request, string operation, string hash, CancellationToken ct)
     {
         var row = await db.Set<LoyaltyOperationReceipt>().AsNoTracking().SingleOrDefaultAsync(x => x.BusinessId == businessId &&
             x.ActorId == actor && x.RequestId == request && x.Operation == operation, ct);
@@ -70,7 +70,7 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
         value with { Name = value.Name?.Trim() ?? "", EligibleDrinkIds = Ids(value.EligibleDrinkIds, 200), RewardDrinkIds = Ids(value.RewardDrinkIds, 200), PointIds = Ids(value.PointIds, 50) };
     private static LoyaltyCampaignInput Normalize(LoyaltyCampaignInput value) => value is null ? throw new ValidationException("Terms required.") :
         value with { Name = value.Name?.Trim() ?? "", DrinkIds = Ids(value.DrinkIds, 200), PointIds = Ids(value.PointIds, 50) };
-    private static string Hash(object value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value, Json))));
+    internal static string Hash(object value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value, Json))));
     private static NotFoundException Missing() => new("Loyalty resource not found.", "RESOURCE_NOT_FOUND");
     private async Task<LoyaltyProgram> ProgramAsync(Guid business, Guid id, CancellationToken ct) =>
         await db.Set<LoyaltyProgram>().SingleOrDefaultAsync(x => x.BusinessId == business && x.Id == id, ct) ?? throw Missing();

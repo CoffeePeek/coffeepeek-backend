@@ -21,6 +21,19 @@ public sealed class LoyaltyCoupon
 
     private LoyaltyCoupon() { }
 
+    public static LoyaltyCoupon ForCompletedCycle(LoyaltyMembership card, Guid orderId, int cycle, Guid[] drinks,
+        int validityDays, bool appliedInOrder, DateTime issuedAt)
+    {
+        var gift = new LoyaltyCoupon(card.BusinessId, card.Id, card.UserId, null, orderId, cycle, drinks, null,
+            issuedAt.AddDays(validityDays), issuedAt);
+        if (appliedInOrder)
+        {
+            gift.Status = LoyaltyCouponStatus.Used;
+            gift.Revision++;
+        }
+        return gift;
+    }
+
     public LoyaltyCoupon(Guid businessId, Guid membershipId, Guid userId, Guid? campaignId, Guid? sourceOrderId, int? sourceCycle, Guid[] drinkIds, decimal? discountPercent, DateTime expiresAtUtc, DateTime createdAtUtc)
     {
         BusinessId = LoyaltyValidation.Id(businessId);

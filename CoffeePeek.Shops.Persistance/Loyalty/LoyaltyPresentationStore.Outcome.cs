@@ -25,16 +25,21 @@ public sealed partial class LoyaltyPresentationStore
         else await programs.BusinessAsync(scope.BusinessId, ct);
 
         var order = await orders.SingleOrDefaultAsync(ct) ?? throw Missing();
+        var result = await ProjectAsync(order, ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    internal async Task<LoyaltyOrderOutcomeDto> ProjectAsync(LoyaltyOrder order, CancellationToken ct)
+    {
         var now = Now;
         var state = order.State == LoyaltyOrderState.Reserved && order.ExpiresAtUtc <= now ? LoyaltyOrderState.Expired : order.State;
         var reviewId = state == LoyaltyOrderState.ReviewRequired ? await db.Set<LoyaltyReviewCase>()
             .Where(x => x.BusinessId == order.BusinessId && x.OrderId == order.Id && !x.Resolved)
             .Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct) : null;
-        var result = state == LoyaltyOrderState.Committed ? await Committed(order, now, ct)
+        return state == LoyaltyOrderState.Committed ? await Committed(order, now, ct)
             : new LoyaltyOrderOutcomeDto(order.Id, state.ToString(), now, order.ExpiresAtUtc, [], null, [], null, reviewId,
                 state == LoyaltyOrderState.Expired ? "QUOTE_EXPIRED" : null);
-        await tx.CommitAsync(ct);
-        return result;
     }
 
     private async Task<LoyaltyOrderOutcomeDto> Committed(LoyaltyOrder order, DateTime now, CancellationToken ct)

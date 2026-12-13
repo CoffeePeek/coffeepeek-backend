@@ -68,15 +68,20 @@ public sealed partial class LoyaltyPresentationStore(ShopsDbContext db, LoyaltyP
         return new(token, now, row.ExpiresAtUtc);
     }
 
+    internal async Task<LoyaltyWorkPoint> RequireWorkAsync(Guid actor, Guid pointId, CancellationToken ct)
+    {
+        Actor(actor);
+        var businesses = await db.Set<LoyaltyPoint>().Where(p => p.Id == pointId && p.IsActive)
+            .Select(p => p.BusinessId).Take(2).ToArrayAsync(ct);
+        if (businesses.Length != 1) throw Missing();
+        return await work.RequirePointAsync(actor, businesses[0], pointId, ct);
+    }
+
     private async Task<LoyaltyPresentation> AuthorizeAsync(ResolveLoyaltyPresentationQuery query, CancellationToken ct)
     {
         Actor(query.ActorId);
         if (query.Token is not { Length: 64 } || !query.Token.All(Uri.IsHexDigit)) throw LoyaltyPresentation.Invalid();
-        var businesses = await db.Set<LoyaltyPoint>().Where(p => p.Id == query.PointId && p.IsActive)
-            .Select(p => p.BusinessId).Take(2).ToArrayAsync(ct);
-        if (businesses.Length != 1) throw Missing();
-        var business = businesses[0];
-        await work.RequirePointAsync(query.ActorId, business, query.PointId, ct);
+        var business = (await RequireWorkAsync(query.ActorId, query.PointId, ct)).BusinessId;
         var hash = Hash(query.Token);
         return await db.Set<LoyaltyPresentation>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.BusinessId == business && x.TokenHash == hash, ct) ?? throw LoyaltyPresentation.Invalid();
@@ -85,11 +90,13 @@ public sealed partial class LoyaltyPresentationStore(ShopsDbContext db, LoyaltyP
     public async Task<LoyaltyResolvedPresentationDto> ResolveAsync(ResolveLoyaltyPresentationQuery query, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var code = await AuthorizeAsync(query, ct);
-        var result = await Inspect(code, query.PointId, null, ct);
+        var result = await InspectForQuoteAsync(query, ct);
         await tx.CommitAsync(ct);
         return result;
     }
+
+    internal async Task<LoyaltyResolvedPresentationDto> InspectForQuoteAsync(ResolveLoyaltyPresentationQuery query, CancellationToken ct) =>
+        await Inspect(await AuthorizeAsync(query, ct), query.PointId, null, ct);
 
     private async Task<LoyaltyResolvedPresentationDto> Inspect(LoyaltyPresentation code, Guid point, Guid? order, CancellationToken ct)
     {
