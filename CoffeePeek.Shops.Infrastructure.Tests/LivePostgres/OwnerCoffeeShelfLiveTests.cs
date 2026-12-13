@@ -1,4 +1,9 @@
 using CoffeePeek.Contract.Dtos.CoffeeShop;
+using CoffeePeek.Contract.Dtos.Discovery;
+using CoffeePeek.Shops.Persistance.Discovery;
+using CoffeePeek.Shops.Persistance.PublicAddresses;
+using CoffeePeek.Shared.Kernel.Options;
+using Microsoft.Extensions.Options;
 using CoffeePeek.Shared.Kernel.Response;
 using CoffeePeek.Shops.Application.Features.Owner.CoffeeShelf;
 using CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate;
@@ -32,6 +37,8 @@ public sealed class OwnerCoffeeShelfLiveTests : IClassFixture<ShopsLiveDatabase>
         var city = new City(slug);
         var shop = ShopsLiveDatabase.NewShop("First", city.Id);
         var branch = ShopsLiveDatabase.NewShop("Second", city.Id);
+        shop.SetPublicSlug(slug);
+        branch.SetPublicSlug(slug + "-second");
         shop.AssignOwner(owner);
         branch.AssignOwner(owner);
         var roaster = new Roaster(slug);
@@ -67,6 +74,46 @@ public sealed class OwnerCoffeeShelfLiveTests : IClassFixture<ShopsLiveDatabase>
         await db.SaveChangesAsync(Ct);
         await tx.CommitAsync(Ct);
         return result;
+    }
+
+    private async Task<PublicShopCoffeeShelf?> PublicAsync(string address)
+    {
+        await using var db = fixture.Context(true);
+        var store = new DiscoveryQueryStore(db, new PublicAddressService(db), Options.Create(new MediaPublicUrlOptions()));
+        return await store.ShopCoffeeShelfAsync(address, Ct);
+    }
+
+    [Fact]
+    public async Task PublicShelfIsBranchScopedAndExcludesHiddenClosedOrUnpublishedStock()
+    {
+        var (shop, _, product) = await SeedAsync();
+        var empty = (await PublicAsync(slug))!;
+        Assert.Empty(empty.Items);
+        Assert.Matches("^[a-f0-9]{64}$", empty.ShelfVersion);
+        Assert.NotEqual(empty.ShelfVersion, (await PublicAsync(slug + "-second"))!.ShelfVersion);
+        Assert.Null(await PublicAsync(slug.ToUpperInvariant()));
+        Assert.Null(await PublicAsync("missing-" + slug));
+        Assert.True((await WriteAsync(new(shop, owner, 0, [new(slug, 250, true), new(slug, 500, false)]))).IsSuccess);
+        var current = (await PublicAsync(slug))!;
+        Assert.NotEqual(empty.ShelfVersion, current.ShelfVersion);
+        Assert.Equal(current.ShelfVersion, (await PublicAsync(slug))!.ShelfVersion);
+        Assert.Equal(new PublicShopCoffeePack(slug, "Test coffee", slug, 250), Assert.Single(current.Items));
+        Assert.Empty((await PublicAsync(slug + "-second"))!.Items);
+        await using var db = fixture.Context(false);
+        var entity = await db.Shops.SingleAsync(x => x.Id == shop, Ct);
+        entity.SetHidden(true);
+        await db.SaveChangesAsync(Ct);
+        Assert.Null(await PublicAsync(slug));
+        entity.SetHidden(false);
+        entity.SetStatus(CoffeeShopStatus.TemporarilyClosed);
+        await db.SaveChangesAsync(Ct);
+        Assert.Null(await PublicAsync(slug));
+        entity.SetStatus(CoffeeShopStatus.Active);
+        (await db.CoffeeProducts.SingleAsync(x => x.Id == product, Ct)).SetStatus(CoffeePublicationStatus.Archived);
+        await db.SaveChangesAsync(Ct);
+        var withdrawn = (await PublicAsync(slug))!;
+        Assert.Empty(withdrawn.Items);
+        Assert.NotEqual(current.ShelfVersion, withdrawn.ShelfVersion);
     }
 
     [Fact]
