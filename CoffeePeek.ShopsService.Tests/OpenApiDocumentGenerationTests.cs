@@ -64,6 +64,7 @@ public class OpenApiDocumentGenerationTests
             document.RootElement.GetProperty("openapi").GetString().Should().StartWith("3.2.");
             var paths = document.RootElement.GetProperty("paths");
             AssertSavedCollectionContract(document.RootElement, paths);
+            AssertLoyaltyDraftContract(document.RootElement, paths);
             var timeline = paths.GetProperty("/api/v1/feed").GetProperty("get");
             timeline.GetProperty("parameters").EnumerateArray().Select(x => x.GetProperty("name").GetString())
                 .Should().Contain(new[] { "citySlug", "coffeeShopSlug", "authorSlug", "pageSize", "cursor" });
@@ -136,6 +137,19 @@ public class OpenApiDocumentGenerationTests
         {
             await app.StopAsync(ct);
         }
+    }
+
+    private static void AssertLoyaltyDraftContract(JsonElement document, JsonElement paths)
+    {
+        Dictionary<string, JsonElement> Request(string path, string method) => SchemaProperties(document,
+            paths.GetProperty(path).GetProperty(method).GetProperty("requestBody").GetProperty("content")
+                .GetProperty("application/json").GetProperty("schema"));
+
+        var create = Request("/api/loyalty/owner/businesses/{id}/programs/drafts", "post");
+        create.Keys.Should().BeEquivalentTo("requestId", "rules");
+        var save = Request("/api/loyalty/owner/programs/{id}/draft", "put");
+        save.Keys.Should().BeEquivalentTo("requestId", "rules", "businessId", "expectedRevision");
+        ResolveSchema(document, save["businessId"]).GetProperty("format").GetString().Should().Be("uuid");
     }
 
     private static void AssertSavedCollectionContract(JsonElement document, JsonElement paths)

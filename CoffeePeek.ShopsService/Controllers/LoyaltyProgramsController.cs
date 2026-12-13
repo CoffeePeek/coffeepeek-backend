@@ -23,7 +23,7 @@ public sealed class LoyaltyProgramsController(IMessageBus bus, IUserContext user
         Send<LoyaltyBusinessDto>(new CreateLoyaltyBusinessCommand(user.GetUserIdOrThrow(), r.RequestId, r.Title, r.ShopIds), ct);
     [HttpPost("owner/businesses/{id:guid}/programs/drafts")]
     [ProducesResponseType<Response<LoyaltyOwnerProgramDto>>(StatusCodes.Status200OK)]
-    public Task<IActionResult> CreateDraft(Guid id, LoyaltyRuleDraftRequest r, CancellationToken ct) =>
+    public Task<IActionResult> CreateDraft(Guid id, CreateLoyaltyRuleDraftRequest r, CancellationToken ct) =>
         Send<LoyaltyOwnerProgramDto>(new CreateLoyaltyProgramCommand(user.GetUserIdOrThrow(), id, r.RequestId, r.Rules), ct);
     [HttpPut("owner/programs/{id:guid}/draft")]
     [ProducesResponseType<Response<LoyaltyOwnerProgramDto>>(StatusCodes.Status200OK)]
