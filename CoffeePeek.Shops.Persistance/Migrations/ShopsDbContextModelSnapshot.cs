@@ -2516,6 +2516,30 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.ShopCoffeeShelfItem", b =>
+                {
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CoffeeProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("WeightGrams")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("ShopId", "CoffeeProductId", "WeightGrams");
+
+                    b.HasIndex("CoffeeProductId");
+
+                    b.ToTable("ShopCoffeeShelfItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ShopCoffeeShelfItems_Weight", "\"WeightGrams\" BETWEEN 1 AND 100000");
+                        });
+                });
+
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.ShopEquipment", b =>
                 {
                     b.Property<Guid>("ShopId")
@@ -4238,6 +4262,21 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Navigation("Contact");
 
                     b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.ShopCoffeeShelfItem", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct", null)
+                        .WithMany()
+                        .HasForeignKey("CoffeeProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.ShopEquipment", b =>
