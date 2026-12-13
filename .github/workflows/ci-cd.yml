@@ -237,6 +237,7 @@ jobs:
             CoffeeImportRecoveryLiveTests \
             ShopProfileWolverineLiveTests \
             ShopProfileRevisionLiveTests \
+            OwnerCoffeeShelfLiveTests \
             BusinessOwnershipLiveTests \
             BusinessOwnershipMigrationLiveTests \
             SavedCollectionsMigrationLiveTests \

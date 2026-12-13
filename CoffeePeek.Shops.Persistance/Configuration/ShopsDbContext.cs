@@ -24,6 +24,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
     IPublicAddressOwnerWriter? addressOwners = null) : DbContext(options)
 {
     internal IPublicAddressOwnerWriter AddressOwners { get; } = addressOwners ?? new PublicAddressOwnerWriter();
+    public DbSet<ShopCoffeeShelfItem> ShopCoffeeShelfItems => Set<ShopCoffeeShelfItem>();
     public DbSet<BusinessOwnershipClaim> BusinessOwnershipClaims => Set<BusinessOwnershipClaim>();
     public DbSet<BusinessOwnershipChange> BusinessOwnershipChanges => Set<BusinessOwnershipChange>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct> CoffeeProducts => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct>();
@@ -253,6 +254,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
         PublicSlugConfiguration.Configure(modelBuilder.Entity<CoffeeShop>(), "Shops");
 
         modelBuilder.ApplyConfiguration(new CoffeeShopConfiguration());
+        modelBuilder.ApplyConfiguration(new ShopCoffeeShelfItemConfiguration());
         modelBuilder.ApplyConfiguration(new ShopEquipmentConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeZoneConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeZoneMembershipOverrideConfiguration());
