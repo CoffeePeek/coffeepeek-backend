@@ -19,7 +19,9 @@ jobs:
         run: |
           set -euo pipefail
           docker build --tag cutout:ci dev/coffee-cutout
-          docker run --rm --network none -i cutout:ci python - <<'PY'
+          docker run --rm --network none --read-only --tmpfs /tmp:size=32m \
+            --cap-drop ALL --security-opt no-new-privileges --memory 1g --memory-swap 1g \
+            --cpus 1 -i cutout:ci python - <<'PY'
           import io, os, secrets, subprocess, sys, time, urllib.request
           from PIL import Image, ImageDraw
 
