@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using CoffeePeek.Account.Application.Features.Newsletter;
 using CoffeePeek.Account.Application.Features.Notifications;
 using CoffeePeek.Account.Domain.Entities.Notifications;
 using CoffeePeek.AccountService.Controllers;
@@ -42,11 +43,13 @@ public sealed class NotificationsGatewayTests
         cities.Setup(x => x.ResolveAsync("minsk", It.IsAny<CancellationToken>())).ReturnsAsync(cityId);
         cities.Setup(x => x.ResolveAsync("offline", It.IsAny<CancellationToken>()))
             .ThrowsAsync(new CoffeePeek.Shared.Kernel.Exceptions.ServiceUnavailableException("Unavailable"));
+        var newsletter = new Mock<INewsletterPreferenceStore>(MockBehavior.Strict);
         var backendBuilder = Host();
         backendBuilder.Configuration["GatewayAuth:SecretKey"] = Secret;
         backendBuilder.Services.AddHeaderUserContext(backendBuilder.Configuration);
         backendBuilder.Services.AddAuthorizationBuilder().AddPolicy("Admin", p => p.RequireRole("Admin"));
         backendBuilder.Services.AddSingleton(store.Object);
+        backendBuilder.Services.AddSingleton(newsletter.Object);
         backendBuilder.Services.AddSingleton(cities.Object);
         backendBuilder.Services.AddScoped<INotificationCityPreferences, NotificationCityPreferences>();
         backendBuilder.Services.AddProblemDetails();
@@ -83,6 +86,10 @@ public sealed class NotificationsGatewayTests
         {
             using var client = new HttpClient { BaseAddress = new Uri(gateway.Urls.Single()) };
             const string root = "/api/v1/me/notifications";
+            using var anonymousNewsletter = await client.GetAsync(root + "/newsletter", ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousNewsletter.StatusCode);
+            using var anonymousNewsletterPut = await client.PutAsJsonAsync(root + "/newsletter", new { enabled = true }, ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousNewsletterPut.StatusCode);
             using var anonymous = await client.GetAsync(root + "/preferences", ct);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
             using var anonymousCity = await client.PutAsJsonAsync(root + "/city", new { citySlug = "minsk" }, ct);
@@ -98,6 +105,24 @@ public sealed class NotificationsGatewayTests
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(userId, "User"));
             client.DefaultRequestHeaders.Add(GatewayHeaderConsts.XUserId, Guid.NewGuid().ToString());
             client.DefaultRequestHeaders.Add(GatewayHeaderConsts.XUserRole, "Admin");
+            newsletter.Setup(x => x.GetAsync(userId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new NewsletterPreference(true, "pending_confirmation"));
+            newsletter.Setup(x => x.SetAsync(userId, false, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new NewsletterPreference(false, "unsubscribed"));
+            using var newsletterGet = await client.GetAsync(root + "/newsletter", ct);
+            Assert.Equal(HttpStatusCode.OK, newsletterGet.StatusCode);
+            Assert.True(newsletterGet.Headers.CacheControl?.NoStore == true);
+            Assert.Equal(new NewsletterPreference(true, "pending_confirmation"),
+                await newsletterGet.Content.ReadFromJsonAsync<NewsletterPreference>(ct));
+            using var newsletterPut = await client.PutAsJsonAsync(root + "/newsletter", new { enabled = false }, ct);
+            Assert.Equal(HttpStatusCode.OK, newsletterPut.StatusCode);
+            Assert.Equal(new NewsletterPreference(false, "unsubscribed"),
+                await newsletterPut.Content.ReadFromJsonAsync<NewsletterPreference>(ct));
+            using var missingNewsletterValue = await client.PutAsJsonAsync(root + "/newsletter", new { }, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, missingNewsletterValue.StatusCode);
+            newsletter.Verify(x => x.GetAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
+            newsletter.Verify(x => x.SetAsync(userId, false, It.IsAny<CancellationToken>()), Times.Once);
+            newsletter.VerifyNoOtherCalls();
             using var inbox = await client.GetAsync(root, ct);
             Assert.Equal(HttpStatusCode.OK, inbox.StatusCode);
             store.Verify(x => x.GetInboxAsync(userId, null, 30, It.IsAny<CancellationToken>()), Times.Once);

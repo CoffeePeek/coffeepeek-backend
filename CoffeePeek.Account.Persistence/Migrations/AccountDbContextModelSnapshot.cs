@@ -511,6 +511,16 @@ namespace CoffeePeek.Account.Persistence.Migrations
                     b.Property<bool>("IsSoftDelete")
                         .HasColumnType("boolean");
 
+                    b.Property<bool?>("NewsletterOptIn")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("NewsletterPreferenceRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("NewsletterPreferenceUpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");

@@ -1,10 +1,12 @@
 using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Application.Common.Options;
+using CoffeePeek.Account.Application.Features.Newsletter;
 using CoffeePeek.Account.Domain.Entities.AccountDeletionRequestAggregate;
 using CoffeePeek.Account.Domain.Entities.PhotoMetadataAggregate;
 using CoffeePeek.Account.Domain.Entities.RoleAggregate;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Persistence.Configuration;
+using CoffeePeek.Account.Persistence.Newsletter;
 using CoffeePeek.Account.Persistence.PublicAddresses;
 using CoffeePeek.Account.Persistence.Profiles;
 using CoffeePeek.Account.Persistence.Repositories;
@@ -65,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<IRoasterContributionStore, RoasterContributionStore>();
         services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.IPushNotificationStore,
             CoffeePeek.Account.Persistence.Notifications.PushNotificationStore>();
+        services.AddScoped<INewsletterPreferenceStore, NewsletterPreferenceStore>();
         services.AddCacheModule();
 
         return services;

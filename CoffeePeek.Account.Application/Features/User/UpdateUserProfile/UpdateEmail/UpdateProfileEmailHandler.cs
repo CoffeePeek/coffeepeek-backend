@@ -20,9 +20,7 @@ public class UpdateEmailRequestHandler
         if (existingOwner is not null && existingOwner.Id != request.UserId)
             throw new DomainException("Email is already taken");
 
-        // UpdateEmail internally calls ResetEmailConfirmedFlow():
-        // sets EmailConfirmed=false and generates a new EmailConfirmationToken
-        user.Credentials.UpdateEmail(request.Email);
+        user.UpdateEmail(request.Email);
 
         await userRepository.Update(user, ct);
         await unitOfWork.SaveChangesAsync(ct);
