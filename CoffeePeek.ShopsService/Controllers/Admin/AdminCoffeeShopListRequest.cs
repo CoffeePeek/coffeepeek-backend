@@ -9,7 +9,6 @@ public sealed class AdminCoffeeShopListRequest : IValidatableObject
     [Range(1, 100)] public int PageSize { get; init; } = 20;
     [StringLength(100)] public string? Search { get; init; }
     [EnumDataType(typeof(CoffeeShopStatus))] public CoffeeShopStatus? Status { get; init; }
-    public bool? ImportedFromFile { get; init; }
     [Range(1, 4)] public int? CoffeeWave { get; init; }
     public Guid? CityId { get; init; }
     [EnumDataType(typeof(CoffeeFocusType))] public CoffeeFocusType? Type { get; init; }

@@ -1,5 +1,4 @@
 using CoffeePeek.Moderation.Application.Abstractions;
-using CoffeePeek.Moderation.Application.Features.Import.IngestImportFile;
 using CoffeePeek.Moderation.Domain.Aggregates;
 using CoffeePeek.Moderation.Infrastructure.Consumers;
 using CoffeeShop.Moderation.Persistence.Configuration;
@@ -19,9 +18,9 @@ public class ArchitectureBoundaryTests
     }
 
     [Fact]
-    public void Application_OwnsQueriesAndInputParsing_WithoutPersistenceDependency()
+    public void Application_OwnsQueries_WithoutPersistenceDependency()
     {
-        var application = typeof(ImportFileParser).Assembly;
+        var application = typeof(CoffeePeek.Moderation.Application.Features.Admin.Stats.GetAdminModerationStatsHandler).Assembly;
         Assert.Same(application, typeof(IQueryModerationShopRepository).Assembly);
         Assert.Same(application, typeof(IAdminModerationStatsQueryRepository).Assembly);
         application.GetReferencedAssemblies().Select(x => x.Name).Should().NotContain([

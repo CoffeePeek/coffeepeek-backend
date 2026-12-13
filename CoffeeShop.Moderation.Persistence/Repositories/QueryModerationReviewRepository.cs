@@ -47,7 +47,7 @@ public class QueryModerationReviewRepository(ModerationDbContext dbContext) : IQ
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = ImportCandidateTextSearch.ToILikeContainsPattern(search);
+            var term = ModerationTextSearch.ToILikeContainsPattern(search);
             query = query.Where(r =>
                 EF.Functions.ILike(r.Comment, term, "\\") ||
                 EF.Functions.ILike(r.UserName, term, "\\"));

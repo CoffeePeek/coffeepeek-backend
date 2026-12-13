@@ -31,7 +31,7 @@ public class ShopImportCandidateConfiguration : IEntityTypeConfiguration<ShopImp
 
         // Npgsql 10 maps List<string> + jsonb natively. Do not convert through string:
         // reading jsonb as System.String requires EnableDynamicJson and aborts the reader
-        // when it is missing (Gateway then returns 502 for GET /api/admin/import/candidates).
+        // when it is missing.
         entity.PrimitiveCollection(e => e.Signals)
             .HasColumnType("jsonb")
             .Metadata.SetValueComparer(StringListComparer());
