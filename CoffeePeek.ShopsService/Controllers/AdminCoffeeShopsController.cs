@@ -25,6 +25,19 @@ namespace CoffeePeek.ShopsService.Controllers;
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 public class AdminCoffeeShopsController(IMessageBus bus, IUserContext userContext) : ControllerBase
 {
+    [HttpPost]
+    [ProducesResponseType<Response<AdminPublishedShopDto>>(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateShop([FromBody] CreateAdminCoffeeShopRequest request, CancellationToken ct)
+    {
+        var command = new CreateAdminCoffeeShopCommand(request, userContext.GetUserIdOrThrow());
+        var response = await bus.InvokeAsync<Response<AdminPublishedShopDto>>(command, ct);
+        return response.IsSuccess && response.Data is { } shop
+            ? CreatedAtAction(nameof(GetShop), new { id = shop.Id }, response)
+            : ShopMutationResult(response);
+    }
+
     [HttpGet]
     [ProducesResponseType<Response<GetAdminCoffeeShopsResponse>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetShops(
