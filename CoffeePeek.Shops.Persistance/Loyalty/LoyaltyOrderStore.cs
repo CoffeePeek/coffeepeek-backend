@@ -13,7 +13,8 @@ public sealed partial class LoyaltyOrderStore(ShopsDbContext db, LoyaltyProgramS
     : ILoyaltyOrderStore
 {
     // Root-level cardAfter / rewardRulesByCycle are consumed by historical BE-04 projections.
-    private sealed record Snapshot(LoyaltyQuote Quote, Guid? GrantId, long AccessRevision, long MembershipRevision)
+    private sealed record Snapshot(LoyaltyQuote Quote, Guid? GrantId, long AccessRevision, long MembershipRevision,
+        CouponHold? Hold = null, bool PausedRedemption = false)
     {
         public LoyaltyCardAfterDto CardAfter => Quote.Plan.CardAfter;
         public Dictionary<int, Guid> RewardRulesByCycle => Quote.Plan.RewardRulesByCycle;
@@ -39,13 +40,14 @@ public sealed partial class LoyaltyOrderStore(ShopsDbContext db, LoyaltyProgramS
 
     private async Task<Snapshot> ReadSnapshot(LoyaltyOrder order, LoyaltyWorkPoint access, CancellationToken ct)
     {
-        if (order.ActorId == Guid.Empty || order.BusinessId != access.BusinessId || order.PointId != access.PointId ||
-            order.SelectedCouponId.HasValue) throw Missing();
+        if (order.ActorId == Guid.Empty || order.BusinessId != access.BusinessId || order.PointId != access.PointId) throw Missing();
         var payload = await db.Set<LoyaltyOrderSnapshot>()
             .Where(x => x.BusinessId == order.BusinessId && x.OrderId == order.Id)
             .Select(x => x.PayloadJson).SingleOrDefaultAsync(ct) ?? throw Missing();
         var snapshot = JsonSerializer.Deserialize<Snapshot>(payload, JsonSerializerOptions.Web);
-        if (snapshot?.Quote?.OrderId != order.Id) throw Missing();
+        if (snapshot?.Quote?.OrderId != order.Id || snapshot.Quote.PointId != order.PointId ||
+            snapshot.Hold?.CouponId != order.SelectedCouponId || snapshot.Quote.ExistingCoupon?.CouponId != order.SelectedCouponId ||
+            snapshot.Hold != null && snapshot.Quote.Plan.AppliedCycle != null) throw Missing();
         if (access.GrantId != snapshot.GrantId || access.AccessRevision != snapshot.AccessRevision)
             throw new ForbiddenException("The original work grant changed.", "WORK_ACCESS_REVOKED");
         return snapshot;

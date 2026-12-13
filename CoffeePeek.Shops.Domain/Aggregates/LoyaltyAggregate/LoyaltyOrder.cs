@@ -20,13 +20,14 @@ public sealed class LoyaltyOrder
 
     private LoyaltyOrder() { }
 
-    public LoyaltyOrder(Guid businessId, Guid clientOrderId, Guid membershipId, Guid pointId, Guid actorId, string fingerprint, DateTime expiresAtUtc, DateTime createdAtUtc)
+    public LoyaltyOrder(Guid businessId, Guid clientOrderId, Guid membershipId, Guid pointId, Guid actorId, string fingerprint, DateTime expiresAtUtc, DateTime createdAtUtc, Guid? selectedCouponId = null)
     {
         BusinessId = LoyaltyValidation.Id(businessId);
         ClientOrderId = LoyaltyValidation.Id(clientOrderId);
         MembershipId = LoyaltyValidation.Id(membershipId);
         PointId = LoyaltyValidation.Id(pointId);
         ActorId = LoyaltyValidation.Id(actorId);
+        SelectedCouponId = LoyaltyValidation.OptionalId(selectedCouponId);
         Fingerprint = LoyaltyValidation.Text(fingerprint, 64);
         ExpiresAtUtc = LoyaltyValidation.Utc(expiresAtUtc);
         CreatedAtUtc = LoyaltyValidation.Utc(createdAtUtc);

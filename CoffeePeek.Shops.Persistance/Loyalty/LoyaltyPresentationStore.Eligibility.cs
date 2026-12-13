@@ -43,7 +43,7 @@ public sealed partial class LoyaltyPresentationStore
         return coupon;
     }
 
-    private async Task<Guid[]> CouponPoints(LoyaltyMembership member, LoyaltyCoupon coupon, CancellationToken ct)
+    internal async Task<Guid[]> CouponPoints(LoyaltyMembership member, LoyaltyCoupon coupon, CancellationToken ct)
     {
         var business = member.BusinessId;
         if (coupon.CampaignId is { } campaign)

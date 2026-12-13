@@ -37,10 +37,10 @@ public sealed partial class LoyaltyOrderStore
         if (order.State is not (LoyaltyOrderState.Committed or LoyaltyOrderState.ReviewRequired))
         {
             var member = await LockCard(order.BusinessId, order.MembershipId, ct);
-            var active = await IsActive(member, ct);
+            var payable = paid && await IsPayable(order, member, snapshot, ct);
             var now = Now;
             var expired = order.ExpiresAtUtc <= now;
-            if (paid && (expired || order.State != LoyaltyOrderState.Reserved || !active || member.Revision != snapshot.MembershipRevision))
+            if (paid && (expired || order.State != LoyaltyOrderState.Reserved || !payable))
             {
                 db.Add(new LoyaltyReviewCase(order.BusinessId, order.Id, order.ActorId,
                     expired ? "QUOTE_EXPIRED" : "RULES_CHANGED", now));
@@ -48,7 +48,9 @@ public sealed partial class LoyaltyOrderStore
             }
             else if (paid)
             {
-                await Apply(order, member, snapshot.Quote, now, ct);
+                if (snapshot.Hold != null) await Redeem(order, snapshot.Hold, now, ct);
+                if (snapshot.Quote.Plan.NormalizedLines.Any(line => line.StampUnits > 0))
+                    await Apply(order, member, snapshot.Quote, now, ct);
                 await Transition(order, LoyaltyOrderState.Committed, ct);
             }
             else if (order.State == LoyaltyOrderState.Reserved)

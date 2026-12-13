@@ -14,8 +14,10 @@ public sealed partial class LoyaltyOrderStore
             input.Lines == null || input.Lines.Length > limits.MaxLines) throw Invalid();
         // Copy caller-owned arrays before the first await. Order is significant when a cycle changes rules.
         var lines = input.Lines.ToArray();
-        LoyaltyAccrualCalculator.Validate(lines, input.EarnedRewardLineId, limits);
+        LoyaltyAccrualCalculator.Validate(lines, input.EarnedRewardLineId, limits, input.ExistingCoupon);
         var hash = LoyaltyProgramStore.Hash(new { input.ClientOrderId, input.PointId, input.PresentationToken, lines, input.EarnedRewardLineId });
+        // Keep pre-existing accrual fingerprints stable. Bind both coupon identity and selected line for redemption.
+        if (input.ExistingCoupon != null) hash = LoyaltyProgramStore.Hash(new { basket = hash, input.ExistingCoupon });
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var access = await presentations.RequireWorkAsync(input.ActorId, input.PointId, ct);
         var business = access.BusinessId;
@@ -28,11 +30,11 @@ public sealed partial class LoyaltyOrderStore
             if (prior.ActorId != input.ActorId || prior.Fingerprint != hash) throw Conflict();
             var existing = await ReadSnapshot(prior, access, ct);
             var held = await LockCard(business, prior.MembershipId, ct);
-            var active = await IsActive(held, ct);
+            var payable = await IsPayable(prior, held, existing, ct);
             var replayTime = Now;
             if (prior.State != LoyaltyOrderState.Reserved || prior.ExpiresAtUtc <= replayTime)
                 throw new ConflictException("Read the order outcome.", "QUOTE_EXPIRED");
-            if (held.Revision != existing.MembershipRevision || !active)
+            if (!payable)
                 throw new ConflictException("Order no longer payable.", "RULES_CHANGED");
             var result = existing.Quote with { ServerTime = replayTime };
             if (replay == null) await SaveReceipt(prior, input.RequestId, "Quote", hash, result, ct);
@@ -44,16 +46,22 @@ public sealed partial class LoyaltyOrderStore
         var scoped = await presentations.InspectForQuoteAsync(scan, ct);
         var member = await LockCard(business, scoped.MembershipId, ct);
         await drinks.RequireActiveAsync(lines.Select(x => x.DrinkDefinitionId).Distinct().ToArray(), ct);
-        var plan = LoyaltyAccrualCalculator.Calculate(scoped, lines, input.EarnedRewardLineId, limits);
+        var plan = LoyaltyAccrualCalculator.Calculate(scoped, lines, input.EarnedRewardLineId, limits, input.ExistingCoupon);
+        var hold = input.ExistingCoupon is { } selected ? await LockCoupon(member, selected.CouponId, input.PointId, ct) : null;
+        var paused = hold != null && !await IsActive(member, ct);
         var now = Now;
+        var deadline = now.AddMinutes(5);
+        // The reservation must never extend the original benefit's lifetime.
+        if (hold != null && hold.ExpiresAt < deadline) deadline = hold.ExpiresAt;
+        if (deadline <= now) throw Unavailable();
         await db.Set<LoyaltyOrder>().Where(x => x.BusinessId == business && x.MembershipId == member.Id &&
             x.State == LoyaltyOrderState.Reserved && x.ExpiresAtUtc <= now).ExecuteUpdateAsync(set => set
                 .SetProperty(x => x.State, LoyaltyOrderState.Expired).SetProperty(x => x.Revision, x => x.Revision + 1), ct);
         var order = new LoyaltyOrder(business, input.ClientOrderId, member.Id, input.PointId, input.ActorId,
-            hash, now.AddMinutes(5), now);
+            hash, deadline, now, hold?.CouponId);
         var quote = new LoyaltyQuote(order.Id, Guid.NewGuid(), order.QuoteRevision, input.PointId, now, order.ExpiresAtUtc,
-            now, scoped.NextRule is { } next ? [scoped.Rule, next] : [scoped.Rule], plan);
-        var snapshot = new Snapshot(quote, access.GrantId, access.AccessRevision, member.Revision);
+            now, scoped.NextRule is { } next ? [scoped.Rule, next] : [scoped.Rule], plan, input.ExistingCoupon);
+        var snapshot = new Snapshot(quote, access.GrantId, access.AccessRevision, member.Revision, hold, paused);
         db.Add(order);
         db.Add(new LoyaltyOrderSnapshot(business, order.Id, JsonSerializer.Serialize(snapshot, JsonSerializerOptions.Web)));
         await SaveReceipt(order, input.RequestId, "Quote", hash, quote, ct);
