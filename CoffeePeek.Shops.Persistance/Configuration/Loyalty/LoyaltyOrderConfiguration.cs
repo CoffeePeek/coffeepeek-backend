@@ -11,6 +11,7 @@ public sealed class LoyaltyOrderConfiguration : IEntityTypeConfiguration<Loyalty
     {
         entity.ToTable("LoyaltyOrders", table => table.HasCheckConstraint("CK_LoyaltyOrders_Values", "\"ExpiresAtUtc\" > \"CreatedAtUtc\" AND \"QuoteRevision\" > 0 AND \"State\" BETWEEN 0 AND 4"));
         entity.HasKey(x => new { x.BusinessId, x.Id });
+        entity.HasIndex(x => x.Id).IsUnique();
         entity.Property(x => x.Fingerprint).HasMaxLength(64).IsRequired();
         entity.Property(x => x.Revision).IsConcurrencyToken();
         entity.HasOne<LoyaltyMembership>().WithMany().HasForeignKey(x => new { x.BusinessId, x.MembershipId }).HasPrincipalKey(x => new { x.BusinessId, x.Id }).OnDelete(DeleteBehavior.Restrict);

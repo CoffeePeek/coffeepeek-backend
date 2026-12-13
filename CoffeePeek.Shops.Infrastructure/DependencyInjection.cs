@@ -108,6 +108,7 @@ public static class DependencyInjection
         services.AddDataProtection();
         services.AddSingleton<CoffeePeek.Shops.Application.Features.Loyalty.ILoyaltyPageCodec, CoffeePeek.Shops.Infrastructure.Loyalty.LoyaltyPageCodec>();
         services.AddSingleton<CoffeePeek.Shops.Application.Features.Loyalty.ILoyaltyInvitationTokens, CoffeePeek.Shops.Infrastructure.Loyalty.LoyaltyInvitationTokens>();
+        services.AddSingleton<CoffeePeek.Shops.Application.Features.Loyalty.ILoyaltyPresentationTokens, CoffeePeek.Shops.Infrastructure.Loyalty.LoyaltyPresentationTokens>();
         services.AddScoped<CoffeePeek.Shared.Auth.PublicAddressHttpClient>();
         services.AddScoped<IProfileAddressLookup, AccountProfileAddressLookup>();
         services.AddScoped<IAuthorVisibilityLookup, AccountAuthorVisibilityLookup>();

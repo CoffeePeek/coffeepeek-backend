@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CoffeePeek.Shops.Persistance.Loyalty;
 public sealed partial class LoyaltyProgramStore
 {
-    private async Task<LoyaltyRuleDto> RuleDto(Guid business, Guid id, CancellationToken ct)
+    internal async Task<LoyaltyRuleDto> RuleDto(Guid business, Guid id, CancellationToken ct)
     {
         var rule = await db.Set<LoyaltyRuleVersion>().AsNoTracking().SingleAsync(x => x.BusinessId == business && x.Id == id, ct);
         var points = await db.Set<LoyaltyRulePoint>().Where(x => x.BusinessId == business && x.RuleVersionId == id).Select(x => x.PointId).OrderBy(x => x).ToArrayAsync(ct);
@@ -31,11 +31,11 @@ public sealed partial class LoyaltyProgramStore
         return new(member.Id, member.BusinessId, member.ProgramId, program.Name, program.Status, member.Progress, rule, next,
             program.Status == LoyaltyProgramStatus.Active && (await ValidPoints(member.BusinessId, rule.PointIds, ct)).Length == rule.PointIds.Length && rule.PointIds.Length > 0);
     }
-    private async Task<LoyaltyPoint[]> ValidPoints(Guid businessId, Guid[] pointIds, CancellationToken ct)
+    internal async Task<LoyaltyPoint[]> ValidPoints(Guid businessId, Guid[] pointIds, CancellationToken ct, bool locked = false)
     {
         var business = await db.Set<LoyaltyBusiness>().AsNoTracking().SingleAsync(x => x.Id == businessId, ct);
         var points = await db.Set<LoyaltyPoint>().AsNoTracking().Where(x => x.BusinessId == businessId && pointIds.Contains(x.Id) && x.IsActive).ToArrayAsync(ct);
-        var bindings = await shops.ReadAsync(business.OwnerUserId, points.Select(x => x.ShopId).ToArray(), false, ct);
+        var bindings = await shops.ReadAsync(business.OwnerUserId, points.Select(x => x.ShopId).ToArray(), locked, ct);
         return points.Where(p => bindings.Any(s => s.ShopId == p.ShopId && s.OwnershipRevision == p.OwnerBindingRevision)).ToArray();
     }
 }

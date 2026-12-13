@@ -1,5 +1,9 @@
 # ShopsService: карта владения данными и контрактов (P03)
 
+BE-04 добавляет под владельцем Loyalty `LoyaltyPresentations`. Выдача и
+привязка QR меняют только данные Loyalty; проверка и просмотр результата ничего
+не начисляют и не списывают. [Границы QR и проверок](loyalty-presentations.md).
+
 BE-03 добавляет под владельцем Loyalty `LoyaltyProgramDrafts`, `LoyaltyRulePoints`
 и `LoyaltyCampaignPoints`. Menus-owned `LoyaltyDrinkEligibility` проверяет и
 блокирует definitions для публикации; Shops-owned `LoyaltyShopDirectory` возвращает

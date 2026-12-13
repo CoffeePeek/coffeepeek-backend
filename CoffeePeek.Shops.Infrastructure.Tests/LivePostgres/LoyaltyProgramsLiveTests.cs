@@ -17,7 +17,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 namespace CoffeePeek.Shops.Infrastructure.Tests.LivePostgres;
 [Trait("Category", LivePostgresServer.Category)]
-public sealed class LoyaltyProgramsLiveTests : IClassFixture<ShopsLiveDatabase>
+public sealed partial class LoyaltyProgramsLiveTests : IClassFixture<ShopsLiveDatabase>
 {
     private readonly ShopsLiveDatabase fixture;
     private readonly ILoyaltyPageCodec pages = new LoyaltyPageCodec(new EphemeralDataProtectionProvider());
@@ -166,7 +166,7 @@ public sealed class LoyaltyProgramsLiveTests : IClassFixture<ShopsLiveDatabase>
     {
         var setup = await Setup(false); await using var db = fixture.Context(false);
         Assert.False(db.Database.HasPendingModelChanges());
-        var current = (await db.Database.GetAppliedMigrationsAsync(Ct)).Last();
+        const string current = "20261212150518_AddLoyaltyPrograms";
         var script = db.GetService<IMigrator>().GenerateScript(current, "20261212144159_AddLoyaltyStaffAccess", MigrationsSqlGenerationOptions.NoTransactions);
         var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(script, Ct));
         Assert.Contains("Loyalty program data exists", ex.MessageText);

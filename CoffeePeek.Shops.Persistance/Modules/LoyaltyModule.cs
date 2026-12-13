@@ -18,6 +18,9 @@ public static class LoyaltyModule
         services.AddScoped<LoyaltyProgramStore>();
         services.AddScoped<ILoyaltyProgramWriter>(sp => sp.GetRequiredService<LoyaltyProgramStore>());
         services.AddScoped<ILoyaltyProgramReader>(sp => sp.GetRequiredService<LoyaltyProgramStore>());
+        services.AddScoped<LoyaltyPresentationStore>();
+        services.AddScoped<ILoyaltyPresentationStore>(sp => sp.GetRequiredService<LoyaltyPresentationStore>());
+        services.AddScoped<ILoyaltyPresentationBinding>(sp => sp.GetRequiredService<LoyaltyPresentationStore>());
         return services;
     }
 }

@@ -37,7 +37,7 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
         if (row.Fingerprint != hash) throw new ConflictException("Request id was reused.", "IDEMPOTENCY_CONFLICT");
         return JsonSerializer.Deserialize<T>(row.ResponseJson, Json)!;
     }
-    private async Task<LoyaltyBusiness> BusinessAsync(Guid id, CancellationToken ct) =>
+    internal async Task<LoyaltyBusiness> BusinessAsync(Guid id, CancellationToken ct) =>
         await db.Set<LoyaltyBusiness>().FromSqlInterpolated($"SELECT * FROM \"LoyaltyBusinesses\" WHERE \"Id\" = {id} FOR UPDATE")
             .AsNoTracking().SingleOrDefaultAsync(ct) ?? throw Missing();
     private async Task<LoyaltyBusiness> OwnerAsync(Guid actor, Guid id, CancellationToken ct)
