@@ -44,9 +44,9 @@ public sealed class ShopShelfHttpTests
         await app.StartAsync(ct);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         const string path = "/api/ShopChangeRequests";
-        Task<HttpResponseMessage> Submit(object section) => client.PostAsJsonAsync(path, new
+        Task<HttpResponseMessage> Submit(object section, string shop = "corner") => client.PostAsJsonAsync(path, new
         {
-            shop = "corner", section,
+            shop, section,
             payload = new { coffeeShelf = new { shelfVersion = new string('a', 64),
                 items = new[] { new { coffeeSlug = "guji", weightGrams = 250, isAvailable = true } } } }
         }, ct);
@@ -55,6 +55,10 @@ public sealed class ShopShelfHttpTests
         client.DefaultRequestHeaders.Add(GatewayHeaderConsts.XGatewayAuth, key);
         client.DefaultRequestHeaders.Add(GatewayHeaderConsts.XUserId, actor.ToString());
         client.DefaultRequestHeaders.Add(GatewayHeaderConsts.XUserRole, RoleConsts.User);
+        lookup.RejectLookup = true;
+        using (var unavailable = await Submit("CoffeeShelf"))
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+        lookup.RejectLookup = false;
         foreach (var failure in new[] { 404, 409, 400, 503 })
         {
             lookup.Status = failure;
@@ -65,7 +69,7 @@ public sealed class ShopShelfHttpTests
         lookup.Status = 204;
         foreach (object section in new object[] { "CoffeeShelf", 8 })
         {
-            using var created = await Submit(section);
+            using var created = await Submit(section, section is int ? "CoRnEr" : "corner");
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
             using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
             var data = json.RootElement.GetProperty("data");
@@ -89,6 +93,7 @@ public sealed class ShopShelfHttpTests
     {
         private readonly PublicAddressMetadata shop = new(Guid.NewGuid(), "corner", "/shops/corner", 1);
         public int Status { get; set; }
+        public bool RejectLookup { get; set; }
         public Task<int> ValidateAsync(Guid shopId, string slug, ShopCoffeeShelfChange change, CancellationToken ct)
         {
             Assert.Equal(shop.EntityId, shopId);
@@ -96,7 +101,9 @@ public sealed class ShopShelfHttpTests
             return Task.FromResult(Status);
         }
         public Task<PublicAddressMetadata?> ResolveAsync(string kind, string slug, CancellationToken ct) =>
-            Task.FromResult<PublicAddressMetadata?>(shop);
+            RejectLookup
+                ? Task.FromException<PublicAddressMetadata?>(new Polly.CircuitBreaker.BrokenCircuitException())
+                : Task.FromResult<PublicAddressMetadata?>(shop);
         public Task<Guid[]> ResolveIdsAsync(string kind, string[] slugs, CancellationToken ct) => throw new NotSupportedException();
         public Task<PublicAddressMetadata[]> GetByIdsAsync(string kind, Guid[] ids, CancellationToken ct) =>
             Task.FromResult<PublicAddressMetadata[]>(kind == "shops" ? [shop] : []);
