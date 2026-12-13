@@ -4,6 +4,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using System.Security.Cryptography;
+using System.Text.Json;
+using CoffeePeek.Account.Infrastructure.Newsletter;
 using CoffeePeek.Account.Application.Features.Newsletter;
 using CoffeePeek.Account.Application.Features.Notifications;
 using CoffeePeek.Account.Domain.Entities.Notifications;
@@ -50,6 +53,14 @@ public sealed class NotificationsGatewayTests
         backendBuilder.Services.AddAuthorizationBuilder().AddPolicy("Admin", p => p.RequireRole("Admin"));
         backendBuilder.Services.AddSingleton(store.Object);
         backendBuilder.Services.AddSingleton(newsletter.Object);
+        var sync = new Mock<INewsletterSync>(MockBehavior.Strict);
+        backendBuilder.Services.AddSingleton(sync.Object);
+        var signingKey = RandomNumberGenerator.GetBytes(32);
+        backendBuilder.Services.Configure<NewsletterOptions>(o =>
+        {
+            o.Enabled = true;
+            o.WebhookSecret = "whsec_" + Convert.ToBase64String(signingKey);
+        });
         backendBuilder.Services.AddSingleton(cities.Object);
         backendBuilder.Services.AddScoped<INotificationCityPreferences, NotificationCityPreferences>();
         backendBuilder.Services.AddProblemDetails();
@@ -85,6 +96,7 @@ public sealed class NotificationsGatewayTests
         try
         {
             using var client = new HttpClient { BaseAddress = new Uri(gateway.Urls.Single()) };
+            await CheckNewsletterWebhookAsync(client, sync, signingKey, ct);
             const string root = "/api/v1/me/notifications";
             using var anonymousNewsletter = await client.GetAsync(root + "/newsletter", ct);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymousNewsletter.StatusCode);
@@ -200,6 +212,36 @@ public sealed class NotificationsGatewayTests
                 && n.CreatedByUserId == userId && n.Category == PushNotificationCategory.Custom), It.IsAny<CancellationToken>()), Times.Once);
         }
         finally { await gateway.StopAsync(ct); await backend.StopAsync(ct); }
+    }
+
+    private static async Task CheckNewsletterWebhookAsync(HttpClient client, Mock<INewsletterSync> sync,
+        byte[] key, CancellationToken ct)
+    {
+        const string endpoint = "/api/v1/webhooks/resend/newsletter";
+        const string address = "notice@example.invalid";
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        sync.Setup(s => s.SuppressAsync(id, address, now, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        async Task<HttpStatusCode> Post(bool muted, int age, bool tamper)
+        {
+            var json = JsonSerializer.Serialize(new { type = "contact.updated", created_at = now,
+                data = new { id, email = address, unsubscribed = muted } });
+            var ts = now.AddSeconds(-age).ToUnixTimeSeconds().ToString();
+            var signature = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes($"msg_test.{ts}.{json}"));
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+            request.Headers.Add("svix-id", "msg_test");
+            request.Headers.Add("svix-timestamp", ts);
+            request.Headers.Add("svix-signature", "v1,obsolete v1," + Convert.ToBase64String(signature));
+            request.Content = new StringContent(tamper ? json + " " : json, Encoding.UTF8, "application/json");
+            using var result = await client.SendAsync(request, ct);
+            return result.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.Unauthorized, await Post(true, 301, false));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Post(true, -600, false));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Post(true, 0, true));
+        Assert.Equal(HttpStatusCode.NoContent, await Post(false, 0, false));
+        Assert.Equal(HttpStatusCode.NoContent, await Post(true, 0, false));
+        sync.Verify(s => s.SuppressAsync(id, address, now, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private static WebApplicationBuilder Host()

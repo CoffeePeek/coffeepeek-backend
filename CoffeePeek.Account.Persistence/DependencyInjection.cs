@@ -68,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.IPushNotificationStore,
             CoffeePeek.Account.Persistence.Notifications.PushNotificationStore>();
         services.AddScoped<INewsletterPreferenceStore, NewsletterPreferenceStore>();
+        services.AddScoped<INewsletterSync, NewsletterSync>();
         services.AddCacheModule();
 
         return services;

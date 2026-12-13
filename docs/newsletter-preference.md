@@ -27,10 +27,47 @@ opt-out survives. Pending agreement can become active when the same address
 is confirmed. Missing, blocked and deleted accounts cannot use these routes.
 Existing account erasure removes the associated preference with the user row.
 
-**No Resend traffic in this slice.** `subscribed` means a valid app-side
-decision on a verified address only; do not assume provider membership or
-delivery. The subsequent Resend slice should be disabled by default behind an
-operator kill switch, use a dedicated segment, and add tests for account/email
-change, provider opt-out, signed/idempotent webhook, out-of-order work and
-retries, and account erasure. A queued retry must not undo newer opt-out.
-Do not import existing user addresses as newsletter contacts.
+**Provider synchronization is off by default.** `subscribed` means a valid
+app-side decision on a verified address only; do not assume immediate
+provider membership or delivery. Nothing in this feature sends a broadcast.
+
+## Optional Resend adapter
+
+Use **only** a new, empty, dedicated segment owned exclusively by this
+worker. Never target all contacts. Do not populate it via CSV or another
+writer; the worker reconciles only tracked memberships, not an arbitrary
+segment. Use a separate test workspace before enabling anything live.
+
+* Apply Account migrations, including NewsletterMembership. Supply
+  `Newsletter__ApiKey`, `Newsletter__SegmentId` and `Newsletter__WebhookSecret`
+  through secret configuration. No fallback to the transactional mail key.
+  Set `Newsletter__Enabled=true` only after review. Stop broadcasts before
+  switching it off: that stops reconciliation and webhook intake too.
+* Configure Resend to POST `contact.updated` and `contact.deleted` to
+  `/api/v1/webhooks/resend/newsletter` at the gateway. The endpoint is
+  independent of user sessions. Svix HMAC over the original bytes and
+  a five-minute timestamp window are required. Only matching contact ID,
+  email, decision revision and a non-stale event can revoke a subscription.
+  A duplicate cannot reapply the same revision. Provider opt-in is ignored.
+* A single PostgreSQL advisory lock serializes worker steps across replicas.
+  The worker re-reads current consent and address before create or add.
+  It records the contact ID before attempting membership and stores no
+  address or profile copy. Failures back off; lost eligibility preempts an
+  add retry. Unconfirmed, blocked, deleted, changed and obsolete rows leave
+  the segment. Local opt-out removes only that membership: **never** delete
+  the global contact or reset a provider suppression. Explicit local re-opt-in
+  still cannot override a global provider opt-out. Rechecks run daily to
+  detect missed global opt-outs.
+* DELETE repeats after 15 minutes even after success/404, keeping the IDs and
+  delaying reuse to compensate for a late POST. This is a bounded safeguard,
+  not atomicity across systems. A provider write may already be in flight
+  during deletion. A global contact created immediately before revocation
+  may remain outside the segment; global erasure requires separate ownership
+  checks. Before any real campaign verify the dedicated segment against
+  current consent, resolve outstanding removals/retries and test delayed
+  writes, webhook delivery, duplicate membership responses and suppression
+  semantics with synthetic contacts. Do not send while inconsistent.
+
+References: [Contacts](https://resend.com/docs/api-reference/contacts/get-contact),
+[segment membership](https://resend.com/docs/api-reference/contacts/add-contact-to-segment),
+[webhook signatures](https://docs.svix.com/receiving/verifying-payloads/how-manual).
