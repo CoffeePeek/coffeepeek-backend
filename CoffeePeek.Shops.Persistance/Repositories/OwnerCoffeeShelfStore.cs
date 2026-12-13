@@ -10,8 +10,13 @@ namespace CoffeePeek.Shops.Persistance.Repositories;
 public sealed class OwnerCoffeeShelfStore(ShopsDbContext db) : IOwnerCoffeeShelfStore
 {
     public Task<OwnerCoffeeShelfDto?> ReadAsync(Guid shopId, Guid ownerId, CancellationToken ct) =>
-        db.Shops.AsNoTracking().AsSingleQuery()
-            .Where(s => s.Id == shopId && s.OwnerUserId == ownerId)
+        ReadShelfAsync(db.Shops.Where(s => s.Id == shopId && s.OwnerUserId == ownerId), ct);
+
+    public Task<OwnerCoffeeShelfDto?> ReadForAdminAsync(Guid shopId, CancellationToken ct) =>
+        ReadShelfAsync(db.Shops.Where(s => s.Id == shopId), ct);
+
+    private Task<OwnerCoffeeShelfDto?> ReadShelfAsync(IQueryable<CoffeeShop> shops, CancellationToken ct) =>
+        shops.AsNoTracking().AsSingleQuery()
             .Select(s => new OwnerCoffeeShelfDto(s.ProfileRevision,
                 (from item in db.ShopCoffeeShelfItems
                  join coffee in db.CoffeeProducts on item.CoffeeProductId equals coffee.Id
@@ -22,6 +27,14 @@ public sealed class OwnerCoffeeShelfStore(ShopsDbContext db) : IOwnerCoffeeShelf
                  select new OwnerCoffeeShelfItemDto(coffee.PublicSlug!, coffee.Name, item.WeightGrams, item.IsAvailable))
                 .ToArray()))
             .SingleOrDefaultAsync(ct);
+
+    public Task<CoffeeShop?> LockShopAsync(Guid shopId, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Replacing a shop shelf requires a transaction.");
+        return db.Shops.FromSql($"""SELECT * FROM "Shops" WHERE "Id" = {shopId} FOR UPDATE""")
+            .SingleOrDefaultAsync(ct);
+    }
 
     public Task<CoffeeShop?> LockOwnedShopAsync(Guid shopId, Guid ownerId, CancellationToken ct)
     {

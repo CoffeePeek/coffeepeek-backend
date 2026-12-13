@@ -1,6 +1,7 @@
 using System.Net;
 using CoffeePeek.Contract.Dtos.CoffeeShop;
 using CoffeePeek.Shared.Auth;
+using CoffeePeek.Shared.Auth.Constants;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shared.Kernel.Response;
 using CoffeePeek.Shops.Application.Features.Owner.CoffeeShelf;
@@ -31,14 +32,42 @@ public sealed class OwnerCoffeeShelfController(IMessageBus bus, IUserContext use
         return response.IsSuccess ? Ok(response) : NotFound(response);
     }
 
+    [HttpGet("~/api/admin/shops/{id:guid}/coffee-shelf")]
+    [Authorize(Policy = RoleConsts.Admin)]
+    [Tags("Admin")]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetForAdmin(Guid id, CancellationToken ct)
+    {
+        var query = new GetAdminCoffeeShelfQuery(id, userContext.GetUserIdOrThrow());
+        var response = await bus.InvokeAsync<Response<OwnerCoffeeShelfDto>>(query, ct);
+        return response.IsSuccess ? Ok(response) : StatusCode(response.StatusCode ?? 404, response);
+    }
+
+    [HttpPut("~/api/admin/shops/{id:guid}/coffee-shelf")]
+    [Authorize(Policy = RoleConsts.Admin)]
+    [Tags("Admin")]
+    [RequestSizeLimit(64 * 1024)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
+    public Task<IActionResult> ReplaceForAdmin(Guid id, [FromBody] ReplaceOwnerCoffeeShelfRequest request,
+        CancellationToken ct, [FromHeader(Name = "If-Match")] string? ifMatch = null) =>
+        ReplaceAsync(ifMatch, revision => new ReplaceAdminCoffeeShelfCommand(
+            id, userContext.GetUserIdOrThrow(), revision, request.Items), ct);
+
     /// <summary>Replace all packs using If-Match with the revision from GET. An empty list clears the shelf.</summary>
     [HttpPut]
     [RequestSizeLimit(64 * 1024)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
-    public async Task<IActionResult> Replace(Guid id, [FromBody] ReplaceOwnerCoffeeShelfRequest request,
-        CancellationToken ct, [FromHeader(Name = "If-Match")] string? ifMatch = null)
+    public Task<IActionResult> Replace(Guid id, [FromBody] ReplaceOwnerCoffeeShelfRequest request,
+        CancellationToken ct, [FromHeader(Name = "If-Match")] string? ifMatch = null) =>
+        ReplaceAsync(ifMatch, revision => new ReplaceOwnerCoffeeShelfCommand(
+            id, userContext.GetUserIdOrThrow(), revision, request.Items), ct);
+
+    private async Task<IActionResult> ReplaceAsync(string? ifMatch, Func<long, object> createCommand, CancellationToken ct)
     {
         if (ifMatch is null)
             return StatusCode(StatusCodes.Status428PreconditionRequired,
@@ -47,7 +76,7 @@ public sealed class OwnerCoffeeShelfController(IMessageBus bus, IUserContext use
             return BadRequest(Response<OwnerCoffeeShelfDto>.Error(HttpStatusCode.BadRequest,
                 "If-Match must contain one nonnegative profile revision."));
 
-        var command = new ReplaceOwnerCoffeeShelfCommand(id, userContext.GetUserIdOrThrow(), revision.Value, request.Items);
+        var command = createCommand(revision.Value);
         try
         {
             var response = await bus.InvokeAsync<Response<OwnerCoffeeShelfDto>>(command, ct);

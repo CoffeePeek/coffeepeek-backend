@@ -173,6 +173,40 @@ public sealed class OwnerCoffeeShelfLiveTests : IClassFixture<ShopsLiveDatabase>
     }
 
     [Fact]
+    public async Task AdminAndOwnerShareRevisionAndOnlyOneConcurrentWriteWins()
+    {
+        var (shop, branch, _) = await SeedAsync();
+        var admin = Guid.NewGuid();
+        var pack = new ShopCoffeeShelfSelection(slug, 250, true);
+        async Task<Response<OwnerCoffeeShelfDto>> AdminWriteAsync(Guid id, long revision, ShopCoffeeShelfSelection[] items)
+        {
+            await using var db = fixture.Context(false);
+            await using var tx = await db.Database.BeginTransactionAsync(Ct);
+            var result = await AdminCoffeeShelfHandler.Handle(new ReplaceAdminCoffeeShelfCommand(id, admin, revision, items),
+                new OwnerCoffeeShelfStore(db), Mock.Of<IMessageBus>(), Ct);
+            await db.SaveChangesAsync(Ct);
+            await tx.CommitAsync(Ct);
+            return result;
+        }
+
+        Assert.Equal(404, (await AdminWriteAsync(Guid.NewGuid(), 0, [pack])).StatusCode);
+        Assert.Equal(400, (await AdminWriteAsync(shop, 0, [pack with { WeightGrams = 42 }])).StatusCode);
+        var results = await Task.WhenAll(AdminWriteAsync(shop, 0, [pack]),
+            WriteAsync(new(shop, owner, 0, [pack with { WeightGrams = 500 }])));
+        var success = Assert.Single(results, x => x.IsSuccess);
+        Assert.Equal(409, Assert.Single(results, x => !x.IsSuccess).StatusCode);
+        await using var reader = fixture.Context(false);
+        var adminView = await new OwnerCoffeeShelfStore(reader).ReadForAdminAsync(shop, Ct);
+        Assert.Equal(1, adminView!.Revision);
+        Assert.Equal(success.Data!.Items, adminView.Items);
+        Assert.Equal(adminView.Items, (await ReadAsync(shop))!.Items);
+        Assert.True((await AdminWriteAsync(shop, 1, [])).IsSuccess);
+        Assert.Equal(409, (await WriteAsync(new(shop, owner, 1, [pack]))).StatusCode);
+        Assert.Empty((await ReadAsync(shop))!.Items);
+        Assert.Empty((await ReadAsync(branch))!.Items);
+    }
+
+    [Fact]
     public async Task OnlyCurrentOwnerMayReadOrReplace()
     {
         var (shop, _, _) = await SeedAsync();
