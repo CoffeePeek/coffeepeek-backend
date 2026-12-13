@@ -26,6 +26,10 @@ public static class UpdateShopChangeRequestHandler
         var request = await repository.GetByIdAsync(command.RequestId, ct);
         if (request is null) return Response<ShopChangeRequestDto>.Error(HttpStatusCode.NotFound, "Change request not found.");
 
+        if (request.Section == DomainSection.CoffeeShelf || command.Section == ShopChangeSection.CoffeeShelf)
+            return Response<ShopChangeRequestDto>.Error(HttpStatusCode.Conflict,
+                "Shelf suggestions are immutable. Reject the old suggestion and submit a new one.");
+
         string json;
         try { json = ShopChangeRequestPayload.Serialize(command.Section, command.Payload); }
         catch (ArgumentException ex) { return Response<ShopChangeRequestDto>.Error(HttpStatusCode.BadRequest, ex.Message); }
