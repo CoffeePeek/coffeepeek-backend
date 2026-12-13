@@ -81,14 +81,17 @@ public class ShopChangeRequestsController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
+        var actorId = userContext.GetUserIdOrThrow();
+        var canModerate = userContext.HasAnyRole(RoleConsts.Moderator, RoleConsts.Admin);
         var response = WithPhotoUrls(await bus.InvokeAsync<Response<ShopChangeRequestDto>>(
-            new GetShopChangeRequestQuery(
-                id,
-                userContext.GetUserIdOrThrow(),
-                userContext.HasAnyRole(RoleConsts.Moderator, RoleConsts.Admin)), ct));
+            new GetShopChangeRequestQuery(id, actorId, canModerate), ct));
         if (response is not { IsSuccess: true, Data: not null }) return NotFound(response);
-        return userContext.HasAnyRole(RoleConsts.Moderator, RoleConsts.Admin) ? Ok(response)
-            : Ok(Response<PublicShopChangeRequestDto>.Success((await discovery.ChangesAsync([response.Data], ct))[0]));
+        if (!canModerate)
+            return Ok(Response<PublicShopChangeRequestDto>.Success((await discovery.ChangesAsync([response.Data], ct))[0]));
+
+        if (response.Data.SubmittedByUserId != actorId) return Ok(response);
+        var shop = await discovery.TryGetShopAddressAsync(response.Data.ShopId, ct);
+        return Ok(Response<ShopChangeRequestDto>.Success(response.Data with { Shop = shop }, response.Message));
     }
 
     [HttpPut("{id:guid}")]

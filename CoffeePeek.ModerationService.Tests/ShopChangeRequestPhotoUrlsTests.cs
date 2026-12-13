@@ -1,3 +1,6 @@
+using CoffeePeek.Contract.Dtos.PublicAddresses;
+using CoffeePeek.Moderation.Application.Abstractions;
+using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Contract.Dtos;
 using CoffeePeek.Contract.Dtos.CoffeeShop;
 using CoffeePeek.Contract.Dtos.Menu;
@@ -129,19 +132,79 @@ public class ShopChangeRequestPhotoUrlsTests
         controller.Response.Headers["X-Total-Count"].ToString().Should().Be("4");
     }
 
-    private static ShopChangeRequestsController Controller(object response)
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Moderator")]
+    public async Task GetById_MyModeratedEditIncludesCanonicalShopAndPreservesInternalFields(string role)
+    {
+        var request = Request(ShopChangeSection.Photos, new(Photos: new([], [])));
+        var controller = Controller(Response<ShopChangeRequestDto>.Success(request), request.SubmittedByUserId,
+            new ShopLookup(request.ShopId), role);
+
+        var result = await controller.GetById(request.Id, TestContext.Current.CancellationToken);
+
+        var response = ((OkObjectResult)result).Value.Should().BeOfType<Response<ShopChangeRequestDto>>().Subject;
+        response.Data.Should().BeEquivalentTo(request with { Shop = new("test-shop", "/shops/test-shop", 3) });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetById_MissingOrUnavailableAddressStillReturnsOwnModeratorDetail(bool unavailable)
+    {
+        var request = Request(ShopChangeSection.Description, new(Description: "Updated"));
+        var controller = Controller(Response<ShopChangeRequestDto>.Success(request), request.SubmittedByUserId,
+            new ShopLookup(Guid.NewGuid(), unavailable));
+
+        var result = await controller.GetById(request.Id, TestContext.Current.CancellationToken);
+
+        var response = ((OkObjectResult)result).Value.Should().BeOfType<Response<ShopChangeRequestDto>>().Subject;
+        response.Data.Should().BeEquivalentTo(request);
+    }
+
+    [Fact]
+    public async Task GetById_RegularAuthorStillGetsOnlyThePublicContract()
+    {
+        var request = Request(ShopChangeSection.Description, new(Description: "Updated"));
+        var controller = Controller(Response<ShopChangeRequestDto>.Success(request), request.SubmittedByUserId,
+            new ShopLookup(request.ShopId), "User");
+
+        var result = await controller.GetById(request.Id, TestContext.Current.CancellationToken);
+
+        var response = ((OkObjectResult)result).Value.Should().BeOfType<Response<PublicShopChangeRequestDto>>().Subject;
+        response.Data.Shop!.Slug.Should().Be("test-shop");
+    }
+
+    private sealed class ShopLookup(Guid shopId, bool unavailable = false) : IPublicAddressLookup
+    {
+        public Task<PublicAddressMetadata[]> GetByIdsAsync(string kind, Guid[] ids, CancellationToken ct)
+        {
+            if (unavailable) throw new ServiceUnavailableException("Test unavailable");
+            return Task.FromResult<PublicAddressMetadata[]>(kind == "shops" && ids.SequenceEqual([shopId])
+                ? [new(shopId, "test-shop", "/shops/test-shop", 3)] : []);
+        }
+
+        public Task<PublicAddressMetadata?> ResolveAsync(string kind, string slug, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<Guid[]> ResolveIdsAsync(string kind, string[] slugs, CancellationToken ct) =>
+            throw new NotSupportedException();
+    }
+
+    private static ShopChangeRequestsController Controller(object response, Guid? actorId = null,
+        IPublicAddressLookup? addresses = null, string role = "Admin")
     {
         var bus = DispatchProxy.Create<IMessageBus, ResponseBus>();
         ((ResponseBus)bus).Response = response;
         var context = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity([
-                new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
-                new Claim(ClaimTypes.Role, "Admin")
+                new Claim(ClaimTypes.NameIdentifier, (actorId ?? Guid.NewGuid()).ToString()),
+                new Claim(ClaimTypes.Role, role)
             ], "test"))
         };
         return new(bus, new HeaderUserContext(new HttpContextAccessor { HttpContext = context }),
-            new PublicModerationService(null!), Microsoft.Extensions.Options.Options.Create(Options))
+            new PublicModerationService(addresses!), Microsoft.Extensions.Options.Options.Create(Options))
         {
             ControllerContext = new ControllerContext { HttpContext = context }
         };
