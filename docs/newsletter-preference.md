@@ -2,21 +2,23 @@
 Tracker: [CoffeePeek #78](https://github.com/CoffeePeek/coffeepeek-tracker/issues/78).
 
 GET and PUT `/api/v1/me/notifications/newsletter` use the authenticated
-account only. PUT requires an explicit `{ "enabled": true | false }` body;
-both methods return `{ "enabled": boolean, "status": string }` with no caching.
+account only. PUT takes `{ "enabled": boolean, "revision": string }`; both
+methods return `{ "enabled": boolean, "status": string, "revision": string }`
+with no caching. Send the opaque revision from the current account snapshot.
 
 | Account decision | Confirmed address | Response |
 | --- | --- | --- |
 | None, including every existing account after migration | Either | `true, pending_confirmation` |
-| Affirmative action | No | `true, pending_confirmation` |
+| Affirmative action | No | `true, pending_email_verification` |
 | Affirmative action | Yes | `true, subscribed` |
 | Opted out | Either | `false, unsubscribed` |
 
 Clients must distinguish the recommended default from an actual subscription.
 Never send `PUT true` on screen load, registration, or profile read. Only send
 it after the user deliberately confirms that they want newsletter email.
-When the server returns a conflict, reload the account; do not silently retry
-a write after an email/address race. Cancel pending client work on account change.
+A stale revision receives HTTP 409. On conflict or an uncertain write, reload
+the account without retrying the mutation and require a fresh user action.
+Cancel pending client work on account change.
 
 The Account schema has nullable decision, UTC decision time and optimistic
 revision on Users. The migration does not backfill or recognize any previous

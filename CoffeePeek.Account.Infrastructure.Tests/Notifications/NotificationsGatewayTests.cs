@@ -105,23 +105,27 @@ public sealed class NotificationsGatewayTests
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(userId, "User"));
             client.DefaultRequestHeaders.Add(GatewayHeaderConsts.XUserId, Guid.NewGuid().ToString());
             client.DefaultRequestHeaders.Add(GatewayHeaderConsts.XUserRole, "Admin");
+            var currentRevision = new string('A', 64);
+            var nextRevision = new string('B', 64);
             newsletter.Setup(x => x.GetAsync(userId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new NewsletterPreference(true, "pending_confirmation"));
-            newsletter.Setup(x => x.SetAsync(userId, false, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new NewsletterPreference(false, "unsubscribed"));
+                .ReturnsAsync(new NewsletterPreference(true, "pending_confirmation", currentRevision));
+            newsletter.Setup(x => x.SetAsync(userId, false, currentRevision, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new NewsletterPreference(false, "unsubscribed", nextRevision));
             using var newsletterGet = await client.GetAsync(root + "/newsletter", ct);
             Assert.Equal(HttpStatusCode.OK, newsletterGet.StatusCode);
             Assert.True(newsletterGet.Headers.CacheControl?.NoStore == true);
-            Assert.Equal(new NewsletterPreference(true, "pending_confirmation"),
+            Assert.Equal(new NewsletterPreference(true, "pending_confirmation", currentRevision),
                 await newsletterGet.Content.ReadFromJsonAsync<NewsletterPreference>(ct));
-            using var newsletterPut = await client.PutAsJsonAsync(root + "/newsletter", new { enabled = false }, ct);
+            using var newsletterPut = await client.PutAsJsonAsync(root + "/newsletter", new { enabled = false, revision = currentRevision }, ct);
             Assert.Equal(HttpStatusCode.OK, newsletterPut.StatusCode);
-            Assert.Equal(new NewsletterPreference(false, "unsubscribed"),
+            Assert.Equal(new NewsletterPreference(false, "unsubscribed", nextRevision),
                 await newsletterPut.Content.ReadFromJsonAsync<NewsletterPreference>(ct));
             using var missingNewsletterValue = await client.PutAsJsonAsync(root + "/newsletter", new { }, ct);
             Assert.Equal(HttpStatusCode.BadRequest, missingNewsletterValue.StatusCode);
+            using var missingRevision = await client.PutAsJsonAsync(root + "/newsletter", new { enabled = true }, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, missingRevision.StatusCode);
             newsletter.Verify(x => x.GetAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
-            newsletter.Verify(x => x.SetAsync(userId, false, It.IsAny<CancellationToken>()), Times.Once);
+            newsletter.Verify(x => x.SetAsync(userId, false, currentRevision, It.IsAny<CancellationToken>()), Times.Once);
             newsletter.VerifyNoOtherCalls();
             using var inbox = await client.GetAsync(root, ct);
             Assert.Equal(HttpStatusCode.OK, inbox.StatusCode);

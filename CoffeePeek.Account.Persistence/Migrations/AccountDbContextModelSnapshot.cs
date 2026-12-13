@@ -506,9 +506,11 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsBlocked")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsSoftDelete")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
 
                     b.Property<bool?>("NewsletterOptIn")

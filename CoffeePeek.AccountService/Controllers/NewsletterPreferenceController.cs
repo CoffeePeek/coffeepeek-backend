@@ -23,5 +23,5 @@ public sealed class NewsletterPreferenceController(INewsletterPreferenceStore st
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Set([FromBody] SetNewsletterPreferenceRequest request, CancellationToken ct) =>
-        Ok(await store.SetAsync(user.GetUserIdOrThrow(), request.Enabled, ct));
+        Ok(await store.SetAsync(user.GetUserIdOrThrow(), request.Enabled, request.Revision, ct));
 }

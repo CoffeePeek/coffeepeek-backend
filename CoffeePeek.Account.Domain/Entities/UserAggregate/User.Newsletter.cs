@@ -20,12 +20,12 @@ public partial class User
         NewsletterPreferenceRevision = Guid.NewGuid();
     }
 
-    public void UpdateEmail(string newEmail)
+    public bool UpdateEmail(string newEmail)
     {
-        var previousEmail = Credentials.Email;
-        Credentials.UpdateEmail(newEmail);
-        if (Credentials.Email == previousEmail)
-            return;
+        var normalized = Email.Create(newEmail);
+        if (Credentials.Email == normalized)
+            return false;
+        Credentials.UpdateEmail(normalized.Value);
 
         // Agreement never automatically follows an address change; a refusal does.
         if (NewsletterOptIn is true)
@@ -36,5 +36,6 @@ public partial class User
 
         // Even a first opt-in racing an address update must reload the account.
         NewsletterPreferenceRevision = Guid.NewGuid();
+        return true;
     }
 }

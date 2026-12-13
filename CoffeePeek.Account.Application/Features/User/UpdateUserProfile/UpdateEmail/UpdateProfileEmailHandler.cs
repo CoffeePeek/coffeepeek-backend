@@ -20,7 +20,8 @@ public class UpdateEmailRequestHandler
         if (existingOwner is not null && existingOwner.Id != request.UserId)
             throw new DomainException("Email is already taken");
 
-        user.UpdateEmail(request.Email);
+        if (!user.UpdateEmail(request.Email))
+            throw new ValidationException("This is already your email address.");
 
         await userRepository.Update(user, ct);
         await unitOfWork.SaveChangesAsync(ct);
