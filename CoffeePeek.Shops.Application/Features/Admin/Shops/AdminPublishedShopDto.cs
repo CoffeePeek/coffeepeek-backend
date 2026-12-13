@@ -17,7 +17,6 @@ public record AdminPublishedShopDto(
     Guid? ModerationId,
     DateTime CreatedAtUtc,
     bool IsHidden,
-    DateTime? ImportedFromFileAt,
     IReadOnlyList<AdminShopPhotoDto> Photos,
     string? Description = null,
     ContractPriceRange? PriceRange = null,

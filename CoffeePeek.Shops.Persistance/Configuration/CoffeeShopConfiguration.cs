@@ -23,7 +23,7 @@ public class CoffeeShopConfiguration : IEntityTypeConfiguration<CoffeeShop>
             "\"DataCompletenessScore\" BETWEEN 0 AND 100"));
         builder.HasIndex(s => s.OwnerUserId);
         builder.HasIndex(s => s.ImportedFromFileAt);
-        // Backstop for the read-then-insert idempotency check in CreateShopFrom{Moderation,Import}Service:
+        // Backstop for the read-then-insert idempotency check in CreateShopFromModerationService:
         // a redelivered or concurrently processed publish event must not create a second catalog shop.
         builder.HasIndex(s => s.ModerationId)
             .IsUnique()

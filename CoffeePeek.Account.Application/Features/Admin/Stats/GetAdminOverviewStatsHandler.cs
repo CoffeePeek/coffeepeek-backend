@@ -26,12 +26,6 @@ public static class GetAdminOverviewStatsHandler
             PendingModerationCheckIns: platform.PendingModerationCheckIns,
             NewCoffeeShopsToday: platform.NewCoffeeShopsToday,
             NewCheckInsToday: platform.NewCheckInsToday,
-            Import: new AdminImportOverviewStatsDto(
-                platform.ImportPending,
-                platform.ImportPublished,
-                platform.ImportRejected,
-                platform.ImportSkipped,
-                platform.ImportInFeed),
             ShopsAvailable: platform.ShopsAvailable,
             ModerationAvailable: platform.ModerationAvailable,
             DailyActiveUsers: userStats.DailyActiveUsers,

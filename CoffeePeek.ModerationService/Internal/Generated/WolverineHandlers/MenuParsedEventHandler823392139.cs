@@ -31,7 +31,6 @@ namespace Internal.Generated.WolverineHandlers
             var moderationDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeeShop.Moderation.Persistence.Configuration.ModerationDbContext>(serviceScope.ServiceProvider);
             var unitOfWorkOfModerationDbContext = new CoffeePeek.Shared.Persistence.Data.UnitOfWork<CoffeeShop.Moderation.Persistence.Configuration.ModerationDbContext>(moderationDbContext);
             var moderationShopRepository = new CoffeeShop.Moderation.Persistence.Repositories.ModerationShopRepository(moderationDbContext);
-            var shopImportCandidateRepository = new CoffeeShop.Moderation.Persistence.Repositories.ShopImportCandidateRepository(moderationDbContext);
             // The actual message body
             var menuParsedEvent = (CoffeePeek.Contract.Events.Menu.MenuParsedEvent)context.Envelope.Message;
 
@@ -49,7 +48,7 @@ namespace Internal.Generated.WolverineHandlers
             {
                 System.Diagnostics.Activity.Current?.SetTag("message.handler", "CoffeePeek.Moderation.Infrastructure.Consumers.MenuParsedEventHandler");
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Moderation.Infrastructure.Consumers.MenuParsedEventHandler");
-                var menuParsedEventHandler = new CoffeePeek.Moderation.Infrastructure.Consumers.MenuParsedEventHandler(shopImportCandidateRepository, moderationShopRepository, unitOfWorkOfModerationDbContext, _loggerOfMenuParsedEventHandler);
+                var menuParsedEventHandler = new CoffeePeek.Moderation.Infrastructure.Consumers.MenuParsedEventHandler(moderationShopRepository, unitOfWorkOfModerationDbContext, _loggerOfMenuParsedEventHandler);
 
                 // The actual message execution
                 await menuParsedEventHandler.Handle(menuParsedEvent, cancellation).ConfigureAwait(false);

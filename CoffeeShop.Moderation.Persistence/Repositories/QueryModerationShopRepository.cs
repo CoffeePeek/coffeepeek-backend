@@ -38,7 +38,7 @@ public class QueryModerationShopRepository(ModerationDbContext dbContext) : IQue
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = ImportCandidateTextSearch.ToILikeContainsPattern(search);
+            var term = ModerationTextSearch.ToILikeContainsPattern(search);
             query = query.Where(s =>
                 EF.Functions.ILike(s.Name, term, "\\") ||
                 (s.Location != null && EF.Functions.ILike(s.Location.Address, term, "\\")));

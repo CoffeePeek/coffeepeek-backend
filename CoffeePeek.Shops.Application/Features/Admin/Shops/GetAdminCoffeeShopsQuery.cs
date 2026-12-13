@@ -6,5 +6,4 @@ public record GetAdminCoffeeShopsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
-    DomainCoffeeShopStatus? Status = null,
-    bool? ImportedFromFile = null);
+    DomainCoffeeShopStatus? Status = null);
