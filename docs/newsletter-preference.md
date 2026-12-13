@@ -43,6 +43,9 @@ segment. Use a separate test workspace before enabling anything live.
   through secret configuration. No fallback to the transactional mail key.
   Set `Newsletter__Enabled=true` only after review. Stop broadcasts before
   switching it off: that stops reconciliation and webhook intake too.
+  VPS Compose maps these settings from `NEWSLETTER_API_KEY`,
+  `NEWSLETTER_SEGMENT_ID`, `NEWSLETTER_WEBHOOK_SECRET` and
+  `NEWSLETTER_ENABLED` (defaults to false) on the Account service only.
 * Configure Resend to POST `contact.updated` and `contact.deleted` to
   `/api/v1/webhooks/resend/newsletter` at the gateway. The endpoint is
   independent of user sessions. Svix HMAC over the original bytes and

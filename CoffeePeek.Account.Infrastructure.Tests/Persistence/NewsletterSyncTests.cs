@@ -7,6 +7,7 @@ using CoffeePeek.Account.Infrastructure.Newsletter;
 using CoffeePeek.Account.Persistence.Configuration;
 using CoffeePeek.Account.Persistence.Newsletter;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
@@ -57,6 +58,24 @@ public sealed class NewsletterSyncTests
             if (call == $"DELETE /contacts/{Contact}/segments/{Segment}") return new(HttpStatusCode.NotFound);
             throw new InvalidOperationException("Unexpected API call: " + call);
         }
+    }
+
+    [Fact]
+    public void EmptyComposeDefaultsBindAndCannotEnableSync()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Newsletter:Enabled"] = "false",
+            ["Newsletter:ApiKey"] = "",
+            ["Newsletter:SegmentId"] = "",
+            ["Newsletter:WebhookSecret"] = ""
+        }).Build();
+        var options = config.GetSection("Newsletter").Get<NewsletterOptions>()!;
+        Assert.False(options.Enabled);
+        Assert.Null(options.SegmentId);
+        Assert.False(options.IsConfigured);
+        options.Enabled = true;
+        Assert.False(options.IsConfigured);
     }
 
     [Theory]

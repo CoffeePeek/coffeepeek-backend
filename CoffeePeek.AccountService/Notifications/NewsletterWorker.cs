@@ -17,7 +17,7 @@ public sealed class NewsletterWorker(IServiceScopeFactory scopes, IOptions<Newsl
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var sync = scope.ServiceProvider.GetRequiredService<INewsletterSync>();
-                if (await sync.ProcessOneAsync(options.Value.SegmentId, stoppingToken)) delay = 1;
+                if (await sync.ProcessOneAsync(options.Value.SegmentId!.Value, stoppingToken)) delay = 1;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex)

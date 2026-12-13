@@ -288,6 +288,10 @@ services:
       OAuthAppleOptions__PrivateKeyPem: ${APPLE_PRIVATE_KEY_PEM:-}
       OAuthAppleOptions__RedirectUri: ${APPLE_REDIRECT_URI:-}
       ResendClientOptions__ApiToken: ${RESEND_API_TOKEN}
+      Newsletter__Enabled: ${NEWSLETTER_ENABLED:-false}
+      Newsletter__ApiKey: ${NEWSLETTER_API_KEY:-}
+      Newsletter__SegmentId: ${NEWSLETTER_SEGMENT_ID:-}
+      Newsletter__WebhookSecret: ${NEWSLETTER_WEBHOOK_SECRET:-}
       AccountDeletionOptions__TokenPepper: ${ACCOUNT_DELETION_TOKEN_PEPPER:-${JWT_SECRET_KEY}}
       AccountDeletionOptions__TokenLifetimeHours: ${ACCOUNT_DELETION_TOKEN_LIFETIME_HOURS:-24}
       AccountDeletionOptions__ResendCooldownMinutes: ${ACCOUNT_DELETION_RESEND_COOLDOWN_MINUTES:-5}
