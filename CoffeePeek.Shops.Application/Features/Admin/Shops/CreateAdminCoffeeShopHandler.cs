@@ -57,6 +57,7 @@ public static class CreateAdminCoffeeShopHandler
             shop.SetLocation(location.CityId, location.Address, location.Latitude, location.Longitude);
             shop.SetHidden(request.IsHidden);
             shop.SetNew(request.IsNew);
+            shop.SetCoffeeWave(request.CoffeeWave);
             if (request.Status is { } status)
                 shop.SetStatus(status);
             if (request.Type is { } type)

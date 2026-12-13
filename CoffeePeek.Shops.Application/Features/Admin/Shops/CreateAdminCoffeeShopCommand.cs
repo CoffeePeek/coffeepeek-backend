@@ -20,6 +20,7 @@ public record CreateAdminCoffeeShopRequest(
     bool IsNew = false,
     Contract.Enums.CoffeeShopType? Type = null,
     Guid[]? TagIds = null,
-    bool IsHidden = false);
+    bool IsHidden = false,
+    int? CoffeeWave = null);
 
 public record CreateAdminCoffeeShopCommand(CreateAdminCoffeeShopRequest Request, Guid AdminId);
