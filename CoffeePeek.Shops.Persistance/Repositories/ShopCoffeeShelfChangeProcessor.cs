@@ -63,6 +63,9 @@ public sealed class ShopCoffeeShelfChangeProcessor(
         var completed = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         var receipt = new ShopCoffeeShelfChangeReceipt(
             command.RequestId, command.ShopId, command.ReviewerId, rejection, completed);
+        if (rejection is null)
+            db.AppliedShopChangeRequests.Add(AppliedShopChangeRequest.Create(
+                command.RequestId, command.ShopId, command.ReviewerId, completed));
         db.ShopCoffeeShelfChangeReceipts.Add(receipt);
         return receipt;
     }
