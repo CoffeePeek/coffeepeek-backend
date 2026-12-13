@@ -72,7 +72,7 @@ public sealed class CoffeeShop : Entity<Guid>, IPublicSlugOwner
     {
     }
 
-    public CoffeeShop(Guid? creatorId, string name, string? description, PriceRange priceRange, Guid moderationId)
+    public CoffeeShop(Guid? creatorId, string name, string? description, PriceRange priceRange, Guid? moderationId)
     {
         ThrowIfInvalid(ValidateDetails(name, description, priceRange));
         Id = Guid.NewGuid();

@@ -2,6 +2,7 @@ namespace CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 
 public interface IQueryCoffeeShopRepository
 {
+    Task<bool> IsDuplicateForCreateAsync(Guid cityId, string name, string address, CancellationToken ct);
     void Add(CoffeeShop shop);
     Task<bool> Exists(Guid id, CancellationToken ct = default);
     Task<(decimal Latitude, decimal Longitude)?> GetCoordinatesAsync(Guid id, CancellationToken ct = default);
