@@ -37,14 +37,22 @@ public class ShopChangeRequestsController(
             () => discovery.ResolveIdAsync("shops", request.Shop, ct));
         var payloadTask = WriteStageTrace.MeasureAsync("shop_change", "payload_lookup",
             () => discovery.PayloadAsync(request.Payload, ct));
-        await Task.WhenAll(shopTask, payloadTask);
+        try
+        {
+            await Task.WhenAll(shopTask, payloadTask);
+        }
+        catch (Polly.ExecutionRejectedException) when (request.Section == ShopChangeSection.CoffeeShelf && !ct.IsCancellationRequested)
+        {
+            return StatusCode(503, Envelope.Error(503, "The shelf could not be verified. Try again."));
+        }
         var command = new CreateShopChangeRequestCommand(await shopTask,
             request.Section, await payloadTask) { UserId = userContext.GetUserIdOrThrow() };
         if (command.Section == ShopChangeSection.CoffeeShelf)
         {
             try { ShopChangeRequestPayload.Serialize(command.Section, command.Payload); }
             catch (ArgumentException ex) { return BadRequest(Envelope.Error(400, ex.Message)); }
-            var status = await preflight.ValidateAsync(command.ShopId, request.Shop, command.Payload.CoffeeShelf!, ct);
+            var status = await preflight.ValidateAsync(
+                command.ShopId, request.Shop.ToLowerInvariant(), command.Payload.CoffeeShelf!, ct);
             if (status != 204)
                 return StatusCode(status, Envelope.Error(status, status switch
                 {

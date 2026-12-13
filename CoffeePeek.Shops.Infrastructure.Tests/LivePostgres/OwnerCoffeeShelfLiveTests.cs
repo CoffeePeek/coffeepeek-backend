@@ -151,11 +151,16 @@ public sealed class OwnerCoffeeShelfLiveTests : IClassFixture<ShopsLiveDatabase>
         Assert.Equal(400, await validation.ValidateAsync(shop, slug, new(version, [new(slug, 500, false)]), Ct));
         Assert.Null((await ApplyAsync(command, rollback: true)).RejectionReason);
         Assert.False(await db.ShopCoffeeShelfChangeReceipts.AnyAsync(x => x.RequestId == command.RequestId, Ct));
+        Assert.False(await db.AppliedShopChangeRequests.AnyAsync(x => x.Id == command.RequestId, Ct));
         Assert.Single((await PublicAsync(slug))!.Items);
         var applied = await Task.WhenAll(ApplyAsync(command), ApplyAsync(command));
         Assert.All(applied, result => Assert.Null(result.RejectionReason));
         Assert.Equal(applied[0], applied[1]);
         Assert.Equal(1, await db.ShopCoffeeShelfChangeReceipts.CountAsync(x => x.RequestId == command.RequestId, Ct));
+        var edit = await db.AppliedShopChangeRequests.SingleAsync(x => x.Id == command.RequestId, Ct);
+        Assert.Equal(shop, edit.ShopId);
+        Assert.Equal(command.ReviewerId, edit.ApprovedByUserId);
+        Assert.Equal(applied[0].CompletedAtUtc, edit.AppliedAtUtc);
         Assert.Equal(2, (await ReadAsync(shop))!.Revision);
         var updated = (await PublicAsync(slug))!;
         Assert.Equal([250, 500], updated.Items.Select(x => x.WeightGrams).ToArray());
@@ -186,6 +191,7 @@ public sealed class OwnerCoffeeShelfLiveTests : IClassFixture<ShopsLiveDatabase>
         entity.SetHidden(false);
         await db.SaveChangesAsync(Ct);
         Assert.Equal(denied, await ApplyAsync(current));
+        Assert.False(await db.AppliedShopChangeRequests.AnyAsync(x => x.ShopId == shop, Ct));
         (await db.CoffeeProducts.SingleAsync(x => x.Id == product, Ct)).SetStatus(CoffeePublicationStatus.Archived);
         await db.SaveChangesAsync(Ct);
         Assert.NotNull((await ApplyAsync(current with { RequestId = Guid.NewGuid() })).RejectionReason);

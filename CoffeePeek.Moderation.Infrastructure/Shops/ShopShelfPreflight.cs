@@ -23,7 +23,8 @@ public sealed class ShopShelfPreflight(IHttpClientFactory clients, IOptions<Gate
             using var response = await client.SendAsync(request, ct);
             return (int)response.StatusCode switch { 204 => 204, 400 => 400, 404 => 404, 409 => 409, _ => 503 };
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is
+            HttpRequestException or OperationCanceledException or Polly.ExecutionRejectedException)
         {
             return 503;
         }
