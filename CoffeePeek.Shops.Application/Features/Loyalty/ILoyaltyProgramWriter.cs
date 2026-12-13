@@ -10,5 +10,6 @@ public interface ILoyaltyProgramWriter
     Task<LoyaltyCampaignDto> EditCampaignAsync(EditLoyaltyCampaignCommand request, CancellationToken ct);
     Task<LoyaltyCampaignDto> PublishCampaignAsync(PublishLoyaltyCampaignCommand request, CancellationToken ct);
     Task<LoyaltyCampaignDto> StopCampaignAsync(StopLoyaltyCampaignCommand request, CancellationToken ct);
+    Task<LoyaltyClaimedCouponDto> ClaimAsync(ClaimLoyaltyCampaignCommand request, CancellationToken ct);
     Task<LoyaltyCardDto> JoinAsync(JoinLoyaltyProgramCommand request, CancellationToken ct);
 }

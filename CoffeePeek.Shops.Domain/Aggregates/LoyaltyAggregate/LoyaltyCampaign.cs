@@ -57,6 +57,17 @@ public sealed class LoyaltyCampaign
         Published = true;
         Revision = checked(Revision + 1);
     }
+    public LoyaltyCoupon CreateClaim(LoyaltyMembership member, DateTime now)
+    {
+        if (member.BusinessId != BusinessId || member.ProgramId != ProgramId)
+            throw new NotFoundException("Loyalty resource not found.", "RESOURCE_NOT_FOUND");
+        if (!Published || Stopped || ExpiresAtUtc <= LoyaltyValidation.Utc(now))
+            throw new ConflictException("Campaign is unavailable.", "COUPON_UNAVAILABLE");
+        if (IssuedCount >= Limit) throw new ConflictException("Campaign is full.", "CAMPAIGN_LIMIT_REACHED");
+        return new LoyaltyCoupon(BusinessId, member.Id, member.UserId, Id, null, null, DrinkIds,
+            DiscountPercent, ExpiresAtUtc, now);
+    }
+
     public void StopIssuance(long expectedRevision)
     {
         RequireRevision(expectedRevision);

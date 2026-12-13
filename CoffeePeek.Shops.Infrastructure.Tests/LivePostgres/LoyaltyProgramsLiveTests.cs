@@ -225,6 +225,8 @@ public sealed partial class LoyaltyProgramsLiveTests : IClassFixture<ShopsLiveDa
         Assert.Equal(new[] { newPoint }, (await store.JoinAsync(new(Guid.NewGuid(), program.ProgramId, Guid.NewGuid()), Ct)).Rule.PointIds);
         var publicOldShop = await store.GetPublicAsync(new(null, seed.Shop.PublicSlug), Ct);
         Assert.Equal(new[] { oldPoint }, Assert.Single(publicOldShop.Campaigns).PointIds);
+        var claim = await store.ClaimAsync(new(user, campaign.CampaignId, Guid.NewGuid()), Ct);
+        Assert.Equal(new[] { oldPoint }, claim.PointIds);
     }
     [Fact]
     public async Task OwnerCanDiscoverGroupsDraftsAndCampaignsAfterLosingLocalIds()

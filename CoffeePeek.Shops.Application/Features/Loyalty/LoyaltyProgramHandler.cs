@@ -20,6 +20,8 @@ public static class LoyaltyProgramHandler
         Response<LoyaltyCampaignDto>.Success(await store.PublishCampaignAsync(request, ct));
     public static async Task<Response<LoyaltyCampaignDto>> Handle(StopLoyaltyCampaignCommand request, ILoyaltyProgramWriter store, CancellationToken ct) =>
         Response<LoyaltyCampaignDto>.Success(await store.StopCampaignAsync(request, ct));
+    public static async Task<Response<LoyaltyClaimedCouponDto>> Handle(ClaimLoyaltyCampaignCommand request, ILoyaltyProgramWriter store, CancellationToken ct) =>
+        Response<LoyaltyClaimedCouponDto>.Success(await store.ClaimAsync(request, ct));
     public static async Task<Response<LoyaltyCardDto>> Handle(JoinLoyaltyProgramCommand request, ILoyaltyProgramWriter store, CancellationToken ct) =>
         Response<LoyaltyCardDto>.Success(await store.JoinAsync(request, ct));
     public static async Task<Response<LoyaltyPublicProgramDto>> Handle(GetPublicLoyaltyProgramQuery request, ILoyaltyProgramReader store, CancellationToken ct) =>

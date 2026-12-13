@@ -65,6 +65,19 @@ public sealed class LoyaltyProgramsController(IMessageBus bus, IUserContext user
     [ProducesResponseType<Response<LoyaltyCampaignDto>>(StatusCodes.Status200OK)]
     public Task<IActionResult> StopCampaign(Guid id, LoyaltyRevisionRequest r, CancellationToken ct) =>
         Send<LoyaltyCampaignDto>(new StopLoyaltyCampaignCommand(user.GetUserIdOrThrow(), r.BusinessId, id, r.RequestId, r.ExpectedRevision), ct);
+    /// <summary>Claim a published offer once for the signed-in member. Does not redeem it.</summary>
+    [HttpPost("campaigns/{id:guid}/claims")]
+    [RequestSizeLimit(4096)]
+    [ProducesResponseType<Response<LoyaltyClaimedCouponDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    public Task<IActionResult> Claim(Guid id, ClaimLoyaltyCampaignRequest r, CancellationToken ct)
+    {
+        if (!configuration.GetValue<bool>("Loyalty:ClaimsEnabled") ||
+            !configuration.GetValue<bool>("Loyalty:AccessEnabled") || !configuration.GetValue<bool>("Loyalty:PresentationsEnabled"))
+            return Task.FromResult<IActionResult>(StatusCode(503, new ErrorResponse("Claims are not enabled.", "FEATURE_DISABLED")));
+        return Send<LoyaltyClaimedCouponDto>(new ClaimLoyaltyCampaignCommand(user.GetUserIdOrThrow(), id, r.RequestId), ct);
+    }
+
     [HttpPost("programs/{id:guid}/memberships")]
     [ProducesResponseType<Response<LoyaltyCardDto>>(StatusCodes.Status200OK)]
     public Task<IActionResult> Join(Guid id, JoinLoyaltyProgramRequest r, CancellationToken ct) =>

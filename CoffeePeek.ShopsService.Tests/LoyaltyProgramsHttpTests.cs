@@ -134,12 +134,12 @@ public sealed partial class LoyaltyProgramsHttpTests
         private const string Secret = "program-http-test-only-secret-at-least-32-characters";
         public Guid Actor { get; } = Guid.NewGuid(); public HttpClient Client { get; } = client; public Mock<IMessageBus> Bus { get; } = bus;
         public void Success<T>() => Bus.Setup(x => x.InvokeAsync<Response<T>>(It.IsAny<object>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>())).ReturnsAsync(Response<T>.Success(default!));
-        public static async Task<Fixture> Start(bool enabled, bool access = false, bool presentations = false)
+        public static async Task<Fixture> Start(bool enabled, bool access = false, bool presentations = false, bool claims = false)
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(LoyaltyProgramsController).Assembly.GetName().Name, EnvironmentName = "Testing" });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["GatewayAuth:SecretKey"] = Secret, ["Loyalty:ProgramsEnabled"] = enabled.ToString(),
-                ["Loyalty:AccessEnabled"] = access.ToString(), ["Loyalty:PresentationsEnabled"] = presentations.ToString() });
+                ["Loyalty:ClaimsEnabled"] = claims.ToString(), ["Loyalty:AccessEnabled"] = access.ToString(), ["Loyalty:PresentationsEnabled"] = presentations.ToString() });
             builder.Services.AddPresentation(builder.Configuration); var bus = new Mock<IMessageBus>(); builder.Services.AddSingleton(bus.Object);
             var app = builder.Build(); app.UseExceptionHandler(); app.UseAuthentication(); app.UseAuthorization(); app.MapControllers(); await app.StartAsync(Ct);
             return new(app, new HttpClient { BaseAddress = new Uri(app.Urls.Single()) }, bus);
