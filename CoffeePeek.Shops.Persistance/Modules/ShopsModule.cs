@@ -16,6 +16,7 @@ public static class ShopsModule
 {
     public static IServiceCollection AddShopsModule(this IServiceCollection services)
     {
+        services.AddScoped<ShopCoffeeShelfChangeProcessor>();
         services.AddScoped<IOwnerCoffeeShelfStore, OwnerCoffeeShelfStore>();
         services.AddScoped<IBusinessOwnershipStore, BusinessOwnershipStore>();
         services.AddScoped<BusinessOwnershipService>();
