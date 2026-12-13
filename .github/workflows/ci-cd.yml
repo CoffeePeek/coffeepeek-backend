@@ -249,6 +249,7 @@ jobs:
             CoffeeCutoutProjectionLiveTests \
             ShopProfileWolverineLiveTests \
             ShopProfileRevisionLiveTests \
+            OwnerCoffeeShelfLiveTests \
             BusinessOwnershipLiveTests \
             BusinessOwnershipMigrationLiveTests \
             SavedCollectionsMigrationLiveTests \
