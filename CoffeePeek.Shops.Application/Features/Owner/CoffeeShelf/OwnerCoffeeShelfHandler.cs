@@ -4,6 +4,7 @@ using CoffeePeek.Shared.Domain.PublicAddresses;
 using CoffeePeek.Shared.Kernel.Response;
 using CoffeePeek.Shops.Application.Features.CoffeeShop.ShopProfile;
 using Wolverine;
+using DomainShop = CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShop;
 
 namespace CoffeePeek.Shops.Application.Features.Owner.CoffeeShelf;
 
@@ -21,10 +22,15 @@ public static class OwnerCoffeeShelfHandler
     {
         var shop = await store.LockOwnedShopAsync(command.ShopId, command.OwnerUserId, ct);
         if (shop is null) return Missing();
-        if (shop.ProfileRevision != command.ExpectedRevision)
+        return await ReplaceLockedAsync(shop, command.ExpectedRevision, command.Items, store, bus, ct);
+    }
+
+    internal static async Task<Response<OwnerCoffeeShelfDto>> ReplaceLockedAsync(DomainShop shop, long expectedRevision,
+        ShopCoffeeShelfSelection[] items, IOwnerCoffeeShelfStore store, IMessageBus bus, CancellationToken ct)
+    {
+        if (shop.ProfileRevision != expectedRevision)
             return Response<OwnerCoffeeShelfDto>.Error(HttpStatusCode.Conflict, "Shop profile changed; reload and retry.");
 
-        var items = command.Items;
         if (items is null || items.Length > 100 ||
             items.Any(x => x is null || !PublicSlug.IsValid(x.CoffeeSlug) || x.WeightGrams is <= 0 or > 100000) ||
             items.DistinctBy(x => (x.CoffeeSlug, x.WeightGrams)).Count() != items.Length)
@@ -48,7 +54,7 @@ public static class OwnerCoffeeShelfHandler
         return Response<OwnerCoffeeShelfDto>.Success(new(shop.ProfileRevision, [.. result]));
     }
 
-    private static Response<OwnerCoffeeShelfDto> Missing() =>
+    internal static Response<OwnerCoffeeShelfDto> Missing() =>
         Response<OwnerCoffeeShelfDto>.Error(HttpStatusCode.NotFound, "Shop not found.");
 
     private static Response<OwnerCoffeeShelfDto> Invalid() =>
