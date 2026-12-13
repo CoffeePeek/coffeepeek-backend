@@ -26,6 +26,19 @@ public sealed class PublicModerationService(IPublicAddressLookup addresses)
     private async Task<Guid[]?> FilterAsync(string kind, string[]? slugs, CancellationToken ct) =>
         slugs is null ? null : await addresses.ResolveIdsAsync(kind, slugs, ct);
 
+    public async Task<PublicAddressDto?> TryGetShopAddressAsync(Guid shopId, CancellationToken ct)
+    {
+        try
+        {
+            return (await ReadAsync("shops", [shopId], ct)).GetValueOrDefault(shopId);
+        }
+        catch (ServiceUnavailableException) when (!ct.IsCancellationRequested)
+        {
+            // An optional navigation link must not prevent reviewing an existing request.
+            return null;
+        }
+    }
+
     public async Task<PublicShopChangeRequestDto[]> ChangesAsync(IReadOnlyList<ShopChangeRequestDto> items, CancellationToken ct)
     {
         var shopsTask = ReadAsync("shops", items.Select(x => x.ShopId), ct);
