@@ -7,8 +7,7 @@ public interface IAdminCoffeeShopQueryRepository
         int pageSize,
         string? search,
         CoffeeShopStatus? status,
-        CancellationToken ct = default,
-        bool? importedFromFile = null);
+        CancellationToken ct = default);
 
     Task<IReadOnlyList<CoffeeShop>> GetByOwnerUserIdAsync(Guid ownerUserId, CancellationToken ct = default);
 }

@@ -26,12 +26,11 @@ namespace Internal.Generated.WolverineHandlers
             Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Wolverine.Runtime.ScopedMessageContextHolder>(serviceScope.ServiceProvider).Context = context;
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var moderationDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeeShop.Moderation.Persistence.Configuration.ModerationDbContext>(serviceScope.ServiceProvider);
-            var shopImportCandidateRepository = new CoffeeShop.Moderation.Persistence.Repositories.ShopImportCandidateRepository(moderationDbContext);
             var adminModerationStatsQueryRepository = new CoffeeShop.Moderation.Persistence.Repositories.AdminModerationStatsQueryRepository(moderationDbContext);
             // The actual message body
             var getAdminModerationStatsQuery = (CoffeePeek.Moderation.Application.Features.Admin.Stats.GetAdminModerationStatsQuery)context.Envelope.Message;
 
-            
+
             // Enroll the DbContext & IMessagingContext in the outgoing Wolverine outbox transaction
             var efCoreEnvelopeTransaction = new Wolverine.EntityFrameworkCore.Internals.EfCoreEnvelopeTransaction(moderationDbContext, context, _domainEventScraperIEnumerable);
             await context.EnlistInOutboxAsync(efCoreEnvelopeTransaction).ConfigureAwait(false);
@@ -45,15 +44,15 @@ namespace Internal.Generated.WolverineHandlers
             {
                 System.Diagnostics.Activity.Current?.SetTag("message.handler", "CoffeePeek.Moderation.Application.Features.Admin.Stats.GetAdminModerationStatsHandler");
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Moderation.Application.Features.Admin.Stats.GetAdminModerationStatsHandler");
-                
-                // The actual message execution
-                var outgoing1 = await CoffeePeek.Moderation.Application.Features.Admin.Stats.GetAdminModerationStatsHandler.Handle(getAdminModerationStatsQuery, adminModerationStatsQueryRepository, shopImportCandidateRepository, cancellation).ConfigureAwait(false);
 
-                
+                // The actual message execution
+                var outgoing1 = await CoffeePeek.Moderation.Application.Features.Admin.Stats.GetAdminModerationStatsHandler.Handle(getAdminModerationStatsQuery, adminModerationStatsQueryRepository, cancellation).ConfigureAwait(false);
+
+
                 // Outgoing, cascaded message
                 await context.EnqueueCascadingAsync(outgoing1).ConfigureAwait(false);
 
-                
+
                 // Added by EF Core Transaction Middleware
                 var result_of_SaveChangesAsync = await moderationDbContext.SaveChangesAsync(cancellation).ConfigureAwait(false);
 
@@ -72,7 +71,6 @@ namespace Internal.Generated.WolverineHandlers
     }
 
     // END: GetAdminModerationStatsQueryHandler228438586
-    
-    
-}
 
+
+}

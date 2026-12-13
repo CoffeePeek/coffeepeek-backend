@@ -2,14 +2,12 @@ using CoffeePeek.Contract.Events.Menu;
 using CoffeePeek.Moderation.Application.Features.Menu;
 using CoffeePeek.Moderation.Domain.Aggregates;
 using CoffeePeek.Moderation.Domain.Aggregates.MenuDraftAggregate;
-using CoffeePeek.Moderation.Domain.Aggregates.ShopImportCandidateAggregate;
 using CoffeePeek.Shared.Kernel;
 using Microsoft.Extensions.Logging;
 
 namespace CoffeePeek.Moderation.Infrastructure.Consumers;
 
 public class MenuParsedEventHandler(
-    IShopImportCandidateRepository candidateRepository,
     IModerationShopRepository moderationShopRepository,
     IUnitOfWork unitOfWork,
     ILogger<MenuParsedEventHandler> logger)
@@ -19,10 +17,6 @@ public class MenuParsedEventHandler(
         MenuDraft? menu;
         switch (message.SourceKind)
         {
-            case MenuParseSourceKind.ImportCandidate:
-                var candidate = await candidateRepository.GetByIdAsync(message.SourceId, ct);
-                menu = candidate?.Menu;
-                break;
             case MenuParseSourceKind.ModerationShop:
                 var shop = await moderationShopRepository.GetByIdAsync(message.SourceId, ct);
                 menu = shop?.Menu;
