@@ -24,6 +24,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
     IPublicAddressOwnerWriter? addressOwners = null) : DbContext(options)
 {
     internal IPublicAddressOwnerWriter AddressOwners { get; } = addressOwners ?? new PublicAddressOwnerWriter();
+    public DbSet<ShopCoffeeShelfChangeReceipt> ShopCoffeeShelfChangeReceipts => Set<ShopCoffeeShelfChangeReceipt>();
     public DbSet<ShopCoffeeShelfItem> ShopCoffeeShelfItems => Set<ShopCoffeeShelfItem>();
     public DbSet<BusinessOwnershipClaim> BusinessOwnershipClaims => Set<BusinessOwnershipClaim>();
     public DbSet<BusinessOwnershipChange> BusinessOwnershipChanges => Set<BusinessOwnershipChange>();
@@ -255,6 +256,12 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
 
         modelBuilder.ApplyConfiguration(new CoffeeShopConfiguration());
         modelBuilder.ApplyConfiguration(new ShopCoffeeShelfItemConfiguration());
+        modelBuilder.Entity<ShopCoffeeShelfChangeReceipt>(entity =>
+        {
+            entity.HasKey(x => x.RequestId);
+            entity.Property(x => x.RequestId).ValueGeneratedNever();
+            entity.Property(x => x.RejectionReason).HasMaxLength(500);
+        });
         modelBuilder.ApplyConfiguration(new ShopEquipmentConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeZoneConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeZoneMembershipOverrideConfiguration());

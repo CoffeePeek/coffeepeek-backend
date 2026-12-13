@@ -54,6 +54,7 @@ public static class ShopChangeRequestPayload
                          + (payload.RoasterIds is not null ? 1 : 0)
                          + (payload.EquipmentIds is not null ? 1 : 0)
                          + (payload.Menu is not null ? 1 : 0)
+                         + (payload.CoffeeShelf is not null ? 1 : 0)
                          + (payload.BrewMethodIds is not null ? 1 : 0);
 
         switch (section)
@@ -81,6 +82,16 @@ public static class ShopChangeRequestPayload
                 break;
             case ShopChangeSection.BrewMethods:
                 RequireIds(payload.BrewMethodIds, otherCount, "BrewMethodIds");
+                break;
+            case ShopChangeSection.CoffeeShelf:
+                RequireOnly(payload.CoffeeShelf, otherCount, 1, "CoffeeShelf");
+                var change = payload.CoffeeShelf!;
+                if (change.ShelfVersion is not { Length: 64 } || !change.ShelfVersion.All(char.IsAsciiHexDigitLower) ||
+                    change.Items is not { Length: > 0 and <= 100 } ||
+                    change.Items.Any(x => x is null || !CoffeePeek.Shared.Domain.PublicAddresses.PublicSlug.IsValid(x.CoffeeSlug)
+                        || x.WeightGrams is <= 0 or > 100000) ||
+                    change.Items.DistinctBy(x => (x.CoffeeSlug, x.WeightGrams)).Count() != change.Items.Length)
+                    throw new ArgumentException("Supply a shelf version and 1 to 100 unique packs.");
                 break;
             case ShopChangeSection.Menu:
                 RequireOnly(payload.Menu, otherCount, 1, "Menu");

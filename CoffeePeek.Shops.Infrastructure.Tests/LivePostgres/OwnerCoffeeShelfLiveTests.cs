@@ -1,4 +1,7 @@
 using CoffeePeek.Contract.Dtos.CoffeeShop;
+using CoffeePeek.Contract.Events.Moderation;
+using CoffeePeek.Contract.Events.Shops;
+using CoffeePeek.Shops.Infrastructure.Consumers;
 using CoffeePeek.Contract.Dtos.Discovery;
 using CoffeePeek.Shops.Persistance.Discovery;
 using CoffeePeek.Shops.Persistance.PublicAddresses;
@@ -114,6 +117,79 @@ public sealed class OwnerCoffeeShelfLiveTests : IClassFixture<ShopsLiveDatabase>
         var withdrawn = (await PublicAsync(slug))!;
         Assert.Empty(withdrawn.Items);
         Assert.NotEqual(current.ShelfVersion, withdrawn.ShelfVersion);
+    }
+
+    private static ShopCoffeeShelfChangeProcessor ChangeProcessor(ShopsDbContext db) =>
+        new(db, new DiscoveryQueryStore(db, new PublicAddressService(db), Options.Create(new MediaPublicUrlOptions())),
+            new OwnerCoffeeShelfStore(db));
+
+    private async Task<ShopCoffeeShelfChangeResultV1> ApplyAsync(ApplyShopCoffeeShelfChangeV1 command, bool rollback = false)
+    {
+        await using var db = fixture.Context(true);
+        await using var tx = await db.Database.BeginTransactionAsync(Ct);
+        var result = await ApplyShopCoffeeShelfChangeHandler.Handle(command, ChangeProcessor(db), db, Mock.Of<IMessageBus>(), Ct);
+        if (rollback) await tx.RollbackAsync(Ct);
+        else await tx.CommitAsync(Ct);
+        return result;
+    }
+
+    [Fact]
+    public async Task ShelfSuggestion_OnlyChangesProposedPacks_OneReceiptDespiteConcurrentReplayAndRollback()
+    {
+        var (shop, branch, _) = await SeedAsync();
+        Assert.True((await WriteAsync(new(shop, owner, 0, [new(slug, 250, true)]))).IsSuccess);
+        var version = (await PublicAsync(slug))!.ShelfVersion;
+        var patch = new ShopCoffeeShelfChange(version, [new(slug, 500, true)]);
+        var command = new ApplyShopCoffeeShelfChangeV1(Guid.NewGuid(), shop, Guid.NewGuid(), patch);
+        await using var db = fixture.Context(true);
+        var validation = ChangeProcessor(db);
+        Assert.Equal(204, await validation.ValidateAsync(shop, slug, patch, Ct));
+        Assert.Equal(404, await validation.ValidateAsync(branch, slug, patch, Ct));
+        Assert.Equal(409, await validation.ValidateAsync(branch, slug + "-second", patch, Ct));
+        Assert.Equal(400, await validation.ValidateAsync(shop, slug, new(version, [new(slug, 123, true)]), Ct));
+        Assert.Equal(400, await validation.ValidateAsync(shop, slug, new(version, [new(slug, 250, true)]), Ct));
+        Assert.Equal(400, await validation.ValidateAsync(shop, slug, new(version, [new(slug, 500, false)]), Ct));
+        Assert.Null((await ApplyAsync(command, rollback: true)).RejectionReason);
+        Assert.False(await db.ShopCoffeeShelfChangeReceipts.AnyAsync(x => x.RequestId == command.RequestId, Ct));
+        Assert.Single((await PublicAsync(slug))!.Items);
+        var applied = await Task.WhenAll(ApplyAsync(command), ApplyAsync(command));
+        Assert.All(applied, result => Assert.Null(result.RejectionReason));
+        Assert.Equal(applied[0], applied[1]);
+        Assert.Equal(1, await db.ShopCoffeeShelfChangeReceipts.CountAsync(x => x.RequestId == command.RequestId, Ct));
+        Assert.Equal(2, (await ReadAsync(shop))!.Revision);
+        var updated = (await PublicAsync(slug))!;
+        Assert.Equal([250, 500], updated.Items.Select(x => x.WeightGrams).ToArray());
+        var remove = new ShopCoffeeShelfChange((await PublicAsync(slug))!.ShelfVersion, [new(slug, 250, false)]);
+        Assert.Null((await ApplyAsync(command with { RequestId = Guid.NewGuid(), Change = remove })).RejectionReason);
+        Assert.Equal(500, Assert.Single((await PublicAsync(slug))!.Items).WeightGrams);
+        Assert.False((await ReadAsync(shop))!.Items.Single(x => x.WeightGrams == 250).IsAvailable);
+        Assert.Empty((await PublicAsync(slug + "-second"))!.Items);
+    }
+
+    [Fact]
+    public async Task ShelfSuggestion_DriftAndWithdrawalBecomeDurableRejections()
+    {
+        var (shop, _, product) = await SeedAsync();
+        var version = (await PublicAsync(slug))!.ShelfVersion;
+        var command = new ApplyShopCoffeeShelfChangeV1(Guid.NewGuid(), shop, Guid.NewGuid(), new(version, [new(slug, 500, true)]));
+        Assert.True((await WriteAsync(new(shop, owner, 0, [new(slug, 250, true)]))).IsSuccess);
+        var stale = await ApplyAsync(command);
+        Assert.Contains("changed", stale.RejectionReason);
+        Assert.Equal(250, Assert.Single((await PublicAsync(slug))!.Items).WeightGrams);
+        await using var db = fixture.Context(false);
+        var entity = await db.Shops.SingleAsync(x => x.Id == shop, Ct);
+        var current = command with { RequestId = Guid.NewGuid(), Change = command.Change with { ShelfVersion = (await PublicAsync(slug))!.ShelfVersion } };
+        entity.SetHidden(true);
+        await db.SaveChangesAsync(Ct);
+        var denied = await ApplyAsync(current);
+        Assert.NotNull(denied.RejectionReason);
+        entity.SetHidden(false);
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(denied, await ApplyAsync(current));
+        (await db.CoffeeProducts.SingleAsync(x => x.Id == product, Ct)).SetStatus(CoffeePublicationStatus.Archived);
+        await db.SaveChangesAsync(Ct);
+        Assert.NotNull((await ApplyAsync(current with { RequestId = Guid.NewGuid() })).RejectionReason);
+        Assert.Equal(1, (await ReadAsync(shop))!.Revision);
     }
 
     [Fact]
