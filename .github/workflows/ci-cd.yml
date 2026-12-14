@@ -291,8 +291,10 @@ jobs:
             CityReferenceLiveTests \
             CityCatalogFreshReadLiveTests; do
             result=".test-results/shops-live/${class}.trx"
+            # Manual fixture waits for an interactive loopback client and is not a CI test.
             dotnet "$assembly" \
               -class "CoffeePeek.Shops.Infrastructure.Tests.LivePostgres.${class}" \
+              -nomethod "CoffeePeek.Shops.Infrastructure.Tests.LivePostgres.LoyaltyProgramsLiveTests.ManualLoyaltyApiFixtureSession" \
               -failSkips -noAutoReporters -trx "$result"
             python3 - "$result" "$class" <<'PY'
           import sys
