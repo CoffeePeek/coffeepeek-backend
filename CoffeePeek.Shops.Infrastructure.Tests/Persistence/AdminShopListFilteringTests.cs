@@ -77,7 +77,6 @@ public sealed class AdminShopListFilteringTests
         selected.SetNew(true);
         selected.SetCoffeeFocus(CoffeeFocusType.Specialty);
         selected.SetHidden(true);
-        selected.MarkImportedFromFile(DateTime.UtcNow);
         selected.AddPhotos([new ShopPhoto("photo.jpg", "image/jpeg", "shops/selected/photo", 1, Guid.NewGuid())]);
         db.Entry(selected).Property(s => s.DataCompletenessScore).CurrentValue = 70;
         var category = new EquipmentCategory();
@@ -98,10 +97,10 @@ public sealed class AdminShopListFilteringTests
             IsNew = true, HasPhotos = true, IsHidden = true, MinCompleteness = 60
         };
         var repo = new AdminCoffeeShopQueryRepository(db);
-        var (items, count) = await repo.GetPagedAsync(1, 1, " КОФЕЕК ", CoffeeShopStatus.Active, Ct, true, filters);
+        var (items, count) = await repo.GetPagedAsync(1, 1, " КОФЕЕК ", CoffeeShopStatus.Active, Ct, filters);
         Assert.Equal(1, count);
         Assert.Equal(selected.Id, Assert.Single(items).Id);
-        var (nextPage, sameCount) = await repo.GetPagedAsync(2, 1, "кофеек", null, Ct, true, filters);
+        var (nextPage, sameCount) = await repo.GetPagedAsync(2, 1, "кофеек", null, Ct, filters);
         Assert.Empty(nextPage); Assert.Equal(1, sameCount);
         Assert.Equal(3, (await repo.GetPagedAsync(1, 10, null, null, Ct)).TotalCount); // Hidden shops remain manageable.
         Assert.Empty((await repo.GetPagedAsync(1, 10, null, null, Ct, options: filters with { IsHidden = false })).Items);

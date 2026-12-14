@@ -1,0 +1,59 @@
+name: Coffee cutout image
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - dev/coffee-cutout/**
+      - .github/workflows/coffee-cutout-image.yml
+permissions:
+  contents: read
+jobs:
+  offline-mask:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build production Dockerfile and exercise its cached CPU model offline
+        run: |
+          set -euo pipefail
+          docker build --tag cutout:ci dev/coffee-cutout
+          docker run --rm --network none --read-only --tmpfs /tmp:size=32m \
+            --cap-drop ALL --security-opt no-new-privileges --memory 1g --memory-swap 1g \
+            --cpus 1 -i cutout:ci python - <<'PY'
+          import io, os, secrets, subprocess, sys, time, urllib.request
+          from PIL import Image, ImageDraw
+
+          token = secrets.token_hex(32)
+          worker = subprocess.Popen([sys.executable, 'server.py'],
+                                    env=dict(os.environ, COFFEE_CUTOUT_TOKEN=token))
+          try:
+              base = 'http://127.0.0.1:8080'
+              for _ in range(120):
+                  if worker.poll() is not None:
+                      raise RuntimeError('Worker exited before startup')
+                  try:
+                      with urllib.request.urlopen(base+'/health', timeout=2) as res:
+                          assert res.status == 200
+                      break
+                  except OSError:
+                      time.sleep(1)
+              else:
+                  raise TimeoutError('Offline startup timed out')
+              img = Image.new('RGB', (160, 192), 'white')
+              ImageDraw.Draw(img).rectangle((42, 30, 118, 166), fill='brown')
+              buf = io.BytesIO()
+              img.save(buf, format='PNG')
+              req = urllib.request.Request(base+'/mask', data=buf.getvalue(),
+                  headers={'Authorization': 'Bearer '+token, 'Content-Type': 'image/png'})
+              with urllib.request.urlopen(req, timeout=60) as res:
+                  assert res.status == 200 and res.headers.get_content_type() == 'image/png'
+                  with Image.open(io.BytesIO(res.read())) as mask:
+                      assert mask.format == 'PNG' and mask.size == img.size
+                      mask.load()
+              print('Cached u2netp: offline health and synthetic PNG mask passed')
+          finally:
+              worker.terminate()
+              worker.wait(timeout=10)
+          PY

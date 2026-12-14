@@ -62,7 +62,6 @@
     <Project Path="CoffeePeek.Shared.Web/CoffeePeek.Shared.Web.csproj" />
   </Folder>
   <Folder Name="/Tools/">
-    <Project Path="dev/RestoreShopSchedules/RestoreShopSchedules.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path=".github/workflows/ci-cd.yml" />

@@ -506,10 +506,22 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsBlocked")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsSoftDelete")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
+
+                    b.Property<bool?>("NewsletterOptIn")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("NewsletterPreferenceRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("NewsletterPreferenceUpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(20)
@@ -641,6 +653,43 @@ namespace CoffeePeek.Account.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("UserRoasterCredits", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Account.Persistence.Newsletter.NewsletterMembership", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("ContactId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("NextAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Removing")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("Revision")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SegmentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("ContactId")
+                        .IsUnique();
+
+                    b.HasIndex("NextAttemptUtc");
+
+                    b.ToTable("NewsletterMemberships");
                 });
 
             modelBuilder.Entity("UserRoles", b =>

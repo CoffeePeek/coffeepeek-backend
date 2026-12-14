@@ -33,11 +33,6 @@ public class GetAdminOverviewStatsHandlerTests
             NewCheckInsToday: 0,
             PendingModerationShops: 0,
             PendingModerationCheckIns: 0,
-            ImportPending: 0,
-            ImportPublished: 0,
-            ImportRejected: 0,
-            ImportSkipped: 0,
-            ImportInFeed: 0,
             ShopsAvailable: false,
             ModerationAvailable: false));
 
@@ -52,13 +47,12 @@ public class GetAdminOverviewStatsHandlerTests
         response.Data.ActiveUsers.Should().Be(10);
         response.Data.BlockedUsers.Should().Be(2);
         response.Data.TotalCoffeeShops.Should().Be(0);
-        response.Data.Import.Pending.Should().Be(0);
         response.Data.ShopsAvailable.Should().BeFalse();
         response.Data.ModerationAvailable.Should().BeFalse();
     }
 
     [Fact]
-    public async Task Handle_WhenAllSourcesUp_MapsCatalogAndImportCounts()
+    public async Task Handle_WhenAllSourcesUp_MapsCatalogCounts()
     {
         _users.Setup(r => r.GetStatsAsync(_ct)).ReturnsAsync(new AdminUserStats(
             4, 3, 1, 0, new Dictionary<string, int>(), 0, 0, 0, 0, 0, 0));
@@ -70,11 +64,6 @@ public class GetAdminOverviewStatsHandlerTests
             NewCheckInsToday: 1,
             PendingModerationShops: 3,
             PendingModerationCheckIns: 5,
-            ImportPending: 120,
-            ImportPublished: 8,
-            ImportRejected: 4,
-            ImportSkipped: 1,
-            ImportInFeed: 5,
             ShopsAvailable: true,
             ModerationAvailable: true));
 
@@ -89,9 +78,6 @@ public class GetAdminOverviewStatsHandlerTests
         response.Data.TotalCheckIns.Should().Be(9);
         response.Data.NewCheckInsToday.Should().Be(1);
         response.Data.PendingModerationCheckIns.Should().Be(5);
-        response.Data.Import.Pending.Should().Be(120);
-        response.Data.Import.Published.Should().Be(8);
-        response.Data.Import.InFeed.Should().Be(5);
         response.Data.ShopsAvailable.Should().BeTrue();
         response.Data.ModerationAvailable.Should().BeTrue();
     }
@@ -117,7 +103,7 @@ public class GetAdminOverviewStatsHandlerTests
                 new(90, 18), new(70, 7), new(30, 1), new(95, 38))));
 
         _client.Setup(c => c.GetPlatformStatsAsync(_ct)).ReturnsAsync(new AdminPlatformStatsSnapshot(
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, true, true));
+            0, 0, 0, 0, 0, 0, true, true));
 
         var response = await GetAdminOverviewStatsHandler.Handle(
             new GetAdminOverviewStatsQuery(),

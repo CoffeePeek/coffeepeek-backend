@@ -25,7 +25,6 @@ public class ParseMenuRequestedEventHandlerTests
 
     [Theory]
     [InlineData(MenuParseSourceKind.ModerationShop)]
-    [InlineData(MenuParseSourceKind.ImportCandidate)]
     public async Task LegacyDraftRequest_ReturnsResultToDraftWithoutAPublishedMenuWriteDependency(MenuParseSourceKind kind)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -46,6 +45,16 @@ public class ParseMenuRequestedEventHandlerTests
         parser.Verify(p => p.ParseAsync(It.IsAny<IReadOnlyList<MenuVisionPhoto>>(), ct), Times.Once);
         Assert.DoesNotContain(typeof(ParseMenuRequestedEventHandler).GetConstructors().Single().GetParameters(),
             p => p.ParameterType == typeof(CoffeePeek.Shops.Application.Services.IApplyShopMenuService));
+    }
+
+    [Fact]
+    public async Task RetiredImport_SkipsDownloadAndPaidParse()
+    {
+        var result = Assert.IsType<MenuParsedEvent>(await Handler().Handle(
+            Message(MenuParseSourceKind.ImportCandidate), TestContext.Current.CancellationToken));
+        Assert.False(result.Success);
+        parser.VerifyNoOtherCalls();
+        downloader.VerifyNoOtherCalls();
     }
 
     [Fact]

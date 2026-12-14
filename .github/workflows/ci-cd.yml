@@ -157,6 +157,8 @@ jobs:
           export COFFEEPEEK_LIVE_MINIO_ACCESS_KEY=coffee-legacy-test
           export COFFEEPEEK_LIVE_MINIO_SECRET_KEY=coffee-legacy-test-only
           export PGPASSFILE="$pgpass_file"
+          dotnet CoffeePeek.ModerationService.Tests/bin/Release/net11.0/CoffeePeek.ModerationService.Tests.dll \
+            -class 'CoffeePeek.ModerationService.Tests.ShelfReviewConcurrencyTests' -failSkips -noAutoReporters
           docker network create coffeepeek-photo-test
           docker network connect --alias minio coffeepeek-photo-test coffeepeek-shops-test-minio
           docker build --file deploy/minio/mc.Dockerfile --tag coffeepeek-minio-mc:test deploy/minio
@@ -249,6 +251,9 @@ jobs:
             CoffeeCutoutProjectionLiveTests \
             ShopProfileWolverineLiveTests \
             ShopProfileRevisionLiveTests \
+            OwnerCoffeeShelfLiveTests \
+            LoyaltyFoundationMigrationLiveTests \
+            LoyaltyFoundationLiveTests \
             BusinessOwnershipLiveTests \
             BusinessOwnershipMigrationLiveTests \
             SavedCollectionsMigrationLiveTests \

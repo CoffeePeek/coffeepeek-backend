@@ -23,7 +23,7 @@ public class OpenApiDocumentGenerationTests
         var builder = WebApplication.CreateBuilder();
 
         builder.Services.AddControllers()
-            .AddApplicationPart(typeof(AdminImportController).Assembly);
+            .AddApplicationPart(typeof(ModerationShopsController).Assembly);
         builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecurityTransformer>());
         builder.Services.AddAuthorization();
         builder.Services.AddAuthentication();
@@ -46,7 +46,8 @@ public class OpenApiDocumentGenerationTests
             response.StatusCode.Should().Be(HttpStatusCode.OK, "the OpenAPI document must generate successfully; body: {0}", body);
 
             var document = JsonDocument.Parse(body);
-            document.RootElement.TryGetProperty("paths", out _).Should().BeTrue();
+            document.RootElement.TryGetProperty("paths", out var paths).Should().BeTrue();
+            Assert.DoesNotContain(paths.EnumerateObject(), p => p.Name.StartsWith("/api/admin/import", StringComparison.OrdinalIgnoreCase));
         }
         finally
         {

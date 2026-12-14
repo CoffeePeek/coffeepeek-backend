@@ -12,7 +12,6 @@ public partial class AdminCoffeeShopQueryRepository(ShopsDbContext dbContext) : 
         string? search,
         CoffeeShopStatus? status,
         CancellationToken ct = default,
-        bool? importedFromFile = null,
         AdminCoffeeShopListOptions? options = null)
     {
         options ??= new();
@@ -29,11 +28,6 @@ public partial class AdminCoffeeShopQueryRepository(ShopsDbContext dbContext) : 
 
         if (status.HasValue)
             query = query.Where(s => s.Status == status.Value);
-
-        if (importedFromFile == true)
-            query = query.Where(s => s.ImportedFromFileAt != null);
-        else if (importedFromFile == false)
-            query = query.Where(s => s.ImportedFromFileAt == null);
 
         query = FilterShops(query, options);
         var hits = WithMetrics(query, options);
