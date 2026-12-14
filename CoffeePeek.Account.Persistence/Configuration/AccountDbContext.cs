@@ -58,6 +58,7 @@ public class AccountDbContext(DbContextOptions<AccountDbContext> options, IOptio
     internal Task<int> SaveCoreAsync(bool acceptAllChangesOnSuccess, CancellationToken ct) =>
         base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
 
+    public DbSet<Newsletter.NewsletterMembership> NewsletterMemberships { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<User> Users { get; set; }

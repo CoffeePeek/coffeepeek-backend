@@ -1,5 +1,4 @@
 using CoffeePeek.Moderation.Application.Abstractions;
-using CoffeePeek.Moderation.Infrastructure.Services;
 using CoffeePeek.Moderation.Infrastructure.Shops;
 using CoffeePeek.Moderation.Infrastructure.Notifications;
 using CoffeePeek.Shared.Kernel;
@@ -49,35 +48,6 @@ public static class DependencyInjection
 
         services.AddYandexGeocoding();
 
-        var googlePlacesOptions = services.AddValidateOptions<GooglePlaces>();
-        services.AddHttpClient<IGooglePlacesLookup, GooglePlacesLookup>(client =>
-        {
-            client.BaseAddress = new Uri(googlePlacesOptions.BaseUrl);
-            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(googlePlacesOptions.TimeoutSeconds, 5, 60));
-        });
-
-        // Aspire AddStandardResilienceHandler() defaults to 30s total timeout and overrides HttpClient.Timeout.
-        // Overpass QL for Minsk is declared as [timeout:90] — replace the default pipeline for this client only.
-        var attemptTimeout = TimeSpan.FromSeconds(120);
-
-        services.AddHttpClient<IOverpassClient, OverpassClient>(client =>
-        {
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("CoffeePeek/1.0 (https://coffeepeek.by; osm-import)");
-            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-            // HttpClient's default 100 s timeout wraps the whole pipeline and would kill the 120 s attempt
-            // before Polly's timeouts or retry ever run; let the resilience handler own timeouts.
-            client.Timeout = Timeout.InfiniteTimeSpan;
-        })
-        .RemoveAllResilienceHandlers()
-        .AddStandardResilienceHandler(options =>
-        {
-            options.AttemptTimeout.Timeout = attemptTimeout;
-            options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(150);
-            options.Retry.MaxRetryAttempts = 1;
-            options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(300);
-            options.CircuitBreaker.MinimumThroughput = 100;
-        });
-
         services.AddHttpClient("shops-roaster-lookup", client =>
         {
             client.BaseAddress = new Uri($"http://{AppResources.ShopsService}");
@@ -92,6 +62,7 @@ public static class DependencyInjection
         services.AddScoped<IRoasterExistenceLookup, ShopsRoasterExistenceLookup>();
         services.AddScoped<ICityNameLookup, ShopsCityNameLookup>();
         services.AddScoped<CoffeePeek.Shared.Auth.PublicAddressHttpClient>();
+        services.AddScoped<IShopShelfPreflight, ShopShelfPreflight>();
         services.AddScoped<IPublicAddressLookup, ShopsPublicAddressLookup>();
 
 

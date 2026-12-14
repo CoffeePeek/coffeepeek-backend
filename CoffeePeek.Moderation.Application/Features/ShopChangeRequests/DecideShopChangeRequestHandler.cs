@@ -28,6 +28,25 @@ public static class DecideShopChangeRequestHandler
         var request = await repository.GetByIdAsync(command.RequestId, ct);
         if (request is null) return (Response.Error(404, "Change request not found."), null);
 
+        if (request.Section == DomainSection.CoffeeShelf)
+        {
+            if (request.Status != DomainStatus.Pending || request.ReviewedAtUtc.HasValue)
+                return (Response.Error(409, "This shelf suggestion has already been reviewed."), null);
+            if (command.Status == ModerationStatus.Approved)
+            {
+                if (command.ModeratorUserId == request.SubmittedByUserId)
+                    return (Response.Error(403, "Shelf approval requires a different reviewer."), null);
+                var change = ShopChangeRequestPayload.Deserialize(request.PayloadJson).CoffeeShelf;
+                if (change == null) return (Response.Error(400, "Shelf payload is missing."), null);
+                request.BeginShelfReview(command.ModeratorUserId, DateTime.UtcNow);
+                await ModerationAuditWriter.WriteAsync(auditRepository, ModerationAuditEntityType.ShopChangeRequest,
+                    request.Id, $"{request.ShopId}:{request.Section}", ModerationAuditAction.Pending,
+                    command.ModeratorUserId, "Awaiting shelf application", ct);
+                return (new Response { IsSuccess = true, StatusCode = 202, Message = "Awaiting shelf application." },
+                    new ApplyShopCoffeeShelfChangeV1(request.Id, request.ShopId, command.ModeratorUserId, change));
+            }
+        }
+
         object? outbound = null;
         if (command.Status == ModerationStatus.Approved)
         {

@@ -4,6 +4,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using System.Security.Cryptography;
+using System.Text.Json;
+using CoffeePeek.Account.Infrastructure.Newsletter;
+using CoffeePeek.Account.Application.Features.Newsletter;
 using CoffeePeek.Account.Application.Features.Notifications;
 using CoffeePeek.Account.Domain.Entities.Notifications;
 using CoffeePeek.AccountService.Controllers;
@@ -42,11 +46,21 @@ public sealed class NotificationsGatewayTests
         cities.Setup(x => x.ResolveAsync("minsk", It.IsAny<CancellationToken>())).ReturnsAsync(cityId);
         cities.Setup(x => x.ResolveAsync("offline", It.IsAny<CancellationToken>()))
             .ThrowsAsync(new CoffeePeek.Shared.Kernel.Exceptions.ServiceUnavailableException("Unavailable"));
+        var newsletter = new Mock<INewsletterPreferenceStore>(MockBehavior.Strict);
         var backendBuilder = Host();
         backendBuilder.Configuration["GatewayAuth:SecretKey"] = Secret;
         backendBuilder.Services.AddHeaderUserContext(backendBuilder.Configuration);
         backendBuilder.Services.AddAuthorizationBuilder().AddPolicy("Admin", p => p.RequireRole("Admin"));
         backendBuilder.Services.AddSingleton(store.Object);
+        backendBuilder.Services.AddSingleton(newsletter.Object);
+        var sync = new Mock<INewsletterSync>(MockBehavior.Strict);
+        backendBuilder.Services.AddSingleton(sync.Object);
+        var signingKey = RandomNumberGenerator.GetBytes(32);
+        backendBuilder.Services.Configure<NewsletterOptions>(o =>
+        {
+            o.Enabled = true;
+            o.WebhookSecret = "whsec_" + Convert.ToBase64String(signingKey);
+        });
         backendBuilder.Services.AddSingleton(cities.Object);
         backendBuilder.Services.AddScoped<INotificationCityPreferences, NotificationCityPreferences>();
         backendBuilder.Services.AddProblemDetails();
@@ -82,7 +96,12 @@ public sealed class NotificationsGatewayTests
         try
         {
             using var client = new HttpClient { BaseAddress = new Uri(gateway.Urls.Single()) };
+            await CheckNewsletterWebhookAsync(client, sync, signingKey, ct);
             const string root = "/api/v1/me/notifications";
+            using var anonymousNewsletter = await client.GetAsync(root + "/newsletter", ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousNewsletter.StatusCode);
+            using var anonymousNewsletterPut = await client.PutAsJsonAsync(root + "/newsletter", new { enabled = true }, ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousNewsletterPut.StatusCode);
             using var anonymous = await client.GetAsync(root + "/preferences", ct);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
             using var anonymousCity = await client.PutAsJsonAsync(root + "/city", new { citySlug = "minsk" }, ct);
@@ -98,6 +117,28 @@ public sealed class NotificationsGatewayTests
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(userId, "User"));
             client.DefaultRequestHeaders.Add(GatewayHeaderConsts.XUserId, Guid.NewGuid().ToString());
             client.DefaultRequestHeaders.Add(GatewayHeaderConsts.XUserRole, "Admin");
+            var currentRevision = new string('A', 64);
+            var nextRevision = new string('B', 64);
+            newsletter.Setup(x => x.GetAsync(userId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new NewsletterPreference(true, "pending_confirmation", currentRevision));
+            newsletter.Setup(x => x.SetAsync(userId, false, currentRevision, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new NewsletterPreference(false, "unsubscribed", nextRevision));
+            using var newsletterGet = await client.GetAsync(root + "/newsletter", ct);
+            Assert.Equal(HttpStatusCode.OK, newsletterGet.StatusCode);
+            Assert.True(newsletterGet.Headers.CacheControl?.NoStore == true);
+            Assert.Equal(new NewsletterPreference(true, "pending_confirmation", currentRevision),
+                await newsletterGet.Content.ReadFromJsonAsync<NewsletterPreference>(ct));
+            using var newsletterPut = await client.PutAsJsonAsync(root + "/newsletter", new { enabled = false, revision = currentRevision }, ct);
+            Assert.Equal(HttpStatusCode.OK, newsletterPut.StatusCode);
+            Assert.Equal(new NewsletterPreference(false, "unsubscribed", nextRevision),
+                await newsletterPut.Content.ReadFromJsonAsync<NewsletterPreference>(ct));
+            using var missingNewsletterValue = await client.PutAsJsonAsync(root + "/newsletter", new { }, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, missingNewsletterValue.StatusCode);
+            using var missingRevision = await client.PutAsJsonAsync(root + "/newsletter", new { enabled = true }, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, missingRevision.StatusCode);
+            newsletter.Verify(x => x.GetAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
+            newsletter.Verify(x => x.SetAsync(userId, false, currentRevision, It.IsAny<CancellationToken>()), Times.Once);
+            newsletter.VerifyNoOtherCalls();
             using var inbox = await client.GetAsync(root, ct);
             Assert.Equal(HttpStatusCode.OK, inbox.StatusCode);
             store.Verify(x => x.GetInboxAsync(userId, null, 30, It.IsAny<CancellationToken>()), Times.Once);
@@ -171,6 +212,36 @@ public sealed class NotificationsGatewayTests
                 && n.CreatedByUserId == userId && n.Category == PushNotificationCategory.Custom), It.IsAny<CancellationToken>()), Times.Once);
         }
         finally { await gateway.StopAsync(ct); await backend.StopAsync(ct); }
+    }
+
+    private static async Task CheckNewsletterWebhookAsync(HttpClient client, Mock<INewsletterSync> sync,
+        byte[] key, CancellationToken ct)
+    {
+        const string endpoint = "/api/v1/webhooks/resend/newsletter";
+        const string address = "notice@example.invalid";
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        sync.Setup(s => s.SuppressAsync(id, address, now, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        async Task<HttpStatusCode> Post(bool muted, int age, bool tamper)
+        {
+            var json = JsonSerializer.Serialize(new { type = "contact.updated", created_at = now,
+                data = new { id, email = address, unsubscribed = muted } });
+            var ts = now.AddSeconds(-age).ToUnixTimeSeconds().ToString();
+            var signature = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes($"msg_test.{ts}.{json}"));
+            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+            request.Headers.Add("svix-id", "msg_test");
+            request.Headers.Add("svix-timestamp", ts);
+            request.Headers.Add("svix-signature", "v1,obsolete v1," + Convert.ToBase64String(signature));
+            request.Content = new StringContent(tamper ? json + " " : json, Encoding.UTF8, "application/json");
+            using var result = await client.SendAsync(request, ct);
+            return result.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.Unauthorized, await Post(true, 301, false));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Post(true, -600, false));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Post(true, 0, true));
+        Assert.Equal(HttpStatusCode.NoContent, await Post(false, 0, false));
+        Assert.Equal(HttpStatusCode.NoContent, await Post(true, 0, false));
+        sync.Verify(s => s.SuppressAsync(id, address, now, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private static WebApplicationBuilder Host()

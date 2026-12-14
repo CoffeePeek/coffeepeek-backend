@@ -73,6 +73,8 @@ public static class Extensions
                             // PhotoDelivery spans measure storage separately without exporting those URLs.
                             options.FilterHttpRequestMessage = request =>
                                 !string.Equals(request.RequestUri?.Host, "api.telegram.org", StringComparison.OrdinalIgnoreCase)
+                                // Resend's lookup path may include an email address.
+                                && !string.Equals(request.RequestUri?.Host, "api.resend.com", StringComparison.OrdinalIgnoreCase)
                                 && request.Headers.Authorization?.Scheme is not ("AWS4-HMAC-SHA256" or "AWS")
                                 && request.RequestUri?.Query.Contains("X-Amz-Signature", StringComparison.OrdinalIgnoreCase) != true;
                         });

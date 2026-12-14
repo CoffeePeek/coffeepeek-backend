@@ -40,7 +40,7 @@ public partial class QueryModerationShopRepository(ModerationDbContext dbContext
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = ImportCandidateTextSearch.ToILikeContainsPattern(search.ToLowerInvariant().Replace('ё', 'е'));
+            var term = ModerationTextSearch.ToILikeContainsPattern(search.ToLowerInvariant().Replace('ё', 'е'));
             query = query.Where(s =>
                 EF.Functions.ILike(s.Name.ToLower().Replace("ё", "е"), term, "\\") ||
                 (s.Location != null && EF.Functions.ILike(s.Location.Address.ToLower().Replace("ё", "е"), term, "\\")));

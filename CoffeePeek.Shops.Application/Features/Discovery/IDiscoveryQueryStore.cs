@@ -9,5 +9,6 @@ public interface IDiscoveryQueryStore
     Task<CoffeeShopPage> SearchShopsAsync(CoffeeShopSearchRequest request, Guid? userId, CancellationToken ct);
     Task<CoffeePage> SearchCoffeesAsync(CoffeeSearchRequest request, CancellationToken ct);
     Task<CoffeeFacetsResult> CoffeeFacetsAsync(CoffeeFacetsRequest request, CancellationToken ct);
+    Task<PublicShopCoffeeShelf?> ShopCoffeeShelfAsync(string slug, CancellationToken ct);
     Task<CoffeeDetails?> CoffeeDetailsAsync(string slug, CancellationToken ct);
 }
