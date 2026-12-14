@@ -1,16 +1,13 @@
-name: Photo production operations
+name: CoffeePeek deploy backup evidence
 
 on:
-  push:
-    branches: [codex/photo-archive-backfill]
-    paths: [.github/workflows/photo-production-operations.yml]
   workflow_dispatch:
     inputs:
       operation:
-        description: Explicit operation; storage reads policies, backup preserves databases and rollback images.
+        description: Read service status and the latest verified backup marker.
         type: choice
         default: preflight
-        options: [preflight, storage, backup, inventory, evidence-before, evidence-after, pilot-create, pilot-advance, pilot-status, pilot-pause, canary-prepare, canary-create, canary-verify, canary-cleanup, rollout-enable, rollout-adopt, rollout-advance, rollout-status, rollout-inventory, rollout-verify, rollout-pause, rollout-smoke-create, rollout-smoke-verify, rollout-smoke-cleanup]
+        options: [preflight]
       expected_revision:
         description: Exact deployed Git SHA required by post-deployment operations.
         type: string
@@ -20,12 +17,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: coffeepeek-photo-production-operations
+  group: coffeepeek-release-backup-evidence
   cancel-in-progress: false
 
 jobs:
   inspect:
-    if: github.event_name == 'push' || inputs.operation == 'preflight'
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'preflight'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -43,181 +40,48 @@ jobs:
           VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
         run: bash deploy/scripts/configure-vps-ssh.sh
 
-      - name: Inspect production without changing services
+      - name: Verify the scheduled backup without reading backup data
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           set -euo pipefail
-          umask 077
-          {
-          cat <<'REMOTE'
-          set -euo pipefail
-          set +x
-          cd /opt/coffeepeek
-          test -f deploy/.env
-          set -a
-          source deploy/.env
-          set +a
-          python3 - <<'PREFLIGHT_PY'
-          REMOTE
-          cat dev/photo-variants/photo_production_preflight.py
-          printf '\nPREFLIGHT_PY\n'
-          } | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
-            -o ServerAliveCountMax=4 "$VPS_USER@$VPS_HOST" 'bash -s' \
-            > "$RUNNER_TEMP/photo-production-preflight.json"
-          python3 - "$RUNNER_TEMP/photo-production-preflight.json" <<'PY'
-          import json, sys
-          with open(sys.argv[1], encoding='utf-8') as source:
-              report = json.load(source)
-          if report.get('readOnly') is not True or 'databases' not in report:
-              raise SystemExit('Read-only production observations unavailable.')
-          print(json.dumps(report, indent=2))
+          ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" 'python3 -' <<'PY'
+          import datetime as dt
+          import json, re, subprocess
+
+          unit = "coffeepeek-backup.service"
+          def cmd(args):
+              p = subprocess.run(args, text=True, capture_output=True, timeout=15, check=False)
+              if p.returncode != 0:
+                  raise RuntimeError("Backup evidence unavailable")
+              return p.stdout
+
+          try:
+              status = dict(line.split("=", 1) for line in cmd([
+                  "systemctl", "show", unit, "-p", "LoadState", "-p", "Result",
+                  "-p", "ExecMainStatus", "-p", "ActiveState",
+              ]).splitlines() if "=" in line)
+              if status != dict(LoadState="loaded", Result="success", ExecMainStatus="0",
+                                ActiveState="inactive"):
+                  print(json.dumps({"backupVerified": False, "reason": "backup_service_not_idle_success"}))
+                  raise SystemExit(2)
+              marker = re.compile(r"Verified backup upload completed\. Restore snapshot [a-f0-9]{8,64}\.")
+              launches = cmd(["journalctl", "--unit", unit, "--no-pager", "--output=json", "--lines=60"])
+              candidates = []
+              for line in launches.splitlines():
+                  entry = json.loads(line)
+                  if marker.fullmatch(entry.get("MESSAGE", "")):
+                      candidates.append(int(entry["__REALTIME_TIMESTAMP"]))
+              if not candidates:
+                  print(json.dumps({"backupVerified": False, "reason": "journal_marker_not_found"}))
+                  raise SystemExit(3)
+              timestamp = dt.datetime.fromtimestamp(max(candidates) / 1e6, dt.timezone.utc)
+              now = dt.datetime.now(dt.timezone.utc)
+              fresh = dt.timedelta(0) <= now - timestamp <= dt.timedelta(hours=24)
+              print(json.dumps({"backupVerified": fresh, "verifiedSnapshotAtUtc": timestamp.isoformat()}))
+              raise SystemExit(0 if fresh else 4)
+          except (ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
+              print(json.dumps({"backupVerified": False, "reason": "metadata_unavailable"}))
+              raise SystemExit(5)
           PY
-
-      - name: Save sanitized production observations
-        uses: actions/upload-artifact@v6
-        with:
-          name: photo-production-preflight
-          path: ${{ runner.temp }}/photo-production-preflight.json
-          retention-days: 7
-
-  operate:
-    if: github.event_name == 'workflow_dispatch' && inputs.operation != 'preflight' && inputs.operation != 'storage' && inputs.operation != 'backup'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - name: Checkout reviewed operator source
-        uses: actions/checkout@v5
-      - name: Setup deployment SSH identity
-        uses: webfactory/ssh-agent@v0.10.0
-        with:
-          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
-      - name: Trust configured deployment host
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
-        run: bash deploy/scripts/configure-vps-ssh.sh
-      - name: Install versioned operators outside the application checkout
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-        run: |
-          set -euo pipefail
-          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
-          operator_dir="/var/lib/coffeepeek/photo-backfill/operators/$GITHUB_SHA/$GITHUB_RUN_ID"
-          tar -czf - dev/photo-variants/*.py | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 \
-            "$VPS_USER@$VPS_HOST" "umask 077; mkdir -p '$operator_dir'; tar -xzf - -C '$operator_dir'"
-      - name: Execute one explicit bounded operation
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          PHOTO_OPERATION: ${{ inputs.operation }}
-          EXPECTED_DEPLOY_SHA: ${{ inputs.expected_revision }}
-        run: |
-          set -euo pipefail
-          umask 077
-          case "$PHOTO_OPERATION" in
-            inventory|pilot-create|pilot-advance|pilot-status|pilot-pause) operator=photo_production_inventory.py ;;
-            evidence-before|evidence-after) operator=photo_production_evidence.py ;;
-            canary-prepare|canary-create|canary-verify|canary-cleanup) operator=photo_production_activation.py ;;
-            rollout-enable|rollout-adopt|rollout-advance|rollout-status|rollout-inventory|rollout-verify|rollout-pause) operator=photo_production_rollout.py ;;
-            rollout-smoke-create|rollout-smoke-verify|rollout-smoke-cleanup) operator=photo_production_rollout_smoke.py ;;
-            *) exit 1 ;;
-          esac
-          [[ -z "$EXPECTED_DEPLOY_SHA" || "$EXPECTED_DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$PHOTO_OPERATION" == canary-prepare || -n "$EXPECTED_DEPLOY_SHA" ]]
-          operator_path="/var/lib/coffeepeek/photo-backfill/operators/$GITHUB_SHA/$GITHUB_RUN_ID/dev/photo-variants/$operator"
-          set +e
-          {
-          printf 'photo_operation=%q\nexpected_deploy_sha=%q\noperator_path=%q\n' "$PHOTO_OPERATION" "$EXPECTED_DEPLOY_SHA" "$operator_path"
-          cat <<'REMOTE'
-          set -euo pipefail
-          set +x
-          umask 077
-          cd /opt/coffeepeek/deploy
-          source scripts/release-lock.sh
-          lock_release
-          require_no_pending_release
-          cd ..
-          set -a
-          source deploy/.env
-          set +a
-          export PHOTO_OPERATION="$photo_operation" EXPECTED_DEPLOY_SHA="$expected_deploy_sha"
-          python3 "$operator_path"
-          REMOTE
-          } | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
-            -o ServerAliveCountMax=4 "$VPS_USER@$VPS_HOST" 'bash -s' \
-            > "$RUNNER_TEMP/photo-production-operation.json"
-          operation_status=$?
-          set -e
-          python3 -m json.tool "$RUNNER_TEMP/photo-production-operation.json"
-          exit "$operation_status"
-      - name: Save sanitized operation result
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: photo-production-operation
-          path: ${{ runner.temp }}/photo-production-operation.json
-          retention-days: 7
-
-  preserve:
-    if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'storage' || inputs.operation == 'backup')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Checkout reviewed operator source
-        uses: actions/checkout@v5
-      - name: Setup deployment SSH identity
-        uses: webfactory/ssh-agent@v0.10.0
-        with:
-          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
-      - name: Trust configured deployment host
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
-        run: bash deploy/scripts/configure-vps-ssh.sh
-      - name: Preserve production rollback material without stopping writers
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          PHOTO_OPERATION: ${{ inputs.operation }}
-        run: |
-          set -euo pipefail
-          umask 077
-          [[ "$PHOTO_OPERATION" == storage || "$PHOTO_OPERATION" == backup ]]
-          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
-          set +e
-          {
-          printf 'export PHOTO_OPERATION=%q GITHUB_RUN_ID=%q\n' "$PHOTO_OPERATION" "$GITHUB_RUN_ID"
-          cat <<'REMOTE'
-          set -euo pipefail
-          set +x
-          umask 077
-          cd /opt/coffeepeek/deploy
-          source scripts/release-lock.sh
-          lock_release
-          require_no_pending_release
-          cd ..
-          test -f deploy/.env
-          set -a
-          source deploy/.env
-          set +a
-          python3 - <<'GUARD_PY'
-          REMOTE
-          cat dev/photo-variants/photo_production_guard.py
-          printf '\nGUARD_PY\n'
-          } | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
-            -o ServerAliveCountMax=4 "$VPS_USER@$VPS_HOST" 'bash -s' \
-            > "$RUNNER_TEMP/photo-production-preservation.json"
-          operation_status=$?
-          set -e
-          python3 -m json.tool "$RUNNER_TEMP/photo-production-preservation.json"
-          exit "$operation_status"
-      - name: Save sanitized preservation report
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: photo-production-preservation
-          path: ${{ runner.temp }}/photo-production-preservation.json
-          retention-days: 7
