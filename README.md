@@ -1,7 +1,7 @@
 # CoffeePeek Backend
 
 CoffeePeek is a platform for discovering specialty coffee shops: search and map, check-ins, owner
-tools, and a moderation pipeline for user suggestions and bulk imports (OSM, files).
+tools, and a moderation pipeline for user suggestions.
 This repository is the **backend only** — a set of .NET 11 microservices behind a YARP gateway.
 
 ## Contents
@@ -23,7 +23,7 @@ This repository is the **backend only** — a set of .NET 11 microservices behin
 | **Gateway** (YARP) | Single entry point: JWT validation, CORS, per-client rate limiting, routing, Scalar API docs |
 | **Account** | Users, email and OAuth sign-in, JWT issuing, profiles, account deletion, user statistics |
 | **Shops** | Published catalog: shops, search, map/clusters, coffee zones, check-ins, menus (OpenAI vision parsing), owner and admin tools, app downloads |
-| **Moderation** | Queue for shop/roaster suggestions, canonical check-in submissions, shop change requests and issue reports; import pipeline (OSM Overpass, files, Google Places status, Yandex geocoding); audit log |
+| **Moderation** | Queue for shop/roaster suggestions, canonical check-in submissions, shop change requests and issue reports; audit log |
 | **Media** | Uploads and photo storage (MinIO / S3) |
 
 Each bounded context is layered DDD: **Domain → Application** (CQRS handlers on Wolverine) **→ Infrastructure →
@@ -162,8 +162,7 @@ its scripts also supply the connection strings and other required settings.
   geocoding through the transactional outbox; refresh the suggestion after processing to see validated coordinates.
   Moderation resolves the current city through Shops and rejects results if either the city or street has changed.
   Previously saved incorrect coordinates are not automatically backfilled by this change.
-- Optional integrations: `OpenAiOptions` (menu parsing), `GooglePlaces`
-  (import status checks). See `deploy/.env.example` for the full production variable list.
+- Optional integrations: `OpenAiOptions` (menu parsing). See `deploy/.env.example` for the full production variable list.
 - Install local secret checks once per checkout: `python dev/security/scan_secrets.py install --hooks`.
   They check staged changes before commit and history before push. CI runs the same scanner and blocks
   image publishing on new findings. See [secret handling and the completed exposure review](docs/security/secrets.md).
@@ -241,7 +240,7 @@ dotnet test CoffeePeek.slnx --collect:"XPlat Code Coverage"   # coverage
 
 | Project | Covers |
 |---|---|
-| `*.Domain.Tests` | Aggregates, value objects, import parsers/classifiers, matchers |
+| `*.Domain.Tests` | Aggregates, value objects |
 | `*.Application.Tests` | Command/query handlers and application services (mocked dependencies) |
 | `*.Infrastructure.Tests` | Message consumers, external clients, EF queries (InMemory provider) |
 | `CoffeePeek.Gateway.Tests` | Route configuration, auth policies, rate limiting |

@@ -56,9 +56,15 @@ Do not delete journal rows or silently disable its triggers as a privacy workaro
 
 ## Migration and rollback
 
-`20261212141522_AddLoyaltyFoundation` adds only 14 Loyalty tables, their indexes/FKs
+`20261214100000_AddLoyaltyFoundation` adds only 14 Loyalty tables, their indexes/FKs
 and the journal triggers. Existing shop/profile/menu data is neither backfilled nor
 rewritten. The EF snapshot is updated and has no pending model changes.
+
+The unreleased Loyalty migrations follow the deployed shop shelf and receipt migrations.
+The rollback boundary for the foundation is ShopCoffeeShelfChangeReceipts, not
+AddCoffeeCutoutProjection. Recreate disposable development databases that ran the
+old draft IDs. Do not apply to a persistent database containing draft IDs until
+its migration history and data have been reconciled separately.
 
 Apply through the existing Shops deployment migration step before any future writer
 is enabled. This change has been applied only to disposable local PostgreSQL databases.

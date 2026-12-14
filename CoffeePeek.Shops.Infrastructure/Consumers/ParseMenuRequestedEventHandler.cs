@@ -27,6 +27,11 @@ public class ParseMenuRequestedEventHandler(
     [MessageTimeout(300)]
     public async Task<object> Handle(ParseMenuRequestedEvent message, CancellationToken ct)
     {
+        // Old queued imports must not start downloads or billable OCR.
+        if (message.SourceKind == MenuParseSourceKind.ImportCandidate)
+            return new MenuParsedEvent(message.SourceKind, message.SourceId, null, false,
+                "Venue import retired.", null, [], [], DateTime.UtcNow);
+
         // P15 briefly emitted this legacy envelope with JobId. Forward it to the new
         // short-transaction worker without paying for OCR in this eager EF transaction.
         if (message.SourceKind == MenuParseSourceKind.PublishedShop && message.JobId is { } jobId)

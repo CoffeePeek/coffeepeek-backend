@@ -126,7 +126,7 @@ do not expose private business data or erase the customer's existing wallet.
 
 ## Migration and executed evidence — 12 December 2026
 
-`20261212150518_AddLoyaltyPrograms` adds `LoyaltyProgramDrafts`, `LoyaltyRulePoints`
+`20261214100200_AddLoyaltyPrograms` adds `LoyaltyProgramDrafts`, `LoyaltyRulePoints`
 and `LoyaltyCampaignPoints`, routing/receipt uniqueness indexes and the EF snapshot.
 There are now 21 Loyalty tables. Existing foundation rows are not heuristically
 assigned participation scopes. Down refuses populated new tables; application

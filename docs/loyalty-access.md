@@ -92,7 +92,7 @@ can require support to repair grouping. Old groups are not silently reassigned.
 
 ## Migration and verification — 12 December 2026
 
-`20261212144159_AddLoyaltyStaffAccess` adds only the four access tables and their
+`20261214100100_AddLoyaltyStaffAccess` adds only the four access tables and their
 indexes/FKs. Its Down refuses populated access tables. Empty Down/reapply and the
 pre-Loyalty upgrade remain covered by the foundation migration test. No production
 migration or live-account operation was performed.

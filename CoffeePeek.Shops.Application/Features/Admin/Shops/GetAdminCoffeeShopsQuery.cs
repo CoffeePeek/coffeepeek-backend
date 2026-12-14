@@ -8,5 +8,4 @@ public record GetAdminCoffeeShopsQuery(
     int PageSize = 20,
     string? Search = null,
     DomainCoffeeShopStatus? Status = null,
-    bool? ImportedFromFile = null,
     AdminCoffeeShopListOptions? Options = null);

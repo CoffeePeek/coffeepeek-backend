@@ -21,7 +21,6 @@ public static class AdminPublishedShopMapper
         shop.ModerationId,
         shop.CreatedAtUtc,
         shop.IsHidden,
-        shop.ImportedFromFileAt,
         MapPhotos(shop.ShopPhotos, mediaOptions),
         shop.Description,
         (ContractPriceRange)shop.PriceRange,

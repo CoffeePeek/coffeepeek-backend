@@ -59,6 +59,42 @@ public sealed class ShopProfileWolverineLiveTests : IClassFixture<ShopsLiveDatab
         Assert.Single(Assert.Single((await verify.Shops.SingleAsync(s => s.Id == shop.Id, ct)).Schedules).Intervals);
     }
 
+    [Fact]
+    public async Task ManualCreate_RacingRequestsPublishOneShopWithoutAnImportRecord()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var city = new City("manual-" + Guid.NewGuid().ToString("N"));
+        await using (var seed = fixture.Context()) { seed.Cities.Add(city); await seed.SaveChangesAsync(ct); }
+        var command = new CreateAdminCoffeeShopCommand(new CreateAdminCoffeeShopRequest(
+            "Manual Cafe", Contract.Enums.PriceRange.Moderate, new(city.Id, "Main 23", 53.9m, 27.5m),
+            Schedules: [new ScheduleDto(DayOfWeek.Tuesday, true, [])]), Guid.NewGuid());
+
+        async Task<Response<AdminPublishedShopDto>> Attempt()
+        {
+            await using var db = fixture.Context();
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var result = await CreateAdminCoffeeShopHandler.Handle(command,
+                new QueryCoffeeShopRepository(db), new QueryCityRepository(db), new QueryEquipmentRepository(db),
+                new QueryCoffeeBeanRepository(db), new QueryRoasterRepository(db), new QueryBrewMethodRepository(db),
+                new QueryShopTagRepository(db), Mock.Of<IMessageBus>(), Options.Create(new MediaPublicUrlOptions()),
+                Mock.Of<IAddressGeocoder>(), ct);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return result;
+        }
+
+        var attempts = await Task.WhenAll(Attempt(), Attempt());
+        var created = Assert.Single(attempts, a => a.IsSuccess);
+        Assert.Equal(409, Assert.Single(attempts, a => !a.IsSuccess).StatusCode);
+        await using var read = fixture.Context();
+        var shop = await read.Shops.Include(s => s.Schedules).SingleAsync(s => s.Location!.CityId == city.Id, ct);
+        Assert.Equal(created.Data!.Id, shop.Id);
+        Assert.Null(shop.ModerationId);
+        Assert.Null(shop.ImportedFromFileAt);
+        Assert.NotEmpty(shop.PublicSlug!);
+        Assert.True(Assert.Single(shop.Schedules).IsClosed);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

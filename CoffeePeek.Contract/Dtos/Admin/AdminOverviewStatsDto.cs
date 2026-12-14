@@ -23,7 +23,6 @@ public record AdminOverviewStatsDto(
     int PendingModerationCheckIns,
     int NewCoffeeShopsToday,
     int NewCheckInsToday,
-    AdminImportOverviewStatsDto Import,
     bool ShopsAvailable = true,
     bool ModerationAvailable = true,
     int DailyActiveUsers = 0,

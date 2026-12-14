@@ -280,6 +280,7 @@ public sealed class PublicAddressGatewaySmokeTests
         moderationBuilder.Services.AddScoped<PublicAddressHttpClient>();
         moderationBuilder.Services.AddHttpClient("shops-roaster-lookup", c => c.BaseAddress = new Uri(Address(shops)));
         moderationBuilder.Services.AddScoped<IPublicAddressLookup, CoffeePeek.Moderation.Infrastructure.Shops.ShopsPublicAddressLookup>();
+        moderationBuilder.Services.AddScoped<IShopShelfPreflight, CoffeePeek.Moderation.Infrastructure.Shops.ShopShelfPreflight>();
         moderationBuilder.Services.AddScoped<PublicModerationService>();
         await using var moderation = moderationBuilder.Build();
         MapControllers(moderation, "moderation");
@@ -506,6 +507,15 @@ public sealed class PublicAddressGatewaySmokeTests
             NoInternalIds(changeJson);
             changeJson!["data"]!["payload"]!["tags"]![0]!.GetValue<string>().Should().Be("dog-friendly");
             changeJson["data"]!["id"]!.GetValue<Guid>().Should().Be(changeId);
+            using var internalShelf = await authenticated.PostAsJsonAsync(
+                $"/internal/shop-coffee-shelves/{shop.Id}/validate?slug=26-october-16", new { }, Ct);
+            internalShelf.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            using var invalidShelf = await authenticated.PostAsJsonAsync("/api/ShopChangeRequests", new
+            {
+                shop = "26-october-16", section = (int)ShopChangeSection.CoffeeShelf,
+                payload = new { coffeeShelf = new { shelfVersion = "bad-version", items = Array.Empty<object>() } }
+            }, Ct);
+            invalidShelf.StatusCode.Should().Be(HttpStatusCode.BadRequest, await invalidShelf.Content.ReadAsStringAsync(Ct));
             using var nullSlug = await authenticated.PostAsJsonAsync("/api/ModerationShops", new
                 { name = "Bad cafe", address = "October 18", city = "minsk", beans = new string?[] { null } }, Ct);
             nullSlug.StatusCode.Should().Be(HttpStatusCode.BadRequest, await nullSlug.Content.ReadAsStringAsync(Ct));

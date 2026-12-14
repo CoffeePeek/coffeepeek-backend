@@ -207,7 +207,7 @@ public sealed class LoyaltyStaffAccessLiveTests : IClassFixture<ShopsLiveDatabas
         var seed = await Seed(); var invite = await Invite(seed);
         await using var db = fixture.Context(false);
         var latest = (await db.Database.GetAppliedMigrationsAsync(Ct)).Last();
-        var script = db.GetService<IMigrator>().GenerateScript(latest, "20261212141522_AddLoyaltyFoundation", MigrationsSqlGenerationOptions.NoTransactions);
+        var script = db.GetService<IMigrator>().GenerateScript(latest, "20261214100000_AddLoyaltyFoundation", MigrationsSqlGenerationOptions.NoTransactions);
         var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(script, Ct));
         Assert.Contains("Loyalty staff access data exists", error.MessageText);
         Assert.True(await db.Set<LoyaltyStaffInvitation>().AnyAsync(x => x.Id == invite.InvitationId, Ct));

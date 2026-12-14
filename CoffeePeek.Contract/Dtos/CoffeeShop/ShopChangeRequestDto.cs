@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using CoffeePeek.Contract.Enums;
 
 namespace CoffeePeek.Contract.Dtos.CoffeeShop;
@@ -13,4 +14,8 @@ public record ShopChangeRequestDto(
     DateTime? ReviewedAtUtc,
     string? RejectionReason,
     DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsApplying => Section == ShopChangeSection.CoffeeShelf && Status == ModerationStatus.Pending && ReviewedAtUtc != null;
+}

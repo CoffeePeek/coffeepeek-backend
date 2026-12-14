@@ -8,6 +8,23 @@ public class QueryCoffeeShopRepository(ShopsDbContext dbContext) : IQueryCoffeeS
 {
     private readonly DbSet<CoffeeShop> _repository = dbContext.Shops;
     
+    public async Task<bool> IsDuplicateForCreateAsync(Guid cityId, string name, string address, CancellationToken ct)
+    {
+        // Wolverine owns the transaction. Serialize concurrent manual submissions for this city.
+        if (dbContext.Database.IsNpgsql())
+        {
+            if (dbContext.Database.CurrentTransaction is null)
+                throw new InvalidOperationException("Creating a shop requires a transaction.");
+            var key = $"manual-shop:{cityId}";
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+        }
+
+        return await dbContext.Shops.AsNoTracking().AnyAsync(s => s.Location != null &&
+            s.Location.CityId == cityId && s.Name.Trim().ToLower() == name.ToLower() &&
+            s.Location.Address.Trim().ToLower() == address.ToLower(), ct);
+    }
+
     public void Add(CoffeeShop shop)
     {
         AttachCatalogReferencesAsUnchanged(shop);
@@ -92,14 +109,4 @@ public class QueryCoffeeShopRepository(ShopsDbContext dbContext) : IQueryCoffeeS
         return shopIds.ToHashSet();
     }
 
-    public Task<List<CoffeeShop>> ListForEnrichmentAsync(
-        IReadOnlyCollection<Guid> shopIds,
-        decimal minLat, decimal maxLat, decimal minLon, decimal maxLon,
-        CancellationToken ct = default) =>
-        _repository
-            .AsSingleQuery()
-            .Where(s => shopIds.Contains(s.Id)
-                        || (s.Location.Latitude >= minLat && s.Location.Latitude <= maxLat
-                            && s.Location.Longitude >= minLon && s.Location.Longitude <= maxLon))
-            .ToListAsync(ct);
 }

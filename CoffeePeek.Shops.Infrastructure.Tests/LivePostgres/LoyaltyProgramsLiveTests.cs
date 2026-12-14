@@ -166,8 +166,8 @@ public sealed partial class LoyaltyProgramsLiveTests : IClassFixture<ShopsLiveDa
     {
         var setup = await Setup(false); await using var db = fixture.Context(false);
         Assert.False(db.Database.HasPendingModelChanges());
-        const string current = "20261212150518_AddLoyaltyPrograms";
-        var script = db.GetService<IMigrator>().GenerateScript(current, "20261212144159_AddLoyaltyStaffAccess", MigrationsSqlGenerationOptions.NoTransactions);
+        const string current = "20261214100200_AddLoyaltyPrograms";
+        var script = db.GetService<IMigrator>().GenerateScript(current, "20261214100100_AddLoyaltyStaffAccess", MigrationsSqlGenerationOptions.NoTransactions);
         var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(script, Ct));
         Assert.Contains("Loyalty program data exists", ex.MessageText);
         Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync(Ct));
