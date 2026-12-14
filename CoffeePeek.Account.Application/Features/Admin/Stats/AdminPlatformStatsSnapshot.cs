@@ -7,10 +7,5 @@ public sealed record AdminPlatformStatsSnapshot(
     int NewCheckInsToday,
     int PendingModerationShops,
     int PendingModerationCheckIns,
-    int ImportPending,
-    int ImportPublished,
-    int ImportRejected,
-    int ImportSkipped,
-    int ImportInFeed,
     bool ShopsAvailable,
     bool ModerationAvailable);

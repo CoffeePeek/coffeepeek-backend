@@ -39,7 +39,6 @@ public class ResponseGenericJsonTests
         payload!.IsSuccess.Should().BeTrue();
         payload.Data.Should().NotBeNull();
         payload.Data.TotalCoffeeShops.Should().Be(12);
-        payload.Data.ImportInFeed.Should().Be(9);
     }
 
     [Fact]

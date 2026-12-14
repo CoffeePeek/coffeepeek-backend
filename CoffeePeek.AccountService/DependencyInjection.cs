@@ -1,4 +1,7 @@
 ﻿using CoffeePeek.AccountService.Realtime;
+using CoffeePeek.Account.Application.Features.Newsletter;
+using CoffeePeek.Account.Infrastructure.Newsletter;
+using Microsoft.Extensions.Options;
 using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Application.Features.Notifications;
 using CoffeePeek.Account.Infrastructure.Notifications;
@@ -25,6 +28,20 @@ public static class DependencyInjection
 
         services.AddControllersModule();
         services.AddSignalR();
+        services.AddOptions<NewsletterOptions>().BindConfiguration("Newsletter")
+            .Validate(o => !o.Enabled || o.IsConfigured, "Newsletter requires a segment, API key and signing secret.")
+            .ValidateOnStart();
+        services.AddHttpClient<INewsletterContacts, ResendNewsletterContacts>((sp, http) =>
+        {
+            var options = sp.GetRequiredService<IOptions<NewsletterOptions>>().Value;
+            http.BaseAddress = new Uri("https://api.resend.com/");
+            http.Timeout = TimeSpan.FromSeconds(8);
+            if (options.Enabled) http.DefaultRequestHeaders.Authorization = new("Bearer", options.ApiKey);
+        })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers()
+            .RemoveAllResilienceHandlers();
+        services.AddHostedService<Notifications.NewsletterWorker>();
         services.AddScoped<ISessionTerminationNotifier, SignalRSessionTerminationNotifier>();
         services.AddHostedService<CoffeePeek.AccountService.Notifications.PushNotificationWorker>();
         services.AddHttpClient<IPushSender, FcmPushSender>(client => client.Timeout = TimeSpan.FromSeconds(20))
