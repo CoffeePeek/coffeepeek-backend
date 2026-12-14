@@ -15,7 +15,7 @@ namespace CoffeePeek.ShopsService.Controllers;
 [Tags("Loyalty")]
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class LoyaltyProgramsController(IMessageBus bus, IUserContext user, IConfiguration configuration) : ControllerBase
+public sealed class LoyaltyProgramsController(IMessageBus bus, IUserContext user) : ControllerBase
 {
     [HttpPost("owner/businesses")]
     [ProducesResponseType<Response<LoyaltyBusinessDto>>(StatusCodes.Status200OK)]
@@ -70,13 +70,8 @@ public sealed class LoyaltyProgramsController(IMessageBus bus, IUserContext user
     [RequestSizeLimit(4096)]
     [ProducesResponseType<Response<LoyaltyClaimedCouponDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
-    public Task<IActionResult> Claim(Guid id, ClaimLoyaltyCampaignRequest r, CancellationToken ct)
-    {
-        if (!configuration.GetValue<bool>("Loyalty:ClaimsEnabled") ||
-            !configuration.GetValue<bool>("Loyalty:AccessEnabled") || !configuration.GetValue<bool>("Loyalty:PresentationsEnabled"))
-            return Task.FromResult<IActionResult>(StatusCode(503, new ErrorResponse("Claims are not enabled.", "FEATURE_DISABLED")));
-        return Send<LoyaltyClaimedCouponDto>(new ClaimLoyaltyCampaignCommand(user.GetUserIdOrThrow(), id, r.RequestId), ct);
-    }
+    public Task<IActionResult> Claim(Guid id, ClaimLoyaltyCampaignRequest r, CancellationToken ct) =>
+        Send<LoyaltyClaimedCouponDto>(new ClaimLoyaltyCampaignCommand(user.GetUserIdOrThrow(), id, r.RequestId), ct);
 
     [HttpPost("programs/{id:guid}/memberships")]
     [ProducesResponseType<Response<LoyaltyCardDto>>(StatusCodes.Status200OK)]
@@ -104,7 +99,6 @@ public sealed class LoyaltyProgramsController(IMessageBus bus, IUserContext user
         Send<LoyaltyPage<LoyaltyCampaignDto>>(new GetOwnerLoyaltyCampaignsQuery(user.GetUserIdOrThrow(), businessId, id, cursor, limit), ct);
     private async Task<IActionResult> Send<T>(object command, CancellationToken ct)
     {
-        if (!configuration.GetValue<bool>("Loyalty:ProgramsEnabled")) return StatusCode(503, new ErrorResponse("Loyalty programs are not enabled.", "FEATURE_DISABLED"));
         var response = await bus.InvokeAsync<Response<T>>(command, ct);
         return response.IsSuccess ? Ok(response) : StatusCode(response.StatusCode ?? 400, response);
     }

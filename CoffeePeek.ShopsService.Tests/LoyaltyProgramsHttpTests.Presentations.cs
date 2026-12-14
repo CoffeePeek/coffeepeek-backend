@@ -11,35 +11,11 @@ public sealed partial class LoyaltyProgramsHttpTests
     private const string IssuePath = "/api/loyalty/presentations";
     private const string ResolvePath = "/api/loyalty/work/presentations/resolve";
 
-    [Theory]
-    [InlineData(true, true, false)]
-    [InlineData(true, false, true)]
-    [InlineData(false, true, true)]
-    public async Task PresentationRoutesArePrivateAndEachSwitchFailsClosed(bool programs, bool access, bool presentations)
-    {
-        await using var f = await Fixture.Start(programs, access, presentations);
-        foreach (var (path, body) in new (string, object?)[]
-        {
-            (IssuePath, new { requestId = Guid.NewGuid(), membershipId = Guid.NewGuid(), purpose = "Accrual" }),
-            (ResolvePath, new { token = "opaque", pointId = Guid.NewGuid() }),
-            ($"/api/loyalty/me/orders/{Guid.NewGuid()}", null),
-            ($"/api/loyalty/work/orders/{Guid.NewGuid()}", null)
-        })
-        {
-            using var request = f.Request(body is null ? HttpMethod.Get : HttpMethod.Post, path, body);
-            using var disabled = await f.Client.SendAsync(request, Ct);
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, disabled.StatusCode);
-            using var anonymous = new HttpRequestMessage(request.Method, path);
-            using var denied = await f.Client.SendAsync(anonymous, Ct);
-            Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
-        }
-        Assert.Empty(f.Bus.Invocations);
-    }
 
     [Fact]
     public async Task PresentationEndpointsUseTrustedActorAndDoNotCacheOrPrintCodes()
     {
-        await using var f = await Fixture.Start(true, true, true);
+        await using var f = await Fixture.Start();
         f.Success<LoyaltyPresentationDto>(); f.Success<LoyaltyResolvedPresentationDto>(); f.Success<LoyaltyOrderOutcomeDto>();
         var requestId = Guid.NewGuid(); var membershipId = Guid.NewGuid(); var couponId = Guid.NewGuid();
         var pointId = Guid.NewGuid(); var orderId = Guid.NewGuid(); var actorId = Guid.NewGuid();
@@ -73,7 +49,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [Fact]
     public async Task DeniedIssueIncludesRetryAfterWithoutBlockingIndependentScanLimit()
     {
-        await using var f = await Fixture.Start(true, true, true);
+        await using var f = await Fixture.Start();
         f.Success<LoyaltyPresentationDto>(); f.Success<LoyaltyResolvedPresentationDto>();
         for (var i = 0; i <= 10; i++)
         {

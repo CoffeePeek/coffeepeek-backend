@@ -60,6 +60,19 @@ fi
 
 upsert_if_empty GATEWAY_AUTH_SECRET "${gateway_secret}"
 
+# Keep issued Loyalty QR codes verifiable across service restarts and deploys.
+loyalty_key="${LOYALTY_PRESENTATION_KEY:-}"
+if [[ -z "${loyalty_key}" ]]; then
+  command -v openssl >/dev/null 2>&1 || { echo "openssl is required to generate LOYALTY_PRESENTATION_KEY" >&2; exit 1; }
+  loyalty_key="$(openssl rand -base64 32)"
+  echo "==> Writing LOYALTY_PRESENTATION_KEY to .env"
+fi
+if [[ ! "${loyalty_key}" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+  echo "LOYALTY_PRESENTATION_KEY must be 32 bytes encoded as Base64" >&2
+  exit 1
+fi
+upsert_if_empty LOYALTY_PRESENTATION_KEY "${loyalty_key}"
+
 # Persist separate database passwords before Compose loads the service environment.
 for service in ACCOUNT SHOPS MODERATION MEDIA; do
   for role in APP MIGRATOR; do

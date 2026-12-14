@@ -51,8 +51,7 @@ subsequent writers, client QR flows and on-device acceptance remain outstanding.
 
 ## Rollout and verification
 
-All three switches (`Loyalty:PresentationsEnabled`, `Loyalty:ProgramsEnabled`,
-`Loyalty:AccessEnabled`) must be enabled; defaults remain off. Provision
+There is no global Loyalty switch. Provision
 `Loyalty:PresentationKey` as a dedicated random 32-byte Base64 secret shared
 across instances, not as a checked-in setting. Missing/invalid keys prevent
 issuance. On rotation allow old presentations to expire; a fresh request is
@@ -62,9 +61,8 @@ limits are 10 issue and 60 resolve attempts per actor per minute **per instance*
 budget. Review privacy, retention and logging before enabling any real writes.
 
 Migration `20261214100300_AddLoyaltyPresentations` adds the presentation table
-and a global unique order-id lookup. Down refuses a populated table. Prefer
-disabling the switches rather than deleting receipts. No production migration
-or configuration is part of this change.
+and a global unique order-id lookup. Down refuses a populated table. Pause the affected program rather than
+deleting receipts. Pausing stops new accrual while preserving existing history.
 
 Run ShopsService.Tests (HTTP, generated handlers and OpenAPI) and
 Shops.Infrastructure.Tests with the Loyalty filter against an isolated

@@ -12,11 +12,9 @@ ShopsService. Existing Shops ownership and Menus definitions are accessed throug
 read/lock adapters; their tables are never modified by Loyalty. The store owns
 its transaction and the generated Wolverine adapters resolve its scoped ports.
 
-`Loyalty:ProgramsEnabled` is **false by default**. Public and private endpoints
-return 503 `FEATURE_DISABLED` until explicitly enabled. Staff access has the
-separate existing `Loyalty:AccessEnabled` switch. No production flag, migration,
-account data or deployment was changed. R-01 privacy/retention, protected key-ring
-and operator prerequisites remain necessary before production writes.
+Endpoints do not require a deployment flag. A café participates only after its
+verified owner binds the point and publishes its program. Privacy/retention,
+protected key-ring and operator prerequisites still apply to production writes.
 
 This slice implements explicit business grouping, program/campaign drafts and
 publication, participation, public terms and personal reads. QR presentations,
