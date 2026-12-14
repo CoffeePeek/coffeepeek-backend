@@ -1,8 +1,10 @@
 using System;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CoffeePeek.Account.Application.Common;
 using CoffeePeek.Account.Application.Features.Auth.RegisterUser;
+using CoffeePeek.Account.Application.Features.Newsletter;
 using CoffeePeek.Account.Domain.Entities.RoleAggregate;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Domain.Services;
@@ -46,6 +48,55 @@ public class RegisterUserHandlerTests
             _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
         _queryRepoMock.Verify(r => r.Add(It.Is<DomainUser>(u =>
             u.AnalyticsEnabled == enabled && u.AnalyticsPreferenceUpdatedAtUtc.HasValue == selected.HasValue), _ct), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("", null, "pending_confirmation", "pending_confirmation")]
+    [InlineData(",\"newsletterConsent\":null", null, "pending_confirmation", "pending_confirmation")]
+    [InlineData(",\"newsletterConsent\":false", false, "unsubscribed", "unsubscribed")]
+    [InlineData(",\"newsletterConsent\":true", true, "pending_email_verification", "subscribed")]
+    public async Task NewsletterChoiceRequiresVerifiedEmailAndIsIndependentOfAnalytics(
+        string field, bool? choice, string initialStatus, string verifiedStatus)
+    {
+        var json = $$"""
+            {"userName":"testuser","email":"user@example.com","password":"password123","analyticsEnabled":false{{field}}}
+            """;
+        var command = JsonSerializer.Deserialize<RegisterUserCommand>(json, JsonSerializerOptions.Web)!;
+        DomainUser? added = null;
+        _queryRepoMock.Setup(r => r.Add(It.IsAny<DomainUser>(), _ct))
+            .Callback<DomainUser, CancellationToken>((user, _) => added = user);
+
+        var (_, registered) = await RegisterUserHandler.Handle(command, _queryRepoMock.Object,
+            _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(_ct), Times.Once);
+        var account = added!;
+        account.AnalyticsEnabled.Should().BeFalse();
+        account.NewsletterOptIn.Should().Be(choice);
+        account.NewsletterPreferenceRevision.HasValue.Should().Be(choice.HasValue);
+        account.NewsletterPreferenceUpdatedAtUtc.HasValue.Should().Be(choice.HasValue);
+        if (choice.HasValue)
+            account.NewsletterPreferenceUpdatedAtUtc!.Value.Kind.Should().Be(DateTimeKind.Utc);
+
+        string Status() => NewsletterPreference.From(account.NewsletterOptIn,
+            account.Credentials.EmailConfirmed, "test-revision").Status;
+
+        Status().Should().Be(initialStatus);
+        account.ConfirmEmail(registered.ConfirmationToken!);
+        Status().Should().Be(verifiedStatus);
+    }
+
+    [Fact]
+    public async Task RegistrationRetryCannotSubscribeAnExistingAccount()
+    {
+        _queryRepoMock.Setup(r => r.IsEmailUnique(It.IsAny<string>(), _ct)).ReturnsAsync(false);
+        var command = CreateCommand() with { NewsletterConsent = true };
+        Func<Task> retry = () => RegisterUserHandler.Handle(command, _queryRepoMock.Object,
+            _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+
+        await retry.Should().ThrowAsync<DomainException>().WithMessage("Email already exists");
+        _queryRepoMock.Verify(r => r.Add(It.IsAny<DomainUser>(), _ct), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(_ct), Times.Never);
     }
 
     [Fact]
