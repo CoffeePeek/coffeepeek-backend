@@ -46,7 +46,7 @@ public class AdminCoffeeShopsController(IMessageBus bus, IUserContext userContex
         var userId = userContext.GetUserId();
         if ((request.FavoritesOnly || request.VisitedOnly) && userId is null) return Unauthorized();
         var query = new GetAdminCoffeeShopsQuery(request.Page, request.PageSize, request.Search,
-            request.Status, request.ImportedFromFile, request.ToOptions(userId));
+            request.Status, request.ToOptions(userId));
         var response = await bus.InvokeAsync<Response<GetAdminCoffeeShopsResponse>>(query, ct);
 
         if (response.IsSuccess && response.Data is not null)

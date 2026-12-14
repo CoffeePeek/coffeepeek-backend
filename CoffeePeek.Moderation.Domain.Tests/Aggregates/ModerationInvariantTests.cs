@@ -1,6 +1,5 @@
 using CoffeePeek.Moderation.Domain.Aggregates;
 using CoffeePeek.Moderation.Domain.Aggregates.Enums;
-using CoffeePeek.Moderation.Domain.Aggregates.ShopImportCandidateAggregate;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using FluentAssertions;
 
@@ -70,16 +69,6 @@ public class ModerationInvariantTests
     }
 
     [Fact]
-    public void InvalidContactPatch_DoesNotPartiallyChangeCandidate()
-    {
-        var candidate = Candidate();
-        Action patch = () => candidate.PatchContacts("@newprofile", true, "new phone", true, "invalid", true, null, false);
-        patch.Should().Throw<DomainException>();
-        candidate.Instagram.Should().BeNull();
-        candidate.Phone.Should().BeNull();
-    }
-
-    [Fact]
     public void InvalidPhotoMetadata_IsRejectedByBothSubmissionTypes()
     {
         Action shopPhoto = () => Shop().AddPhoto("a.jpg", "image/jpeg", "key", 0);
@@ -89,39 +78,10 @@ public class ModerationInvariantTests
         roasterPhoto.Should().Throw<DomainException>();
     }
 
-    [Fact]
-    public void InvalidImportDecision_DoesNotChangeStatus()
-    {
-        var candidate = Candidate();
-        Action decide = () => candidate.Decide((ImportQueueStatus)99, null, [], Guid.NewGuid(), false, DateTimeOffset.UtcNow);
-
-        decide.Should().Throw<DomainException>();
-        candidate.QueueStatus.Should().Be(ImportQueueStatus.Pending);
-    }
-
-    [Fact]
-    public void ImportPublication_LocksContactChanges_AndPublishedIdentity()
-    {
-        var candidate = Candidate();
-        candidate.Decide(ImportQueueStatus.Published, ImportCoffeeFocus.Cafe, [], Guid.NewGuid(), false, DateTimeOffset.UtcNow);
-        Action patch = () => candidate.PatchContacts(null, false, "new phone", true, null, false, null, false);
-        patch.Should().Throw<DomainException>();
-        var id = Guid.NewGuid();
-        candidate.AttachPublishedShop(id);
-        candidate.AttachPublishedShop(id);
-        Action relink = () => candidate.AttachPublishedShop(Guid.NewGuid());
-        relink.Should().Throw<DomainException>();
-        candidate.ResultingShopId.Should().Be(id);
-    }
-
     private static ModerationShop Shop()
     {
         var shop = ModerationShop.Create("Cafe", null, Guid.NewGuid(), null, CoffeeFocus.Cafe);
         shop.SetLocation(new ModerationLocation("Address", 53, 27));
         return shop;
     }
-
-    private static ShopImportCandidate Candidate() => ShopImportCandidate.FromOsm(
-        new("node/1", "Cafe", "Address", 53, 27, null, null, null, null, null, null, null, null,
-            new Dictionary<string, string> { ["amenity"] = "cafe" }), DateTimeOffset.UtcNow);
 }

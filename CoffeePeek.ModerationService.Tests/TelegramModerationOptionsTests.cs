@@ -48,7 +48,6 @@ public class TelegramModerationOptionsTests
             new Dictionary<string, string?>
             {
                 ["YandexApiOptions:ApiKey"] = "test",
-                ["GooglePlaces:ApiKey"] = "test",
                 ["TelegramModeration:BotToken"] = "123456:fake-test-token",
                 ["TelegramModeration:ChatId"] = "-123",
                 ["TelegramModeration:RelayUrl"] = relayUrl

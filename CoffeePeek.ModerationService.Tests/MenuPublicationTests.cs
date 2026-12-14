@@ -86,7 +86,7 @@ public class MenuPublicationTests
     }
 
     private static MenuParsedEventHandler Parser(ModerationDbContext db) => new(
-        new ShopImportCandidateRepository(db), new ModerationShopRepository(db),
+        new ModerationShopRepository(db),
         new UnitOfWork<ModerationDbContext>(db), NullLogger<MenuParsedEventHandler>.Instance);
 
     private static ModerationDbContext NewDb() => new(new DbContextOptionsBuilder<ModerationDbContext>()
