@@ -1,6 +1,8 @@
 using CoffeePeek.Contract.Dtos.CoffeeShop;
 using CoffeePeek.Contract.Enums;
 using CoffeePeek.Moderation.Application.Features.ShopChangeRequests;
+using CoffeePeek.Moderation.Application.Abstractions;
+using Envelope = CoffeePeek.Shared.Kernel.Response.Response;
 using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Auth.Constants;
 using CoffeePeek.Shared.Kernel.Response;
@@ -28,15 +30,38 @@ public class ShopChangeRequestsController(
     [ProducesResponseType<Response<PublicShopChangeRequestDto>>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Create(
         [FromBody] PublicCreateShopChangeRequest request,
+        [FromServices] IShopShelfPreflight preflight,
         CancellationToken ct)
     {
         var shopTask = WriteStageTrace.MeasureAsync("shop_change", "shop_lookup",
             () => discovery.ResolveIdAsync("shops", request.Shop, ct));
         var payloadTask = WriteStageTrace.MeasureAsync("shop_change", "payload_lookup",
             () => discovery.PayloadAsync(request.Payload, ct));
-        await Task.WhenAll(shopTask, payloadTask);
+        try
+        {
+            await Task.WhenAll(shopTask, payloadTask);
+        }
+        catch (Polly.ExecutionRejectedException) when (request.Section == ShopChangeSection.CoffeeShelf && !ct.IsCancellationRequested)
+        {
+            return StatusCode(503, Envelope.Error(503, "The shelf could not be verified. Try again."));
+        }
         var command = new CreateShopChangeRequestCommand(await shopTask,
             request.Section, await payloadTask) { UserId = userContext.GetUserIdOrThrow() };
+        if (command.Section == ShopChangeSection.CoffeeShelf)
+        {
+            try { ShopChangeRequestPayload.Serialize(command.Section, command.Payload); }
+            catch (ArgumentException ex) { return BadRequest(Envelope.Error(400, ex.Message)); }
+            var status = await preflight.ValidateAsync(
+                command.ShopId, request.Shop.ToLowerInvariant(), command.Payload.CoffeeShelf!, ct);
+            if (status != 204)
+                return StatusCode(status, Envelope.Error(status, status switch
+                {
+                    409 => "The shelf changed. Reload before submitting.",
+                    404 => "Shop not found.",
+                    400 => "Invalid packs or no change to the shelf.",
+                    _ => "The shelf could not be verified. Try again."
+                }));
+        }
         var response = WithPhotoUrls(await WriteStageTrace.MeasureAsync("shop_change", "commit",
             () => bus.InvokeAsync<Response<ShopChangeRequestDto>>(command, ct)));
         return response is { IsSuccess: true, Data: not null }
@@ -108,6 +133,8 @@ public class ShopChangeRequestsController(
     }
 
     [HttpPut("{id:guid}/status")]
+    [ProducesResponseType<Response>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<Response>(StatusCodes.Status409Conflict)]
     [Authorize(Policy = RoleConsts.Moderator)]
     [ProducesResponseType<Response>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Decide(
@@ -118,6 +145,8 @@ public class ShopChangeRequestsController(
         var response = await bus.InvokeAsync<Response>(
             new DecideShopChangeRequestCommand(
                 id, body.Status, body.Comment, userContext.GetUserIdOrThrow()), ct);
+        if (response.IsSuccess && response.StatusCode == StatusCodes.Status202Accepted)
+            return Accepted(response);
         return response.IsSuccess
             ? Ok(response)
             : StatusCode(response.StatusCode ?? StatusCodes.Status400BadRequest, response);

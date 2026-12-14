@@ -9,4 +9,5 @@ namespace CoffeePeek.Contract.Dtos.PublicAddresses;
 public sealed record PublicShopChangePayloadDto(
     string? Description = null, ShopChangeContactsDto? Contacts = null, ShopChangeGalleryDto? Photos = null,
     string[]? Tags = null, string[]? Roasters = null, string[]? Equipments = null,
-    ShopChangeMenuDto? Menu = null, string[]? BrewMethods = null);
+    ShopChangeMenuDto? Menu = null, string[]? BrewMethods = null,
+    ShopCoffeeShelfChange? CoffeeShelf = null);

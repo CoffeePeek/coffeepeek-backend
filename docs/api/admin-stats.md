@@ -42,7 +42,7 @@ or `Admin` through the gateway and in the owning service:
 
 | Method | URL | Data available to the web client |
 |--------|-----|----------------------------------|
-| GET | `/api/admin/stats/overview` | All overview cards: users, activity, shops, check-ins, moderation and imports |
+| GET | `/api/admin/stats/overview` | All overview cards: users, activity, shops, check-ins, moderation |
 | GET | `/api/admin/stats/users/timeseries?days=30` | User registration and daily active user charts |
 | GET | `/api/admin/stats/shops/timeseries?days=30` | Shop and check-in charts |
 | GET | `/api/admin/stats/shops/insights` | Ratings, top shops and app downloads |
@@ -208,7 +208,6 @@ Query params: none.
     "pendingModerationCheckIns": 18,
     "newCoffeeShopsToday": 1,
     "newCheckInsToday": 23,
-    "import": { "pending": 120, "published": 80, "rejected": 40, "skipped": 6, "inFeed": 75 },
     "shopsAvailable": true,
     "moderationAvailable": true,
     "dailyActiveUsers": 143,
@@ -238,7 +237,6 @@ Query params: none.
 | `totalCheckIns` | All currently approved public visits in visible shops; repeated visits count individually |
 | `newCoffeeShopsToday`, `newCheckInsToday` | Created since 00:00 UTC today; check-ins must also be currently approved/public in a visible shop |
 | `pendingModerationShops`, `pendingModerationCheckIns` | Shop items / canonical check-in submission snapshots waiting in moderation |
-| `import.*` | Shop import candidate counts by state |
 | `shopsAvailable`, `moderationAvailable` | `false` when that service did not answer — its numbers are `0`, not real zeros |
 
 Edge cases / changes:
@@ -450,14 +448,6 @@ export interface ApiResponse<T> {
 }
 
 // GET /api/admin/stats/overview
-export interface AdminImportOverviewStatsDto {
-  pending: number;
-  published: number;
-  rejected: number;
-  skipped: number;
-  inFeed: number;
-}
-
 export interface AdminOverviewStatsDto {
   totalUsers: number;
   usersRegisteredToday: number;
@@ -469,7 +459,6 @@ export interface AdminOverviewStatsDto {
   pendingModerationCheckIns: number;
   newCoffeeShopsToday: number;
   newCheckInsToday: number;
-  import: AdminImportOverviewStatsDto;
   shopsAvailable: boolean;
   moderationAvailable: boolean;
   dailyActiveUsers: number;

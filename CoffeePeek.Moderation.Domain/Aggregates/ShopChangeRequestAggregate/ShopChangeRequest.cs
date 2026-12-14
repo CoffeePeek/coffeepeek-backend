@@ -45,8 +45,33 @@ public sealed class ShopChangeRequest : Entity<Guid>
         PayloadJson = payloadJson;
     }
 
+    // A reviewed Pending shelf is reserved by one decision, never shown as Approved
+    // before Shops has committed the stock update and its durable receipt.
+    public void BeginShelfReview(Guid reviewerId, DateTime utcNow)
+    {
+        EnsurePending();
+        EnsureModerator(reviewerId);
+        if (Section != ShopChangeSection.CoffeeShelf || reviewerId == SubmittedByUserId)
+            throw new DomainException("An independent reviewer is required for a shelf change.");
+        ReviewedByUserId = reviewerId;
+        ReviewedAtUtc = utcNow;
+    }
+
+    public bool CompleteShelfReview(Guid reviewerId, string? rejection, DateTime utcNow)
+    {
+        if (Section != ShopChangeSection.CoffeeShelf || Status != ModerationStatus.Pending ||
+            ReviewedAtUtc == null || ReviewedByUserId != reviewerId)
+            return false;
+        Status = rejection is null ? ModerationStatus.Approved : ModerationStatus.Rejected;
+        RejectionReason = rejection is { Length: > 500 } ? rejection[..500] : rejection;
+        ReviewedAtUtc = utcNow;
+        return true;
+    }
+
     public bool Approve(Guid moderatorUserId, DateTime utcNow)
     {
+        if (Section == ShopChangeSection.CoffeeShelf)
+            throw new DomainException("Shelf approval requires an application receipt.");
         if (Status == ModerationStatus.Approved) return false;
         EnsurePending();
         EnsureModerator(moderatorUserId);
@@ -77,7 +102,7 @@ public sealed class ShopChangeRequest : Entity<Guid>
     /// <returns>False when the request is not Approved (duplicate or out-of-order notification).</returns>
     public bool MarkApplyFailed(string reason, DateTime utcNow)
     {
-        if (Status != ModerationStatus.Approved) return false;
+        if (Section == ShopChangeSection.CoffeeShelf || Status != ModerationStatus.Approved) return false;
 
         var text = $"Could not be applied: {reason}".Trim();
         Status = ModerationStatus.Rejected;
@@ -88,7 +113,7 @@ public sealed class ShopChangeRequest : Entity<Guid>
 
     private void EnsurePending()
     {
-        if (Status != ModerationStatus.Pending)
+        if (Status != ModerationStatus.Pending || ReviewedAtUtc != null)
             throw new DomainException("Only pending change requests can be modified or decided.");
     }
 

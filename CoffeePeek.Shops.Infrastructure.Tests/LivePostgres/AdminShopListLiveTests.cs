@@ -33,7 +33,6 @@ public sealed class AdminShopListLiveTests : IClassFixture<ShopsLiveDatabase>
         var selected = AddShop(db, city, prefix + " Alpha", 60);
         selected.SetCoffeeFocus(CoffeeFocusType.Specialty); selected.SetPriceRange(PriceRange.Cheap);
         selected.SetLocation(city.Id, "Selected street", 53.901m, 27.56m);
-        selected.MarkImportedFromFile(DateTime.UtcNow);
         selected.AddPhotos([new ShopPhoto("photo.jpg", "image/jpeg", prefix + "/photo", 1, viewer)]);
         selected.AddSchedule(Enum.GetValues<DayOfWeek>().Select(day => ShopSchedule.Create(day, false,
             [ShopScheduleInterval.Create(TimeSpan.Zero, TimeSpan.FromDays(1))])).ToList());
@@ -98,9 +97,9 @@ public sealed class AdminShopListLiveTests : IClassFixture<ShopsLiveDatabase>
             var individual = await repo.GetPagedAsync(1, 100, prefix, null, Ct, options: filters);
             Assert.True(individual.Items.Any(s => s.Id == selected.Id), name);
         }
-        var match = await repo.GetPagedAsync(1, 1, prefix, CoffeeShopStatus.Active, Ct, true, rich);
+        var match = await repo.GetPagedAsync(1, 1, prefix, CoffeeShopStatus.Active, Ct, rich);
         Assert.Equal(1, match.TotalCount); Assert.Equal(selected.Id, Assert.Single(match.Items).Id);
-        var emptyPage = await repo.GetPagedAsync(2, 1, prefix, CoffeeShopStatus.Active, Ct, true, rich);
+        var emptyPage = await repo.GetPagedAsync(2, 1, prefix, CoffeeShopStatus.Active, Ct, rich);
         Assert.Equal(1, emptyPage.TotalCount); Assert.Empty(emptyPage.Items);
     }
 
