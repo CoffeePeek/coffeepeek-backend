@@ -15,7 +15,7 @@ public sealed class LoyaltyAccessHttpTests
     [Fact]
     public async Task AnonymousAndForgedGatewayIdentityCannotInvokeAccessCommands()
     {
-        await using var fixture = await Fixture.Start(true);
+        await using var fixture = await Fixture.Start();
         foreach (var path in new[] { "/api/loyalty/work/access", "/api/loyalty/invitations/00000000-0000-0000-0000-000000000001/accept" })
         {
             using var request = new HttpRequestMessage(path.EndsWith("accept") ? HttpMethod.Post : HttpMethod.Get, path);
@@ -29,20 +29,9 @@ public sealed class LoyaltyAccessHttpTests
         Assert.Empty(fixture.Bus.Invocations);
     }
     [Fact]
-    public async Task DisabledByDefaultDoesNotInvokeAnyWriter()
-    {
-        await using var fixture = await Fixture.Start(false);
-        using var request = fixture.Request(HttpMethod.Post, $"/api/loyalty/owner/businesses/{Guid.NewGuid()}/invitations",
-            new { requestId = Guid.NewGuid(), recipientUserId = Guid.NewGuid(), pointIds = new[] { Guid.NewGuid() }, expiresAtUtc = DateTime.UtcNow.AddDays(1) });
-        using var response = await fixture.Client.SendAsync(request, Ct);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        Assert.Contains("FEATURE_DISABLED", await response.Content.ReadAsStringAsync(Ct));
-        Assert.Empty(fixture.Bus.Invocations);
-    }
-    [Fact]
     public async Task NormalSignedInUserCanReadWorkAccessWithoutGlobalOwnerRole()
     {
-        await using var fixture = await Fixture.Start(true);
+        await using var fixture = await Fixture.Start();
         fixture.Bus.Setup(b => b.InvokeAsync<Response<LoyaltyWorkPoint[]>>(It.IsAny<object>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()))
             .ReturnsAsync(Response<LoyaltyWorkPoint[]>.Success([]));
         using var request = fixture.Request(HttpMethod.Get, $"/api/loyalty/work/access?actorId={Guid.NewGuid()}");
@@ -55,7 +44,7 @@ public sealed class LoyaltyAccessHttpTests
     [Fact]
     public async Task InviteAcceptAndRevokeUseTrustedActorAndDoNotTrustBodyActor()
     {
-        await using var fixture = await Fixture.Start(true);
+        await using var fixture = await Fixture.Start();
         fixture.Bus.Setup(b => b.InvokeAsync<Response<LoyaltyInvitationDto>>(It.IsAny<object>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()))
             .ReturnsAsync(Response<LoyaltyInvitationDto>.Success(null!));
         fixture.Bus.Setup(b => b.InvokeAsync<Response<LoyaltyGrantDto>>(It.IsAny<object>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()))
@@ -83,7 +72,7 @@ public sealed class LoyaltyAccessHttpTests
     [Fact]
     public async Task AccessRevocationHasStableForbiddenCode()
     {
-        await using var fixture = await Fixture.Start(true);
+        await using var fixture = await Fixture.Start();
         fixture.Bus.Setup(b => b.InvokeAsync<Response<LoyaltyGrantDto>>(It.IsAny<object>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()))
             .ThrowsAsync(new ForbiddenException("Work access changed.", "WORK_ACCESS_REVOKED"));
         using var request = fixture.Request(HttpMethod.Post, $"/api/loyalty/invitations/{Guid.NewGuid()}/accept",
@@ -98,13 +87,13 @@ public sealed class LoyaltyAccessHttpTests
         public Guid Actor { get; } = Guid.NewGuid();
         public HttpClient Client { get; } = client;
         public Mock<IMessageBus> Bus { get; } = bus;
-        public static async Task<Fixture> Start(bool enabled)
+        public static async Task<Fixture> Start()
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions {
                 ApplicationName = typeof(LoyaltyAccessController).Assembly.GetName().Name, EnvironmentName = "Testing" });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> {
-                ["GatewayAuth:SecretKey"] = Secret, ["Loyalty:AccessEnabled"] = enabled ? "true" : "false" });
+                ["GatewayAuth:SecretKey"] = Secret });
             builder.Services.AddPresentation(builder.Configuration);
             var bus = new Mock<IMessageBus>(); builder.Services.AddSingleton(bus.Object);
             var app = builder.Build(); app.UseExceptionHandler(); app.UseAuthentication(); app.UseAuthorization(); app.MapControllers();

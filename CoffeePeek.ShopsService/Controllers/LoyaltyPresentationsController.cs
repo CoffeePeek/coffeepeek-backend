@@ -13,7 +13,7 @@ namespace CoffeePeek.ShopsService.Controllers;
 [RequestSizeLimit(4096)]
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class LoyaltyPresentationsController(IMessageBus bus, IUserContext user, IConfiguration configuration,
+public sealed class LoyaltyPresentationsController(IMessageBus bus, IUserContext user,
     LoyaltyPresentationLimits limits) : ControllerBase
 {
     /// <summary>Issue or safely retry one short-lived code for the authenticated member.</summary>
@@ -45,9 +45,6 @@ public sealed class LoyaltyPresentationsController(IMessageBus bus, IUserContext
     private async Task<IActionResult> Send<T>(Func<Guid, object> create, CancellationToken ct, bool? issue = null)
     {
         var actor = user.GetUserIdOrThrow();
-        if (!configuration.GetValue<bool>("Loyalty:PresentationsEnabled") || !configuration.GetValue<bool>("Loyalty:ProgramsEnabled") ||
-            !configuration.GetValue<bool>("Loyalty:AccessEnabled"))
-            return StatusCode(503, new ErrorResponse("Loyalty presentations are not enabled.", "FEATURE_DISABLED"));
         if (issue.HasValue && limits.RetryAfter(actor, issue.Value) is > 0 and var seconds)
         {
             Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);

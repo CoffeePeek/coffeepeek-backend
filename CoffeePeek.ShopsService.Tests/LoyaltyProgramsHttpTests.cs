@@ -16,7 +16,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [Fact]
     public async Task GuestCanReadOnlyPublishedQuerySurfaceButPrivateRoutesRequireTrustedIdentity()
     {
-        await using var f = await Fixture.Start(true);
+        await using var f = await Fixture.Start();
         f.Bus.Setup(x => x.InvokeAsync<Response<LoyaltyPublicProgramDto>>(It.IsAny<object>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()))
             .ReturnsAsync(Response<LoyaltyPublicProgramDto>.Success(Public()));
         foreach (var path in new[] { $"/api/loyalty/programs/{Guid.NewGuid()}", "/api/loyalty/programs/by-shop/synthetic" })
@@ -27,7 +27,7 @@ public sealed partial class LoyaltyProgramsHttpTests
             Assert.DoesNotContain("draft", body, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("ownerUserId", body, StringComparison.OrdinalIgnoreCase);
         }
-        foreach (var path in new[] { "/api/loyalty/me/wallet", $"/api/loyalty/owner/programs/{Guid.NewGuid()}", $"/api/loyalty/me/memberships/{Guid.NewGuid()}/history" })
+        foreach (var path in new[] { "/api/loyalty/work/access", $"/api/loyalty/work/orders/{Guid.NewGuid()}", $"/api/loyalty/me/orders/{Guid.NewGuid()}", "/api/loyalty/me/wallet", $"/api/loyalty/owner/programs/{Guid.NewGuid()}", $"/api/loyalty/me/memberships/{Guid.NewGuid()}/history" })
         {
             using var response = await f.Client.GetAsync(path, Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -38,21 +38,24 @@ public sealed partial class LoyaltyProgramsHttpTests
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         Assert.Equal(2, f.Bus.Invocations.Count);
     }
-    [Fact]
-    public async Task ProgramsApiIsDisabledByDefaultForPublicAndPrivateCalls()
+    [Theory]
+    [InlineData("/api/loyalty/presentations")]
+    [InlineData("/api/loyalty/work/presentations/resolve")]
+    [InlineData("/api/loyalty/work/orders/quotes")]
+    [InlineData("/api/loyalty/work/orders/00000000-0000-0000-0000-000000000001/confirm")]
+    [InlineData("/api/loyalty/work/orders/00000000-0000-0000-0000-000000000001/cancel")]
+    [InlineData("/api/loyalty/campaigns/00000000-0000-0000-0000-000000000001/claims")]
+    public async Task LoyaltyWritesAlwaysRequireTrustedIdentity(string path)
     {
-        await using var f = await Fixture.Start(false);
-        using var publicResult = await f.Client.GetAsync($"/api/loyalty/programs/{Guid.NewGuid()}", Ct);
-        using var privateRequest = f.Request(HttpMethod.Get, "/api/loyalty/me/wallet");
-        using var privateResult = await f.Client.SendAsync(privateRequest, Ct);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, publicResult.StatusCode);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, privateResult.StatusCode);
+        await using var f = await Fixture.Start();
+        using var anonymous = await f.Client.PostAsJsonAsync(path, new { }, Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         Assert.Empty(f.Bus.Invocations);
     }
     [Fact]
     public async Task JoinWalletAndHistoryAlwaysUseAuthenticatedAccountAndNoStore()
     {
-        await using var f = await Fixture.Start(true);
+        await using var f = await Fixture.Start();
         f.Success<LoyaltyCardDto>(); f.Success<LoyaltyWalletPage>(); f.Success<LoyaltyHistoryPage>();
         var program = Guid.NewGuid(); var member = Guid.NewGuid(); var request = Guid.NewGuid();
         using (var call = f.Request(HttpMethod.Post, $"/api/loyalty/programs/{program}/memberships", new { requestId = request, actorId = Guid.NewGuid() }))
@@ -70,7 +73,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [Fact]
     public async Task DraftDefaultsAndOwnerActorAreServerControlled()
     {
-        await using var f = await Fixture.Start(true); f.Success<LoyaltyOwnerProgramDto>(); f.Success<LoyaltyBusinessDto>();
+        await using var f = await Fixture.Start(); f.Success<LoyaltyOwnerProgramDto>(); f.Success<LoyaltyBusinessDto>();
         var business = Guid.NewGuid(); var point = Guid.NewGuid(); var drink = Guid.NewGuid();
         using var request = f.Request(HttpMethod.Post, $"/api/loyalty/owner/businesses/{business}/programs/drafts", new {
             requestId = Guid.NewGuid(), actorId = Guid.NewGuid(), rules = new { name = "Rules", threshold = 6, eligibleDrinkIds = new[] { drink }, rewardDrinkIds = new[] { drink }, pointIds = new[] { point } } });
@@ -82,7 +85,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [Fact]
     public async Task ManagementRoutesDispatchCommandsAndPreserveRevisionAndScope()
     {
-        await using var f = await Fixture.Start(true);
+        await using var f = await Fixture.Start();
         f.Success<LoyaltyOwnerProgramDto>(); f.Success<LoyaltyCampaignDto>(); f.Success<LoyaltyBusinessDto>();
         var id = Guid.NewGuid(); var business = Guid.NewGuid(); var requestId = Guid.NewGuid(); var point = Guid.NewGuid(); var drink = Guid.NewGuid();
         var rule = new { name = "Rules", threshold = 6, eligibleDrinkIds = new[] { drink }, rewardDrinkIds = new[] { drink }, pointIds = new[] { point } };
@@ -108,7 +111,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [Fact]
     public async Task OversizedManagementRequestIsRejectedBeforeCommandDispatch()
     {
-        await using var f = await Fixture.Start(true); f.Success<LoyaltyBusinessDto>();
+        await using var f = await Fixture.Start(); f.Success<LoyaltyBusinessDto>();
         using var request = f.Request(HttpMethod.Post, "/api/loyalty/owner/businesses", new { requestId = Guid.NewGuid(), title = new string('x', 70000), shopIds = new[] { Guid.NewGuid() } });
         using var response = await f.Client.SendAsync(request, Ct);
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
@@ -117,7 +120,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [Fact]
     public async Task OwnerDiscoveryListsUseTrustedActorAndPageParameters()
     {
-        await using var f = await Fixture.Start(true);
+        await using var f = await Fixture.Start();
         f.Success<LoyaltyPage<LoyaltyBusinessDto>>(); f.Success<LoyaltyPage<LoyaltyProgramSummary>>(); f.Success<LoyaltyPage<LoyaltyCampaignDto>>();
         var business = Guid.NewGuid(); var program = Guid.NewGuid();
         foreach (var path in new[] { "owner/businesses?limit=2", $"owner/businesses/{business}/programs?limit=2", $"owner/programs/{program}/campaigns?businessId={business}&limit=2" })
@@ -135,13 +138,11 @@ public sealed partial class LoyaltyProgramsHttpTests
         private const string Secret = "program-http-test-only-secret-at-least-32-characters";
         public Guid Actor { get; } = Guid.NewGuid(); public HttpClient Client { get; } = client; public Mock<IMessageBus> Bus { get; } = bus;
         public void Success<T>() => Bus.Setup(x => x.InvokeAsync<Response<T>>(It.IsAny<object>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>())).ReturnsAsync(Response<T>.Success(default!));
-        public static async Task<Fixture> Start(bool enabled, bool access = false, bool presentations = false,
-            bool claims = false, bool orders = false, ILoyaltyOrderStore? orderStore = null)
+        public static async Task<Fixture> Start(ILoyaltyOrderStore? orderStore = null)
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(LoyaltyProgramsController).Assembly.GetName().Name, EnvironmentName = "Testing" });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
-            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["GatewayAuth:SecretKey"] = Secret, ["Loyalty:ProgramsEnabled"] = enabled.ToString(),
-                ["Loyalty:OrdersEnabled"] = orders.ToString(), ["Loyalty:ClaimsEnabled"] = claims.ToString(), ["Loyalty:AccessEnabled"] = access.ToString(), ["Loyalty:PresentationsEnabled"] = presentations.ToString() });
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["GatewayAuth:SecretKey"] = Secret });
             builder.Services.AddPresentation(builder.Configuration);
             var bus = new Mock<IMessageBus>();
             if (orderStore is null) builder.Services.AddSingleton(bus.Object);

@@ -4,6 +4,7 @@ using CoffeePeek.Shops.Persistance.Configuration;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shops.Application.Features.Loyalty;
 using CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate;
+using CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoffeePeek.Shops.Persistance.Loyalty;
@@ -91,8 +92,14 @@ public sealed partial class LoyaltyPresentationStore(ShopsDbContext db, LoyaltyP
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var result = await InspectForQuoteAsync(query, ct);
+        var ids = result.Rule.EligibleDrinkIds.Concat(result.NextRule?.EligibleDrinkIds ?? [])
+            .Concat(result.EligibleCoupons.SelectMany(coupon => coupon.DrinkIds)).Distinct().ToArray();
+        var drinks = await db.Set<CoffeeDrinkDefinition>().AsNoTracking()
+            .Where(drink => drink.IsActive && ids.Contains(drink.Id))
+            .OrderBy(drink => drink.SortOrder).ThenBy(drink => drink.Id)
+            .Select(drink => new LoyaltyRegisterDrinkDto(drink.Id, drink.NameRu, drink.NameEn)).ToArrayAsync(ct);
         await tx.CommitAsync(ct);
-        return result;
+        return result with { RegisterDrinks = drinks };
     }
 
     internal async Task<LoyaltyResolvedPresentationDto> InspectForQuoteAsync(ResolveLoyaltyPresentationQuery query, CancellationToken ct) =>

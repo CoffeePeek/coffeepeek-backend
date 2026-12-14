@@ -339,6 +339,7 @@ services:
       media:
         condition: service_healthy
     environment:
+      Loyalty__PresentationKey: ${LOYALTY_PRESENTATION_KEY:-}
       Attribution__AnalyticsEnabled: ${ATTRIBUTION_ANALYTICS_ENABLED:-false}
       Attribution__PublicBaseUrl: ${ATTRIBUTION_PUBLIC_BASE_URL:-https://coffeepeek.by}
       Attribution__ServerVersion: ${IMAGE_TAG:-unknown}

@@ -13,22 +13,6 @@ public sealed partial class LoyaltyProgramsHttpTests
         new { requestId = Guid.NewGuid(), clientOrderId = Guid.NewGuid(), pointId = point, presentationToken = new string('a', 64),
             lines = new[] { new { lineId = line, drinkDefinitionId = drink, quantity = 7 } }, selectedBenefit };
 
-    [Theory]
-    [InlineData(true, true, true, false)]
-    [InlineData(true, true, false, true)]
-    [InlineData(true, false, true, true)]
-    [InlineData(false, true, true, true)]
-    public async Task QuoteRequiresTrustedIdentityAndAllFourSwitches(bool program, bool access, bool qr, bool orders)
-    {
-        await using var f = await Fixture.Start(program, access, qr, orders: orders);
-        var body = QuoteBody(new { kind = "None" }, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        using var anonymous = await f.Client.PostAsJsonAsync(QuotesPath, body, Ct);
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        using var request = f.Request(HttpMethod.Post, QuotesPath, body);
-        using var response = await f.Client.SendAsync(request, Ct);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        Assert.Empty(f.Bus.Invocations);
-    }
 
     [Theory]
     [InlineData("None", "None", 1)]
@@ -37,7 +21,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     public async Task QuoteDispatchesThroughStaticWolverineAndReturnsOnlyTheSafePreview(string kind, string outcome, int previews)
     {
         var store = new Mock<ILoyaltyOrderStore>(MockBehavior.Strict);
-        await using var f = await Fixture.Start(true, true, true, orders: true, orderStore: store.Object);
+        await using var f = await Fixture.Start(orderStore: store.Object);
         var point = Guid.NewGuid(); var line = Guid.NewGuid(); var drink = Guid.NewGuid(); var coupon = Guid.NewGuid();
         var rule = Guid.NewGuid(); var order = Guid.NewGuid(); var quoteId = Guid.NewGuid(); var now = DateTime.UtcNow;
         var existing = kind == "ExistingCoupon" ? new LoyaltyCouponSelection(coupon, line) : null;
@@ -79,7 +63,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [Fact]
     public async Task InvalidTaggedBenefitsAreRejectedBeforeDispatchWithoutEchoingTheRequest()
     {
-        await using var f = await Fixture.Start(true, true, true, orders: true);
+        await using var f = await Fixture.Start();
         var line = Guid.NewGuid(); var coupon = Guid.NewGuid(); var point = Guid.NewGuid(); var drink = Guid.NewGuid();
         foreach (var selection in new object[]
         {

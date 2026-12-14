@@ -16,7 +16,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [Fact]
     public async Task CampaignClaimUsesSignedInActorAndRouteOnlyAndReturnsPrivateReceipt()
     {
-        await using var f = await Fixture.Start(true, true, true, true);
+        await using var f = await Fixture.Start();
         var id = Guid.NewGuid();
         var requestId = Guid.NewGuid();
         var now = new DateTime(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
@@ -41,23 +41,6 @@ public sealed partial class LoyaltyProgramsHttpTests
         Assert.False(data.TryGetProperty("actorId", out _));
     }
 
-    [Theory]
-    [InlineData(false, true, true, true)]
-    [InlineData(true, false, true, true)]
-    [InlineData(true, true, false, true)]
-    [InlineData(true, true, true, false)]
-    public async Task ClaimsRequireAuthAndAllGatesBeforeDispatch(bool program, bool access, bool qr, bool claims)
-    {
-        await using var f = await Fixture.Start(program, access, qr, claims);
-        var path = ClaimPath(Guid.NewGuid());
-        var body = new { requestId = Guid.NewGuid() };
-        using var guest = await f.Client.PostAsJsonAsync(path, body, Ct);
-        Assert.Equal(HttpStatusCode.Unauthorized, guest.StatusCode);
-        using var request = f.Request(HttpMethod.Post, path, body);
-        using var disabled = await f.Client.SendAsync(request, Ct);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, disabled.StatusCode);
-        Assert.Empty(f.Bus.Invocations);
-    }
 
     [Theory]
     [InlineData("CAMPAIGN_LIMIT_REACHED")]
@@ -65,7 +48,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [InlineData("ALREADY_CLAIMED")]
     public async Task ClaimsPreserveActionableConflictCode(string error)
     {
-        await using var f = await Fixture.Start(true, true, true, true);
+        await using var f = await Fixture.Start();
         f.Bus.Setup(x => x.InvokeAsync<Response<LoyaltyClaimedCouponDto>>(It.IsAny<object>(),
             It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>())).ThrowsAsync(new ConflictException("Claim denied.", error));
         using var request = f.Request(HttpMethod.Post, ClaimPath(Guid.NewGuid()), new { requestId = Guid.NewGuid() });

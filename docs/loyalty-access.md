@@ -16,11 +16,9 @@ without an outer EF transaction. The new read-only Shops adapter returns ownersh
 bindings, never tracked shop entities. Neither Loyalty nor its HTTP controller writes
 Shops, Menus or Account tables. Account existence uses the existing narrow lookup.
 
-**The API is disabled by default.** `Loyalty:AccessEnabled=true` is an explicit host
-setting, not added by this change. Enable only in the agreed test/pilot environment
-after migration, privacy/retention and operator prerequisites. No business/group
-creation, enrollment, stamps, coupons or mobile UI is implemented in this slice.
-Group/point setup remains the next program-configuration slice (BE-03).
+The API is available without a deployment feature flag. Access to owned groups,
+invitation acceptance and register points still requires trusted identity and the
+applicable owner, recipient or staff authorization.
 
 | Endpoint under `/api/loyalty` | Input / result |
 | --- | --- |

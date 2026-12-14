@@ -46,9 +46,6 @@ internal sealed class LoyaltyFixtureHost(WebApplication shops, WebApplication ga
         shopsBuilder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["GatewayAuth:SecretKey"] = authSecret,
-            ["Loyalty:AccessEnabled"] = "true", ["Loyalty:ProgramsEnabled"] = "true",
-            ["Loyalty:ClaimsEnabled"] = "true", ["Loyalty:PresentationsEnabled"] = "true",
-            ["Loyalty:OrdersEnabled"] = "true",
             ["Loyalty:PresentationKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         });
         shopsBuilder.Services.AddPresentation(shopsBuilder.Configuration);

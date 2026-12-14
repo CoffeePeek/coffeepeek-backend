@@ -18,7 +18,7 @@ namespace CoffeePeek.ShopsService.Controllers;
 [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
 [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
 [ProducesResponseType<ErrorResponse>(StatusCodes.Status503ServiceUnavailable)]
-public sealed class LoyaltyOrdersController(IMessageBus bus, IUserContext user, IConfiguration configuration,
+public sealed class LoyaltyOrdersController(IMessageBus bus, IUserContext user,
     LoyaltyOrderRateLimits limits) : ControllerBase
 {
     /// <summary>Calculate and hold an unpaid basket without charging, issuing a coupon or crediting stamps.</summary>
@@ -27,7 +27,6 @@ public sealed class LoyaltyOrdersController(IMessageBus bus, IUserContext user, 
     public async Task<IActionResult> Quote(LoyaltyQuoteRequest request, CancellationToken ct)
     {
         var actor = user.GetUserIdOrThrow();
-        if (!Enabled()) return Disabled();
         if (request.ToInput(actor) is not { } input) return Invalid();
         if (CheckLimit(actor, LoyaltyOrderAction.Quote) is { } limited) return limited;
         var result = await bus.InvokeAsync<Response<LoyaltyWorkQuoteDto>>(input, ct);
@@ -49,7 +48,6 @@ public sealed class LoyaltyOrdersController(IMessageBus bus, IUserContext user, 
     private async Task<IActionResult> Send(Guid order, Guid request, int revision, ConfirmLoyaltyOrderRequest? payment, CancellationToken ct)
     {
         var actor = user.GetUserIdOrThrow();
-        if (!Enabled()) return Disabled();
         if (order == Guid.Empty || request == Guid.Empty || revision <= 0 ||
             payment is not null && (!payment.PaymentConfirmed || payment.QuoteId == Guid.Empty))
             return Invalid();
@@ -66,11 +64,6 @@ public sealed class LoyaltyOrdersController(IMessageBus bus, IUserContext user, 
         return Ok(result);
     }
 
-    private bool Enabled() =>
-        configuration.GetValue<bool>("Loyalty:OrdersEnabled") && configuration.GetValue<bool>("Loyalty:AccessEnabled") &&
-        configuration.GetValue<bool>("Loyalty:ProgramsEnabled") && configuration.GetValue<bool>("Loyalty:PresentationsEnabled");
-
-    private IActionResult Disabled() => StatusCode(503, new ErrorResponse("Loyalty orders are disabled.", "FEATURE_DISABLED"));
     private IActionResult Invalid() => BadRequest(new ErrorResponse("Invalid order input.", "INVALID_REQUEST"));
 
     private IActionResult? CheckLimit(Guid actor, LoyaltyOrderAction action)

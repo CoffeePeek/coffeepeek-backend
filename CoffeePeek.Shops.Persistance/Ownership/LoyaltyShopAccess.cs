@@ -17,6 +17,6 @@ public sealed class LoyaltyShopAccess(ShopsDbContext db) : ILoyaltyShopAccess
         }
         return await db.Shops.AsNoTracking().Where(s => shopIds.Contains(s.Id) && s.OwnerUserId == owner && !s.IsHidden)
             .Select(s => new LoyaltyShopBinding(s.Id, db.Set<BusinessOwnershipChange>().LongCount(c =>
-                c.BusinessType == BusinessType.CoffeeShop && c.BusinessId == s.Id))).ToArrayAsync(ct);
+                c.BusinessType == BusinessType.CoffeeShop && c.BusinessId == s.Id), s.Name)).ToArrayAsync(ct);
     }
 }

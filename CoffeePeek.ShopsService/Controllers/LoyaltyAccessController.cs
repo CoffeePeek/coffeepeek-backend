@@ -7,17 +7,16 @@ using Microsoft.AspNetCore.Mvc;
 using Wolverine;
 namespace CoffeePeek.ShopsService.Controllers;
 
-/// <summary>Authenticated, resource-scoped Loyalty staff administration. Disabled until explicitly configured.</summary>
+/// <summary>Authenticated, resource-scoped Loyalty staff administration.</summary>
 /// <param name="bus">Application command bus.</param>
 /// <param name="user">Trusted gateway identity.</param>
-/// <param name="configuration">Host feature availability.</param>
 [ApiController]
 [Authorize]
 [Route("api/loyalty")]
 [Tags("Loyalty")]
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class LoyaltyAccessController(IMessageBus bus, IUserContext user, IConfiguration configuration) : ControllerBase
+public sealed class LoyaltyAccessController(IMessageBus bus, IUserContext user) : ControllerBase
 {
     /// <summary>Lists current working points for the authenticated account.</summary>
     [HttpGet("work/access")]
@@ -54,8 +53,6 @@ public sealed class LoyaltyAccessController(IMessageBus bus, IUserContext user, 
 
     private async Task<IActionResult> Send<T>(object command, CancellationToken ct)
     {
-        if (!configuration.GetValue<bool>("Loyalty:AccessEnabled"))
-            return StatusCode(503, new ErrorResponse("Loyalty is not enabled.", "FEATURE_DISABLED"));
         var response = await bus.InvokeAsync<Response<T>>(command, ct);
         return response.IsSuccess ? Ok(response) : StatusCode(response.StatusCode ?? 400, response);
     }

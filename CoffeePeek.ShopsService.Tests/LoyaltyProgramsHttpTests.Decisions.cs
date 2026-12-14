@@ -12,26 +12,6 @@ public sealed partial class LoyaltyProgramsHttpTests
 {
     private static string DecisionPath(Guid order, string action) => $"/api/loyalty/work/orders/{order}/{action}";
 
-    [Theory]
-    [InlineData(true, true, true, false)]
-    [InlineData(false, true, true, true)]
-    [InlineData(true, false, true, true)]
-    [InlineData(true, true, false, true)]
-    public async Task OrderDecisionsRequireIdentityAndAllFourSwitches(bool program, bool access, bool qr, bool orders)
-    {
-        await using var f = await Fixture.Start(program, access, qr, orders: orders);
-        foreach (var action in new[] { "confirm", "cancel" })
-        {
-            var path = DecisionPath(Guid.NewGuid(), action);
-            var body = DecisionBody(action, Guid.NewGuid(), Guid.NewGuid());
-            using var guest = await f.Client.PostAsJsonAsync(path, body, Ct);
-            Assert.Equal(HttpStatusCode.Unauthorized, guest.StatusCode);
-            using var request = f.Request(HttpMethod.Post, path, body);
-            using var disabled = await f.Client.SendAsync(request, Ct);
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, disabled.StatusCode);
-        }
-        Assert.Empty(f.Bus.Invocations);
-    }
 
     private static object DecisionBody(string action, Guid requestId, Guid quoteId) =>
         action == "confirm" ? new { requestId, quoteId, quoteRevision = 1, paymentConfirmed = true } :
@@ -47,7 +27,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [InlineData("cancel", "Expired")]
     public async Task DecisionsUseSignedIdentityAndNeverExposeTheOrderSnapshot(string action, string state)
     {
-        await using var f = await Fixture.Start(true, true, true, orders: true);
+        await using var f = await Fixture.Start();
         var order = Guid.NewGuid(); var requestId = Guid.NewGuid(); var quoteId = Guid.NewGuid();
         object command = action == "confirm" ? new ConfirmLoyaltyOrderCommand(f.Actor, requestId, order, quoteId, 1, true)
             : new CancelLoyaltyOrderCommand(f.Actor, requestId, order, 1);
@@ -75,7 +55,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     public async Task OrderWritesReachStaticHandlersWithoutOpeningASecondTransaction()
     {
         var store = new Mock<ILoyaltyOrderStore>(MockBehavior.Strict);
-        await using var f = await Fixture.Start(true, true, true, orders: true, orderStore: store.Object);
+        await using var f = await Fixture.Start(orderStore: store.Object);
         var order = Guid.NewGuid(); var quote = Guid.NewGuid(); var payId = Guid.NewGuid(); var cancelId = Guid.NewGuid();
         var confirmed = Outcome(order, "Committed");
         store.Setup(x => x.ConfirmAsync(new LoyaltyOrderDecision(f.Actor, payId, order, quote, 1), true,
@@ -94,7 +74,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [Fact]
     public async Task OrderLimitsLeaveCapacityForConfirmationAfterExcessCancellations()
     {
-        await using var f = await Fixture.Start(true, true, true, orders: true);
+        await using var f = await Fixture.Start();
         var order = Guid.NewGuid();
         f.Bus.Setup(x => x.InvokeAsync<Response<LoyaltyOrderOutcomeDto>>(It.IsAny<object>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()))
             .ReturnsAsync(Response<LoyaltyOrderOutcomeDto>.Success(Outcome(order, "Cancelled")));
@@ -115,7 +95,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [Fact]
     public async Task InvalidDecisionsNeverReachTheWriter()
     {
-        await using var f = await Fixture.Start(true, true, true, orders: true);
+        await using var f = await Fixture.Start();
         var requestId = Guid.NewGuid(); var quoteId = Guid.NewGuid();
         foreach (var (action, body) in new (string, object)[]
         {
@@ -142,7 +122,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [InlineData("ReviewRequired")]
     public async Task CannotReportACommittedOrDisputedOrderAsCancelled(string state)
     {
-        await using var f = await Fixture.Start(true, true, true, orders: true);
+        await using var f = await Fixture.Start();
         var order = Guid.NewGuid();
         f.Bus.Setup(x => x.InvokeAsync<Response<LoyaltyOrderOutcomeDto>>(It.IsAny<CancelLoyaltyOrderCommand>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()))
             .ReturnsAsync(Response<LoyaltyOrderOutcomeDto>.Success(Outcome(order, state)));
@@ -157,7 +137,7 @@ public sealed partial class LoyaltyProgramsHttpTests
     [InlineData("cancel")]
     public async Task RevokedStaffNeverReceivePriorReceipts(string action)
     {
-        await using var f = await Fixture.Start(true, true, true, orders: true);
+        await using var f = await Fixture.Start();
         f.Bus.Setup(x => x.InvokeAsync<Response<LoyaltyOrderOutcomeDto>>(It.IsAny<object>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()))
             .ThrowsAsync(new ForbiddenException("Revoked.", "WORK_ACCESS_REVOKED"));
         using var request = f.Request(HttpMethod.Post, DecisionPath(Guid.NewGuid(), action), DecisionBody(action, Guid.NewGuid(), Guid.NewGuid()));

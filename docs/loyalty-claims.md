@@ -7,9 +7,8 @@ No new migration, activation, rollout or order flow.
 Body: `{"requestId":"<uuid>"}`. The user is derived from trusted authentication;
 the campaign determines the business/program. A staff grant or ownership does
 not substitute for membership. The user must already have joined that program.
-The gateway's private Loyalty catch-all covers this route. The service requires
-`Loyalty:AccessEnabled`, `Loyalty:ProgramsEnabled`, `Loyalty:PresentationsEnabled`
-and `Loyalty:ClaimsEnabled`. Missing settings deny the operation.
+The gateway's private Loyalty catch-all covers this route. A claim still requires
+a signed-in member and an eligible, published campaign.
 
 The success envelope contains the original grant receipt in `data`:
 `couponId, membershipId, campaignId, name, kind, discountPercent, drinkIds,

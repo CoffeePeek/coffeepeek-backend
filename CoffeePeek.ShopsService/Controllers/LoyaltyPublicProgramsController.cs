@@ -10,7 +10,7 @@ namespace CoffeePeek.ShopsService.Controllers;
 [Route("api/loyalty/programs")]
 [Tags("Loyalty")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class LoyaltyPublicProgramsController(IMessageBus bus, IConfiguration configuration) : ControllerBase
+public sealed class LoyaltyPublicProgramsController(IMessageBus bus) : ControllerBase
 {
     [HttpGet("{id:guid}")]
     [ProducesResponseType<Response<LoyaltyPublicProgramDto>>(StatusCodes.Status200OK)]
@@ -20,7 +20,6 @@ public sealed class LoyaltyPublicProgramsController(IMessageBus bus, IConfigurat
     public Task<IActionResult> ByShop(string slug, CancellationToken ct) => Send(new(null, slug), ct);
     private async Task<IActionResult> Send(GetPublicLoyaltyProgramQuery query, CancellationToken ct)
     {
-        if (!configuration.GetValue<bool>("Loyalty:ProgramsEnabled")) return StatusCode(503, new ErrorResponse("Loyalty programs are not enabled.", "FEATURE_DISABLED"));
         var response = await bus.InvokeAsync<Response<LoyaltyPublicProgramDto>>(query, ct);
         return response.IsSuccess ? Ok(response) : StatusCode(response.StatusCode ?? 400, response);
     }

@@ -19,9 +19,12 @@ public sealed partial class LoyaltyAccessStore
             var bindings = await shops.ReadAsync(business.OwnerUserId, points.Select(x => x.ShopId).ToArray(), false, ct);
             var grant = grants.SingleOrDefault(x => x.BusinessId == business.Id);
             var scope = grant is null ? [] : await GrantPointsAsync(grant, ct);
-            foreach (var point in points.Where(p => bindings.Any(b => b.ShopId == p.ShopId && b.OwnershipRevision == p.OwnerBindingRevision)))
-                if (business.OwnerUserId == actor || scope.Contains(point.Id))
-                    result.Add(WorkPoint(business, point, grant, business.OwnerUserId == actor));
+            foreach (var point in points)
+            {
+                var binding = bindings.SingleOrDefault(b => b.ShopId == point.ShopId && b.OwnershipRevision == point.OwnerBindingRevision);
+                if (binding is not null && (business.OwnerUserId == actor || scope.Contains(point.Id)))
+                    result.Add(WorkPoint(business, point, grant, business.OwnerUserId == actor) with { DisplayName = binding.DisplayName });
+            }
         }
         return result.OrderBy(x => x.BusinessId).ThenBy(x => x.PointId).ToArray();
     }
