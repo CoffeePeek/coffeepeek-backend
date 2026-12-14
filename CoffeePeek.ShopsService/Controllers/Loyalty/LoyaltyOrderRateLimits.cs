@@ -2,11 +2,14 @@ using System.Threading.RateLimiting;
 
 namespace CoffeePeek.ShopsService.Controllers.Loyalty;
 
-/// <summary>Separate actor budgets so cancelling a basket cannot exhaust paid confirmations.</summary>
+/// <summary>Distinct staff order actions with independent per-actor budgets.</summary>
+public enum LoyaltyOrderAction { Quote, Confirm, Cancel }
+
+/// <summary>Unpaid quotes and cancellations cannot exhaust paid confirmations.</summary>
 public sealed class LoyaltyOrderRateLimits : IDisposable
 {
-    private readonly PartitionedRateLimiter<(Guid Actor, bool Confirm)> limiter =
-        PartitionedRateLimiter.Create<(Guid Actor, bool Confirm), (Guid Actor, bool Confirm)>(key =>
+    private readonly PartitionedRateLimiter<(Guid Actor, LoyaltyOrderAction Action)> limiter =
+        PartitionedRateLimiter.Create<(Guid Actor, LoyaltyOrderAction Action), (Guid Actor, LoyaltyOrderAction Action)>(key =>
             RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 60,
@@ -15,9 +18,9 @@ public sealed class LoyaltyOrderRateLimits : IDisposable
             }));
 
     /// <summary>Returns zero on success or seconds until the next window.</summary>
-    public int RetryAfter(Guid actor, bool confirm)
+    public int RetryAfter(Guid actor, LoyaltyOrderAction action)
     {
-        using var lease = limiter.AttemptAcquire((actor, confirm));
+        using var lease = limiter.AttemptAcquire((actor, action));
         if (lease.IsAcquired) return 0;
         return lease.TryGetMetadata(MetadataName.RetryAfter, out var retry)
             ? Math.Max(1, (int)Math.Ceiling(retry.TotalSeconds)) : 60;

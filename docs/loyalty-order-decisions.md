@@ -25,8 +25,6 @@ read retains its existing switches. The preliminary per-instance ceiling is
 per request. Validate distributed throttling and the conflict mapping before
 rollout. No deployment configuration changes are included.
 
-This slice does **not** make a complete checkout available. Quote creation
-remains internal pending the [BE-07 contract review](loyalty-redemption.md):
-benefit encoding, rule-version representation, labels, reward preview,
-coupon outcome, and immutable requotes. No POS integration or separate
-credit, debit or coupon-redemption endpoint is introduced.
+See [the quote contract](loyalty-order-quotes.md) for reservation creation
+and replacing an unpaid basket. No POS integration or separate credit, debit
+or coupon-redemption endpoint is introduced.

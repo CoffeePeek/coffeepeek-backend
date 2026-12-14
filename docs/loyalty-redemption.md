@@ -35,8 +35,10 @@ route, payment service, migration, production switch or additional workflow.
 
 ## Contract review before exposing P-03 writes
 
-The following are proposals for joint backend/mobile review, **not wire DTOs**.
-The internal records are not a public API.
+These are the original BE-07 proposals, not wire DTOs. The subsequent
+[quote](loyalty-order-quotes.md) and [decision](loyalty-order-decisions.md)
+contracts are the current HTTP specification. Same-order multi-revision
+requote remains deferred; the internal records are not public API.
 
 1. For POST `/api/loyalty/work/orders/quotes`, confirm the encoding of the
    selected benefit. Suggested tagged objects: `{"kind":"None"}`,

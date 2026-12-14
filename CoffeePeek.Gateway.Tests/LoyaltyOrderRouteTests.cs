@@ -9,11 +9,12 @@ public sealed class LoyaltyOrderRouteTests
     [Theory]
     [InlineData("confirm")]
     [InlineData("cancel")]
+    [InlineData("quotes")]
     public void OrderWritesAreForwardedOnlyByTheAuthenticatedShopsRoute(string action)
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../"));
         using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "CoffeePeek.Gateway/appsettings.json")));
-        var request = $"/api/loyalty/work/orders/{Guid.NewGuid()}/{action}";
+        var request = action == "quotes" ? "/api/loyalty/work/orders/quotes" : $"/api/loyalty/work/orders/{Guid.NewGuid()}/{action}";
         var routes = document.RootElement.GetProperty("ReverseProxy").GetProperty("Routes");
         var matches = routes.EnumerateObject().Where(route =>
         {
