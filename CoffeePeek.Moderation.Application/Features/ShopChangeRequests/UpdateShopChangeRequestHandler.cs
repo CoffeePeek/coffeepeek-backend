@@ -32,6 +32,10 @@ public static class UpdateShopChangeRequestHandler
             return Response<ShopChangeRequestDto>.Error(HttpStatusCode.Conflict,
                 "Only pending change requests can be modified or decided.");
 
+        if (request.Section == DomainSection.CoffeeShelf || command.Section == ShopChangeSection.CoffeeShelf)
+            return Response<ShopChangeRequestDto>.Error(HttpStatusCode.Conflict,
+                "Shelf suggestions are immutable. Reject the old suggestion and submit a new one.");
+
         string json;
         try
         {

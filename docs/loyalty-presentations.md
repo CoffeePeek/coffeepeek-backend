@@ -61,7 +61,7 @@ limits are 10 issue and 60 resolve attempts per actor per minute **per instance*
 429 includes Retry-After. A multi-instance rollout needs a coordinated edge
 budget. Review privacy, retention and logging before enabling any real writes.
 
-Migration `20261213113249_AddLoyaltyPresentations` adds the presentation table
+Migration `20261214100300_AddLoyaltyPresentations` adds the presentation table
 and a global unique order-id lookup. Down refuses a populated table. Prefer
 disabling the switches rather than deleting receipts. No production migration
 or configuration is part of this change.

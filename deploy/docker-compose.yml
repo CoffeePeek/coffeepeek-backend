@@ -288,6 +288,10 @@ services:
       OAuthAppleOptions__PrivateKeyPem: ${APPLE_PRIVATE_KEY_PEM:-}
       OAuthAppleOptions__RedirectUri: ${APPLE_REDIRECT_URI:-}
       ResendClientOptions__ApiToken: ${RESEND_API_TOKEN}
+      Newsletter__Enabled: ${NEWSLETTER_ENABLED:-false}
+      Newsletter__ApiKey: ${NEWSLETTER_API_KEY:-}
+      Newsletter__SegmentId: ${NEWSLETTER_SEGMENT_ID:-}
+      Newsletter__WebhookSecret: ${NEWSLETTER_WEBHOOK_SECRET:-}
       AccountDeletionOptions__TokenPepper: ${ACCOUNT_DELETION_TOKEN_PEPPER:-${JWT_SECRET_KEY}}
       AccountDeletionOptions__TokenLifetimeHours: ${ACCOUNT_DELETION_TOKEN_LIFETIME_HOURS:-24}
       AccountDeletionOptions__ResendCooldownMinutes: ${ACCOUNT_DELETION_RESEND_COOLDOWN_MINUTES:-5}
@@ -396,7 +400,6 @@ services:
       PGUSER: cp_moderation_app
       PGPASSWORD: ${PG_MODERATION_APP_PASSWORD:?PG_MODERATION_APP_PASSWORD is required}
       YandexApiOptions__ApiKey: ${YANDEX_GEOCODER_API_KEY:-}
-      GooglePlaces__ApiKey: ${GOOGLE_PLACES_API_KEY:-}
       TelegramModeration__BotToken: ${TELEGRAM_MODERATION_BOT_TOKEN:-}
       TelegramModeration__ChatId: ${TELEGRAM_MODERATION_CHAT_ID:-}
       TelegramModeration__RelayUrl: ${TELEGRAM_MODERATION_RELAY_URL:-}

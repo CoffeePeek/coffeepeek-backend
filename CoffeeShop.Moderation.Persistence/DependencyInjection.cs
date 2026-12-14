@@ -1,7 +1,6 @@
 using CoffeePeek.Moderation.Application.Abstractions;
 using CoffeePeek.Moderation.Domain.Aggregates;
 using CoffeePeek.Moderation.Domain.Aggregates.ModerationReviewAggregate;
-using CoffeePeek.Moderation.Domain.Aggregates.ShopImportCandidateAggregate;
 using CoffeePeek.Moderation.Domain.Aggregates.ShopIssueReportAggregate;
 using CoffeePeek.Moderation.Domain.Aggregates.ShopChangeRequestAggregate;
 using CoffeePeek.Shared.Kernel;
@@ -50,8 +49,6 @@ public static class DependencyInjection
         services.AddScoped<IAdminModerationStatsQueryRepository, AdminModerationStatsQueryRepository>();
         services.AddScoped<IAdminUserEditActivityReader, AdminUserEditActivityReader>();
         services.AddScoped<IModerationAuditLogRepository, ModerationAuditLogRepository>();
-        services.AddScoped<IShopImportCandidateRepository, ShopImportCandidateRepository>();
-        services.AddScoped<IShopImportDuplicateSuggestionRepository, ShopImportDuplicateSuggestionRepository>();
         services.AddScoped<IShopIssueReportRepository, ShopIssueReportRepository>();
         services.AddScoped<IShopChangeRequestRepository, ShopChangeRequestRepository>();
         services.AddScoped<IQueryModerationRoasterRepository, QueryModerationRoasterRepository>();

@@ -44,11 +44,6 @@ public class AdminStatsClient(
             NewCheckInsToday: shops?.NewCheckInsToday ?? 0,
             PendingModerationShops: moderation?.PendingModerationShops ?? 0,
             PendingModerationCheckIns: moderation?.PendingModerationCheckIns ?? 0,
-            ImportPending: moderation?.ImportPending ?? 0,
-            ImportPublished: moderation?.ImportPublished ?? 0,
-            ImportRejected: moderation?.ImportRejected ?? 0,
-            ImportSkipped: moderation?.ImportSkipped ?? 0,
-            ImportInFeed: moderation?.ImportInFeed ?? 0,
             ShopsAvailable: shops is not null,
             ModerationAvailable: moderation is not null);
     }

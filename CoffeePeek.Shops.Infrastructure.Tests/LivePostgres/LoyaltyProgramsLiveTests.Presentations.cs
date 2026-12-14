@@ -295,8 +295,8 @@ public sealed partial class LoyaltyProgramsLiveTests
         var s = await Setup();
         await using var db = fixture.Context(false);
         await Qr(db).IssueAsync(await JoinForQr(s, db), Ct);
-        const string current = "20261213113249_AddLoyaltyPresentations";
-        var script = db.GetService<IMigrator>().GenerateScript(current, "20261212150518_AddLoyaltyPrograms", MigrationsSqlGenerationOptions.NoTransactions);
+        const string current = "20261214100300_AddLoyaltyPresentations";
+        var script = db.GetService<IMigrator>().GenerateScript(current, "20261214100200_AddLoyaltyPrograms", MigrationsSqlGenerationOptions.NoTransactions);
         var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(script, Ct));
         Assert.Contains("Loyalty presentation data exists", ex.MessageText);
     }

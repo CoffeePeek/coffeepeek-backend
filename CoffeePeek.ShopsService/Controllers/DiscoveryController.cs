@@ -15,6 +15,16 @@ namespace CoffeePeek.ShopsService.Controllers;
 public sealed class DiscoveryController(IDiscoveryQueryStore queries, IDiscoveryClassificationStore classification,
     IPublicCoffeeCatalogReader catalog, IUserContext user) : ControllerBase
 {
+    /// <summary>Available packs at this active branch, independent of online offers.</summary>
+    [HttpGet("api/CoffeeShops/{slug}/coffee-shelf")]
+    [ProducesResponseType<Response<PublicShopCoffeeShelf>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ShopCoffeeShelf(string slug, CancellationToken ct)
+    {
+        var shelf = await queries.ShopCoffeeShelfAsync(slug, ct);
+        return shelf is null ? NotFound() : Ok(Response<PublicShopCoffeeShelf>.Success(shelf));
+    }
+
     [HttpPost("api/v1/coffee-shops/search")]
     public Task<IActionResult> Shops(CoffeeShopSearchRequest request, CancellationToken ct) =>
         Search(request, () => queries.SearchShopsAsync(request, user.GetUserId(), ct));
