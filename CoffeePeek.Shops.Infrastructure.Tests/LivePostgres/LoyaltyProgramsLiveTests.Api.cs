@@ -28,6 +28,16 @@ public sealed partial class LoyaltyProgramsLiveTests
         var accrual = await LoyaltyFixtureHost.DataAsync(visitor, Api + "/presentations",
             new { requestId = Guid.NewGuid(), ids.MembershipId, purpose = "Accrual" }, Ct);
         var token = accrual.GetProperty("token").GetString();
+        var access = await LoyaltyFixtureHost.DataAsync(cashier, Api + "/work/access", null, Ct);
+        var point = access.EnumerateArray().Single(row => row.GetProperty("pointId").GetGuid() == ids.PointId);
+        Assert.False(string.IsNullOrWhiteSpace(point.GetProperty("displayName").GetString()));
+        var preview = await LoyaltyFixtureHost.DataAsync(cashier, Api + "/work/presentations/resolve",
+            new { token, ids.PointId }, Ct);
+        var drink = preview.GetProperty("registerDrinks").EnumerateArray()
+            .Single(row => row.GetProperty("id").GetGuid() == s.Seed.Drink);
+        Assert.False(string.IsNullOrWhiteSpace(drink.GetProperty("nameRu").GetString()));
+        using var deniedPreview = await unrelated.PostAsJsonAsync(Api + "/work/presentations/resolve", new { token, ids.PointId }, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedPreview.StatusCode);
         var basket = new { requestId = Guid.NewGuid(), clientOrderId = Guid.NewGuid(), presentationToken = token,
             ids.PointId, lines = new[] { new { lineId = Guid.NewGuid(), drinkDefinitionId = s.Seed.Drink, quantity = 6 } },
             selectedBenefit = new { kind = "None" } };
