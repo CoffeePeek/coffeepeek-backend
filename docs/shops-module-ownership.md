@@ -1,5 +1,30 @@
 # ShopsService: карта владения данными и контрактов (P03)
 
+BE-04 добавляет под владельцем Loyalty `LoyaltyPresentations`. Выдача и
+привязка QR меняют только данные Loyalty; проверка и просмотр результата ничего
+не начисляют и не списывают. [Границы QR и проверок](loyalty-presentations.md).
+
+BE-03 добавляет под владельцем Loyalty `LoyaltyProgramDrafts`, `LoyaltyRulePoints`
+и `LoyaltyCampaignPoints`. Menus-owned `LoyaltyDrinkEligibility` проверяет и
+блокирует definitions для публикации; Shops-owned `LoyaltyShopDirectory` возвращает
+только публичные сведения о точках. Межмодульных записей нет.
+[Протокол программ/кошелька и evidence](loyalty-programs.md).
+
+BE-02 добавляет под владельцем Loyalty `LoyaltyStaffInvitations`,
+`LoyaltyInvitationPoints`, `LoyaltyStaffGrants`, `LoyaltyGrantPoints`.
+Shops-owned `LoyaltyShopAccess` предоставляет read/lock контекст текущего владения;
+Loyalty не получает tracked shop и не меняет чужие таблицы.
+[Протокол доступа и evidence](loyalty-access.md).
+
+Дополнение от 12 декабря 2026 (BE-01): модуль **Loyalty** владеет 14 новыми
+`Loyalty*` таблицами: Businesses, Points, Programs, RuleVersions, Memberships,
+Campaigns, Orders, OrderSnapshots, Coupons, LedgerEntries, PaperTransfers,
+CouponRestorations, ReviewCases и OperationReceipts. Полные физические имена
+перечислены в [Loyalty foundation](loyalty-foundation.md) и table-owner тесте.
+Общий `ShopsDbContext` остаётся transaction/migration boundary; Loyalty не пишет
+таблицы Account, Shops или Menus. Runtime writers и staff authorization — следующие
+срезы; эта миграция сама их не добавляет.
+
 Дополнение от 10 декабря 2026 (#390–391): `CoffeePhotoCutouts` принадлежит CoffeeCatalog и хранит
 read-проекцию результатов Media по `(MediaPhotoId, RecipeVersion)`, независимо от привязки к товару.
 Единственный writer — `ICoffeeCutoutProjection`; Media публикует результат через durable outbox,
