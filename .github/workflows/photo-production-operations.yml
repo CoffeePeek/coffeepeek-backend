@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           [[ "$EXPECTED_REVISION" == 47662885d1ba2ec2e796d88c2485e0fc290edcea ]]
           [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
-          {
+          evidence="$({
           printf 'export EXPECTED_REVISION=%q BACKUP_RUN=%q\n' "$EXPECTED_REVISION" "$GITHUB_RUN_ID"
           cat <<'REMOTE'
           set -euo pipefail
@@ -73,7 +73,7 @@ jobs:
             export PGUSER="$POSTGRES_USER" PGPASSWORD="$POSTGRES_PASSWORD"
             export PGOPTIONS="-c default_transaction_read_only=on -c lock_timeout=5000 -c statement_timeout=120000"
             exec pg_dump --format=custom --no-password --lock-wait-timeout=5s --dbname=cpshopsdb
-          ' 2>"$diag" | (ulimit -f 262144; cat > "$partial")
+          ' </dev/null 2>"$diag" | (ulimit -f 262144; cat > "$partial")
           test -s "$partial"
           timeout 90 docker compose exec -T postgres pg_restore --list < "$partial" > /dev/null 2>>"$diag"
           timeout 90 docker compose exec -T postgres pg_restore --exit-on-error --file=/dev/null < "$partial" 2>>"$diag"
@@ -83,4 +83,5 @@ jobs:
           bytes="$(stat -c '%s' "$archive_dir/cpshopsdb.dump")"
           printf '{"backupVerified":true,"database":"Shops","archiveDecoded":true,"bytes":%s,"revision":"%s","runId":"%s"}\n' "$bytes" "$EXPECTED_REVISION" "$BACKUP_RUN"
           REMOTE
-          } | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" 'bash -s'
+          } | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" 'bash -s')"
+          python3 -c 'import json,sys; v=json.loads(sys.argv[1]); assert v.get("backupVerified") is True and v.get("archiveDecoded") is True and v["bytes"] > 0 and v["revision"] == sys.argv[2]; print(json.dumps(v))' "$evidence" "$EXPECTED_REVISION"
