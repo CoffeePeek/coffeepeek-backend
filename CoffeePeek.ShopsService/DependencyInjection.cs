@@ -14,6 +14,7 @@ public static class DependencyInjection
     public static IServiceCollection AddPresentation(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<Controllers.Loyalty.LoyaltyPresentationLimits>();
+        services.AddSingleton<Controllers.Loyalty.LoyaltyOrderRateLimits>();
         services.AddOpenApi(options =>
         {
             options.AddDocumentTransformer<BearerSecurityTransformer>();
@@ -35,10 +36,13 @@ public static class DependencyInjection
         services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
         {
             var previous = options.InvalidModelStateResponseFactory;
-            // Attribution v1 never returns deserializer messages containing request values.
 
             options.InvalidModelStateResponseFactory = context =>
             {
+                if (context.ActionDescriptor is ControllerActionDescriptor { ControllerName: "LoyaltyOrders" })
+                    return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new CoffeePeek.Shared.Kernel.Response.ErrorResponse(
+                        "Invalid order input.", "INVALID_REQUEST"));
+                // Attribution v1 never returns deserializer messages containing request values.
                 if (context.ActionDescriptor is ControllerActionDescriptor action &&
                     typeof(CoffeePeek.ShopsService.Controllers.AttributionControllerBase).IsAssignableFrom(action.ControllerTypeInfo))
                     return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new CoffeePeek.Shared.Kernel.Response.ErrorResponse("Invalid attribution request.", "VALIDATION_FAILED"));

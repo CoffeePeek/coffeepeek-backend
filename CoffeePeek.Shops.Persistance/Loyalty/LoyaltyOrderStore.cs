@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CoffeePeek.Shops.Persistance.Loyalty;
 
-/// <summary>One staff order transaction boundary. No public controller or independent credit command.</summary>
+/// <summary>One staff order transaction boundary. No independent credit command.</summary>
 public sealed partial class LoyaltyOrderStore(ShopsDbContext db, LoyaltyProgramStore programs,
     LoyaltyPresentationStore presentations, ILoyaltyDrinkEligibility drinks, LoyaltyOrderLimits limits, TimeProvider clock)
     : ILoyaltyOrderStore

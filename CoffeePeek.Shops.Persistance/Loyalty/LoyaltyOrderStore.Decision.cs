@@ -15,7 +15,8 @@ public sealed partial class LoyaltyOrderStore
 
     private async Task<LoyaltyOrderOutcomeDto> DecideAsync(LoyaltyOrderDecision input, bool paid, CancellationToken ct)
     {
-        if (input.RequestId == Guid.Empty || input.OrderId == Guid.Empty || input.QuoteId == Guid.Empty || input.QuoteRevision <= 0)
+        if (input.RequestId == Guid.Empty || input.OrderId == Guid.Empty || input.QuoteId == Guid.Empty ||
+            (paid && input.QuoteId is null) || input.QuoteRevision <= 0)
             throw Invalid();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var orders = db.Set<LoyaltyOrder>().AsNoTracking().Where(x => x.Id == input.OrderId && x.ActorId == input.ActorId);
@@ -23,9 +24,12 @@ public sealed partial class LoyaltyOrderStore
         var access = await presentations.RequireWorkAsync(input.ActorId, point, ct);
         var order = await orders.SingleOrDefaultAsync(ct) ?? throw Missing();
         var snapshot = await ReadSnapshot(order, access, ct);
-        if (snapshot.Quote.QuoteId != input.QuoteId || input.QuoteRevision != order.QuoteRevision) throw Conflict();
+        // P-03 cancellation supplies only the revision. Resolve the immutable quote under
+        // the same work-scope lock as confirmation; never look it up before authorization.
+        if (input.QuoteRevision != order.QuoteRevision || input.QuoteRevision != snapshot.Quote.QuoteRevision ||
+            (input.QuoteId.HasValue && snapshot.Quote.QuoteId != input.QuoteId)) throw Conflict();
         var operation = paid ? "Confirm" : "Cancel";
-        var hash = LoyaltyProgramStore.Hash(new { input.OrderId, input.QuoteId, input.QuoteRevision });
+        var hash = LoyaltyProgramStore.Hash(new { input.OrderId, snapshot.Quote.QuoteId, input.QuoteRevision });
         var receipt = await programs.ReceiptAsync<LoyaltyOrderOutcomeDto>(input.ActorId, order.BusinessId,
             input.RequestId, operation, hash, ct);
         if (receipt != null)
