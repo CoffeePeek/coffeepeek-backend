@@ -19,9 +19,10 @@ namespace CoffeePeek.ShopsService.Tests;
 public sealed class OwnerShopCatalogsControllerTests
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task CatalogsAreReadOnlyAfterExactOwnerAndShopCheck(bool ownsShop)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task CatalogsAreReadOnlyAfterExactOwnerAndShopCheck(bool ownsShop, bool catalogFails)
     {
         var user = new Mock<IUserContext>(MockBehavior.Strict);
         var bus = new Mock<IMessageBus>(MockBehavior.Strict);
@@ -40,7 +41,9 @@ public sealed class OwnerShopCatalogsControllerTests
         if (ownsShop)
         {
             bus.Setup(x => x.InvokeAsync<Response<GetCitiesResponse>>(new GetCitiesCommand(), ct, It.IsAny<TimeSpan?>()))
-                .ReturnsAsync(Response<GetCitiesResponse>.Success(new([new CityDto { Id = catalogId, Name = "City" }])));
+                .ReturnsAsync(catalogFails
+                    ? Response<GetCitiesResponse>.Error(System.Net.HttpStatusCode.ServiceUnavailable, "Unavailable")
+                    : Response<GetCitiesResponse>.Success(new([new CityDto { Id = catalogId, Name = "City" }])));
             bus.Setup(x => x.InvokeAsync<Response<GetAllEquipmentResponse>>(new GetAllEquipmentCommand(), ct, It.IsAny<TimeSpan?>()))
                 .ReturnsAsync(Response<GetAllEquipmentResponse>.Success(new([new EquipmentDto { Id = catalogId, Name = "Machine", Brand = "Brand", Model = "Model" }])));
             bus.Setup(x => x.InvokeAsync<Response<GetAllCoffeeBeansResponse>>(new GetAllBeansCommand(), ct, It.IsAny<TimeSpan?>()))
@@ -56,6 +59,15 @@ public sealed class OwnerShopCatalogsControllerTests
         {
             Assert.IsType<NotFoundResult>(result);
             Assert.Single(bus.Invocations);
+            return;
+        }
+
+        if (catalogFails)
+        {
+            var failure = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(503, failure.StatusCode);
+            Assert.False(Assert.IsType<Response<OwnerShopCatalogsDto>>(failure.Value).IsSuccess);
+            Assert.Equal(2, bus.Invocations.Count);
             return;
         }
 

@@ -23,6 +23,7 @@ public sealed class OwnerShopCatalogsController(IMessageBus bus, IUserContext us
     [HttpGet]
     [ProducesResponseType<Response<OwnerShopCatalogsDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         var owned = await bus.InvokeAsync<Response<AdminPublishedShopDto>>(
@@ -32,18 +33,25 @@ public sealed class OwnerShopCatalogsController(IMessageBus bus, IUserContext us
 
         // The underlying queries may use the same scoped database context.
         var cities = await bus.InvokeAsync<Response<GetCitiesResponse>>(new GetCitiesCommand(), ct);
+        if (!cities.IsSuccess || cities.Data is null) return CatalogUnavailable();
         var equipment = await bus.InvokeAsync<Response<GetAllEquipmentResponse>>(new GetAllEquipmentCommand(), ct);
+        if (!equipment.IsSuccess || equipment.Data is null) return CatalogUnavailable();
         var beans = await bus.InvokeAsync<Response<GetAllCoffeeBeansResponse>>(new GetAllBeansCommand(), ct);
+        if (!beans.IsSuccess || beans.Data is null) return CatalogUnavailable();
         var roasters = await bus.InvokeAsync<Response<GetAllRoastersResponse>>(new GetAllRoastersCommand(), ct);
+        if (!roasters.IsSuccess || roasters.Data is null) return CatalogUnavailable();
         var brewMethods = await bus.InvokeAsync<Response<GetAllBrewMethodsResponse>>(new GetAllBrewMethodsCommand(), ct);
+        if (!brewMethods.IsSuccess || brewMethods.Data is null) return CatalogUnavailable();
 
         return Ok(Response<OwnerShopCatalogsDto>.Success(new(
-            cities.Data!.Cities.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
-            equipment.Data!.Equipments.Select(x => new OwnerEquipmentOption(x.Id, x.Name, x.Brand, x.Model)).ToArray(),
-            beans.Data!.Beans.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
-            roasters.Data!.Roasters.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
-            brewMethods.Data!.BrewMethods.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray())));
+            cities.Data.Cities.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
+            equipment.Data.Equipments.Select(x => new OwnerEquipmentOption(x.Id, x.Name, x.Brand, x.Model)).ToArray(),
+            beans.Data.Beans.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
+            roasters.Data.Roasters.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
+            brewMethods.Data.BrewMethods.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray())));
     }
+    private ObjectResult CatalogUnavailable() => StatusCode(StatusCodes.Status503ServiceUnavailable,
+        Response<OwnerShopCatalogsDto>.Error(System.Net.HttpStatusCode.ServiceUnavailable, "Shop catalogs unavailable."));
 }
 
 public sealed record OwnerCatalogOption(Guid Id, string Name);
