@@ -153,3 +153,12 @@ Original test receipts remain in ignored `TestResults`; sanitized logs are outsi
 tracked sources. Remote CI/review/merge, live service/POS/mobile/device acceptance,
 privacy/retention and production migration rehearsal remain open. Generated-handler
 coverage alone is not startup acceptance. Android/iOS application source is unchanged.
+
+## Owner setup in the web admin
+
+Open **Мои кофейни → [точка] → Лояльность** as the current owner. The
+single-location editor reuses the owner APIs above; it does not provision
+ownership or give platform administrators write access to another café. It
+offers present items from the public point menu, using each item's
+`drinkDefinitionId`. Saving a draft does not publish it. Publishing and
+resuming are explicit actions and use the saved program revision.
