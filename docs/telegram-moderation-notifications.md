@@ -2,11 +2,30 @@
 
 The Moderation service sends a Telegram message when a new user submission enters a moderation queue: coffee shops, roasters, shop changes, shop issue reports, check-ins (including a new content revision), and complaints about check-ins. Anonymous shop and roaster submissions are included. Admin imports and moderator decisions do not create notifications.
 
-Check-in messages include the full review text, author, status, photo count, and links to the protected check-in and author-profile APIs and the admin check-in queue. Private check-in photos are downloaded from Media through its internal authenticated endpoint and sent as Telegram attachments; the media URLs and bot token are not exposed in the message. Pending check-ins have **Approve** and **Reject** buttons. The bot polls Telegram callbacks and applies a decision through the existing moderation command and audit log. Buttons work only in the configured private chat, where the sender ID equals `TELEGRAM_MODERATION_CHAT_ID`, and require `TELEGRAM_MODERATION_MODERATOR_USER_ID` to identify the moderator in the audit log. This must be the UUID of a CoffeePeek moderator account. Rejection records the fixed reason “Отклонено модератором Telegram”. Already-decided submissions cannot be changed through a stale button. An empty public check-in that was automatically approved has no decision buttons.
+Private-chat notifications use Russian labels, not database IDs or raw API URLs. The **Открыть заявку** button opens the submitted shop, roaster or change request; check-ins and reports open the corresponding admin queue. Message previews of user-supplied links are disabled. Owner editorial proposals compare the supplied baseline and proposal (coffee wave, number of tags added/removed). Other shop changes show proposed totals at submission, not a before/after diff; menu examples show up to two available drinks with catalog names and submitted prices. No contact values, uploaded file keys, or description text are copied from shop-change payloads. An authenticated, non-redirecting internal Shops name lookup is limited to two seconds. Missing names or older events without summaries still produce a usable link.
+
+**Group chats now get only the notification type and a regular HTTPS admin link**. They do not receive authors, submitted text or photos, per-request callbacks or Telegram Web Apps. No recipient is added.
+
+### Mini App launch
+
+Deploy the admin web routes and verify sign-in, return navigation and role checks before setting `TELEGRAM_MODERATION_MINI_APP_PATH=/telegram` on Moderation and recreating that service. The default empty setting keeps ordinary admin buttons; clearing it restores them for new messages. The private-chat [Web App button](https://core.telegram.org/bots/api#inlinekeyboardbutton) uses the configured HTTPS admin origin. There are no Telegram identity claims, tokens or access grants in these URLs. Use CoffeePeek authentication and authorization on every read and decision. The route and query are navigation hints only.
+
+| Submission | Mini App query | Regular admin link |
+| --- | --- | --- |
+| Shop change | `?request=<submission-id>` | `/shop-change-requests/<submission-id>` |
+| New shop | `?shop=<submission-id>` | `/shops/<submission-id>` |
+| New roaster | `?roaster=<submission-id>` | `/roasters/<submission-id>` |
+| Shop issue | `?queue=shop-reports` | `/shop-reports` |
+| Check-in | `?queue=check-ins` | `/check-ins` |
+| Check-in report | `?queue=check-in-reports` | `/check-in-reports` |
+
+### Private-chat check-ins
+
+Check-in messages include the review text, author, status, revision and photo count. Private check-in photos are downloaded from Media through its internal authenticated endpoint and sent as Telegram attachments; the media URLs and bot token are not exposed in the message. Pending check-ins have **Approve** and **Reject** buttons. The bot polls Telegram callbacks and applies a decision through the existing moderation command and audit log. Buttons work only in the configured private chat, where the sender ID equals `TELEGRAM_MODERATION_CHAT_ID`, and require `TELEGRAM_MODERATION_MODERATOR_USER_ID` to identify the moderator in the audit log. This must be the UUID of a CoffeePeek moderator account. Rejection records the fixed reason “Отклонено модератором Telegram”. Already-decided submissions cannot be changed through a stale button. An empty public check-in that was automatically approved has no decision buttons.
 
 Set `TELEGRAM_MODERATION_BOT_TOKEN` and `TELEGRAM_MODERATION_CHAT_ID` in `deploy/.env` before deploying. Docker Compose maps them to `TelegramModeration__BotToken` and `TelegramModeration__ChatId` on the Moderation service. Set `TELEGRAM_MODERATION_MODERATOR_USER_ID` to the moderator UUID; this deployment defaults to the configured CoffeePeek moderator account. For local runs, set the matching `TelegramModeration__...` .NET environment variables directly. Create a bot using [BotFather](https://core.telegram.org/bots/tutorial) and open a private conversation with it. Keep the token only in the environment file or secret store; do not commit it. Group chats can still receive notifications, but inline decisions are disabled there.
 
-Each submission emits a `ModerationSubmissionCreated` message through Wolverine's transactional outbox. The Moderation service consumes it and calls Telegram's [`sendMessage`](https://core.telegram.org/bots/api#sendmessage). A failed send throws so Wolverine retains the failure for retry/error-queue handling; it does not roll back the user's accepted submission. If delivery is retried after Telegram has accepted a message but before Wolverine records success, a duplicate Telegram message is possible. The submission ID in each message lets the moderator identify it.
+Each submission emits a `ModerationSubmissionCreated` message through Wolverine's transactional outbox. The Moderation service consumes it and calls Telegram's [`sendMessage`](https://core.telegram.org/bots/api#sendmessage). A failed send throws so Wolverine retains the failure for retry/error-queue handling; it does not roll back the user's accepted submission. If delivery is retried after Telegram has accepted a message but before Wolverine records success, a duplicate Telegram message is possible. The delivery log correlates the submission and Telegram message IDs.
 
 Both settings may be empty during development; in that state notifications cannot be delivered. Set both before relying on the feature. Setting only one is rejected at startup.
 

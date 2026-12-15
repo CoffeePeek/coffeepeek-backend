@@ -41,7 +41,19 @@ public class TelegramModerationOptionsTests
         Assert.False(Assert.IsType<SocketsHttpHandler>(handler).AllowAutoRedirect);
     }
 
-    private static ServiceProvider CreateProvider(string relayUrl)
+    [Theory]
+    [InlineData("http://admin.example", "/telegram")]
+    [InlineData("https://admin.example?token=private", "")]
+    [InlineData("https://admin.example", "//other.test")]
+    [InlineData("https://admin.example", "/telegram?request=untrusted")]
+    public void UnsafeMiniAppLinks_AreRejected(string admin, string path)
+    {
+        using var provider = CreateProvider("", admin, path);
+        Assert.Throws<OptionsValidationException>(() =>
+            provider.GetRequiredService<IOptions<TelegramModerationOptions>>().Value);
+    }
+
+    private static ServiceProvider CreateProvider(string relayUrl, string admin = "https://admin.test", string path = "")
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(
@@ -50,6 +62,8 @@ public class TelegramModerationOptionsTests
                 ["YandexApiOptions:ApiKey"] = "test",
                 ["TelegramModeration:BotToken"] = "123456:fake-test-token",
                 ["TelegramModeration:ChatId"] = "-123",
+                ["TelegramModeration:AdminBaseUrl"] = admin,
+                ["TelegramModeration:MiniAppPath"] = path,
                 ["TelegramModeration:RelayUrl"] = relayUrl
             }).Build());
         services.AddInfrastructure();
