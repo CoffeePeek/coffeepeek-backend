@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+using CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate;
 using CoffeePeek.Shared.Kernel.Geocoding;
 using System;
 using System.Net;
@@ -41,6 +44,71 @@ public class CoffeeShopProfileValidationTests
         PublicEndpoint = "https://cdn.example.com",
         ShopBucketName = "shops"
     });
+
+    [Fact]
+    public async Task Owner_FactualChanges_PreserveEditorialAssignmentAndAdvanceRevision()
+    {
+        var shop = NewShop();
+        var owner = Guid.NewGuid();
+        var editorial = Guid.NewGuid();
+        shop.SetTags([editorial, ShopTagIds.ToGo], Guid.NewGuid());
+        var assignment = shop.ShopTags.Single(tag => tag.TagId == editorial);
+        _shops.Setup(x => x.GetByIdWithCatalogsForOwnerAsync(shop.Id, owner, _ct)).ReturnsAsync(shop);
+        var tags = new Mock<IQueryShopTagRepository>();
+        tags.Setup(x => x.GetActiveAsync(_ct)).ReturnsAsync([
+            ShopTag.CreateWithId(ShopTagIds.ToGo, "to_go", "Takeaway", null, 0),
+            ShopTag.CreateWithId(ShopTagIds.PetFriendly, "pet_friendly", "Pets welcome", null, 1)
+        ]);
+
+        await WriteOwner(shop, owner, tags.Object, [ShopTagIds.PetFriendly], ContractPriceRange.Expensive,
+            DomainCoffeeShopStatus.TemporarilyClosed);
+
+        shop.PriceRange.Should().Be(DomainPriceRange.Expensive);
+        shop.Status.Should().Be(DomainCoffeeShopStatus.TemporarilyClosed);
+        shop.ShopTags.Select(x => x.TagId).Should().BeEquivalentTo(new[] { editorial, ShopTagIds.PetFriendly });
+        shop.ShopTags.Single(tag => tag.TagId == editorial).Should().BeSameAs(assignment);
+        shop.ProfileRevision.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Owner_CannotWriteAnotherShopOrClassifyOwnShopAsSpecialtyDirectly()
+    {
+        var shop = NewShop();
+        var owner = Guid.NewGuid();
+        var tags = new Mock<IQueryShopTagRepository>(MockBehavior.Strict);
+        await FluentActions.Awaiting(() => WriteOwner(shop, owner, tags.Object, [ShopTagIds.Specialty]))
+            .Should().ThrowAsync<NotFoundException>();
+
+        _shops.Setup(x => x.GetByIdWithCatalogsForOwnerAsync(shop.Id, owner, _ct)).ReturnsAsync(shop);
+        await FluentActions.Awaiting(() => WriteOwner(shop, owner, tags.Object, [ShopTagIds.Specialty]))
+            .Should().ThrowAsync<ValidationException>();
+        shop.ProfileRevision.Should().Be(0);
+        shop.ShopTags.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(DomainCoffeeShopStatus.PermanentlyClosed, DomainCoffeeShopStatus.Active)]
+    [InlineData(DomainCoffeeShopStatus.Active, DomainCoffeeShopStatus.PermanentlyClosed)]
+    public async Task Owner_CannotChangePermanentClosure(DomainCoffeeShopStatus current, DomainCoffeeShopStatus desired)
+    {
+        var shop = NewShop();
+        shop.SetStatus(current);
+        var owner = Guid.NewGuid();
+        _shops.Setup(x => x.GetByIdWithCatalogsForOwnerAsync(shop.Id, owner, _ct)).ReturnsAsync(shop);
+        await FluentActions.Awaiting(() => WriteOwner(shop, owner, Mock.Of<IQueryShopTagRepository>(), status: desired))
+            .Should().ThrowAsync<ValidationException>();
+        shop.Status.Should().Be(current);
+        shop.ProfileRevision.Should().Be(0);
+    }
+
+    private Task WriteOwner(DomainCoffeeShop shop, Guid owner, IQueryShopTagRepository tags,
+        IReadOnlyList<Guid>? factualTagIds = null, ContractPriceRange? price = null,
+        DomainCoffeeShopStatus? status = null) =>
+        UpdateOwnerCoffeeShopHandler.Handle(
+            new UpdateOwnerCoffeeShopCommand(shop.Id, owner, shop.Name, null, null, null, null, null, null, null, null)
+            { FactualTagIds = factualTagIds, PriceRange = price, Status = status, ExpectedRevision = shop.ProfileRevision },
+            _shops.Object, _cities.Object, _equipment.Object, _beans.Object, _roasters.Object, _brew.Object,
+            _bus.Object, _media, Mock.Of<IAddressGeocoder>(), _ct, tags);
 
     [Fact]
     public async Task Admin_InvalidName_RejectsWholePatchBeforeSchedulesChange()
@@ -94,7 +162,7 @@ public class CoffeeShopProfileValidationTests
             new UpdateOwnerCoffeeShopCommand(shop.Id, ownerId, "Changed", new string('x', 501),
                 null, null, null, null, null, [MondayClosed()], null),
             _shops.Object, _cities.Object, _equipment.Object, _beans.Object, _roasters.Object, _brew.Object,
-            _bus.Object, _media, Mock.Of<IAddressGeocoder>(), _ct);
+            _bus.Object, _media, Mock.Of<IAddressGeocoder>(), _ct, Mock.Of<IQueryShopTagRepository>());
 
         await action.Should().ThrowAsync<ValidationException>();
         shop.Name.Should().Be("Original");
@@ -118,7 +186,7 @@ public class CoffeeShopProfileValidationTests
                     null, null, null, null, null, [MondayClosed()], null)
                 { ExpectedRevision = 1 },
                 _shops.Object, _cities.Object, _equipment.Object, _beans.Object, _roasters.Object, _brew.Object,
-                _bus.Object, _media, Mock.Of<IAddressGeocoder>(), _ct)
+                _bus.Object, _media, Mock.Of<IAddressGeocoder>(), _ct, Mock.Of<IQueryShopTagRepository>())
             : () => UpdateAdminCoffeeShopHandler.Handle(
                 new UpdateAdminCoffeeShopCommand(shop.Id, "Changed", null, ContractPriceRange.Expensive,
                     null, null, null, [MondayClosed()], null)

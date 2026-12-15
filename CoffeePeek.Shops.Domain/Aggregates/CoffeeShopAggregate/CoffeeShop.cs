@@ -112,6 +112,12 @@ public sealed class CoffeeShop : Entity<Guid>, IPublicSlugOwner
     
     public static Result ValidateDetails(string? name, string? description, PriceRange priceRange)
     {
+        var result = ValidateNameAndDescription(name, description);
+        return result.IsFailed ? result : ValidatePriceRange(priceRange);
+    }
+
+    public static Result ValidateNameAndDescription(string? name, string? description)
+    {
         if (string.IsNullOrWhiteSpace(name))
             return Result.Fail("Shop name is required.");
 
@@ -121,7 +127,7 @@ public sealed class CoffeeShop : Entity<Guid>, IPublicSlugOwner
         if (description?.Length > BusinessConstants.MaxCoffeeShopDescriptionLength)
             return Result.Fail($"Shop description cannot exceed {BusinessConstants.MaxCoffeeShopDescriptionLength} characters.");
 
-        return ValidatePriceRange(priceRange);
+        return Result.Ok();
     }
 
     public static Result ValidatePriceRange(PriceRange priceRange) =>
@@ -154,6 +160,13 @@ public sealed class CoffeeShop : Entity<Guid>, IPublicSlugOwner
         Name = name;
         Description = description;
         PriceRange = priceRange;
+    }
+
+    public void UpdateNameAndDescription(string name, string? description)
+    {
+        ThrowIfInvalid(ValidateNameAndDescription(name, description));
+        Name = name;
+        Description = description;
     }
 
     public void SetPriceRange(PriceRange priceRange)
@@ -391,9 +404,28 @@ public sealed class CoffeeShop : Entity<Guid>, IPublicSlugOwner
     }
 
     /// <summary>
-    /// Replaces the shop's tag set. Tag IDs are deduplicated; max
-    /// <see cref="BusinessConstants.MaxShopTagsPerShop"/> enforced.
+    /// Replaces only the allowed subset; retained tag assignments keep their original provenance.
     /// </summary>
+    public void ReplaceTagSelection(
+        IReadOnlySet<Guid> editableIds, IReadOnlySet<Guid> selectedIds, Guid assignedByUserId)
+    {
+        if (assignedByUserId == Guid.Empty || selectedIds.Contains(Guid.Empty) ||
+            !selectedIds.IsSubsetOf(editableIds))
+            throw new DomainException("Invalid shop tag selection.");
+
+        if (_shopTags.Count(tag => !editableIds.Contains(tag.TagId)) + selectedIds.Count
+            > BusinessConstants.MaxShopTagsPerShop)
+            throw new DomainException(
+                $"A shop cannot have more than {BusinessConstants.MaxShopTagsPerShop} tags.");
+
+        _shopTags.RemoveAll(tag => editableIds.Contains(tag.TagId) && !selectedIds.Contains(tag.TagId));
+        var retained = _shopTags.Select(tag => tag.TagId).ToHashSet();
+        var now = DateTime.UtcNow;
+        foreach (var id in selectedIds.Where(id => !retained.Contains(id)))
+            _shopTags.Add(new CoffeeShopTag(Id, id, assignedByUserId, now));
+    }
+
+    /// <summary>Replaces all shop tags. Duplicate tag IDs are ignored.</summary>
     public void SetTags(IReadOnlyList<Guid> tagIds, Guid? assignedByUserId)
     {
         ArgumentNullException.ThrowIfNull(tagIds);
