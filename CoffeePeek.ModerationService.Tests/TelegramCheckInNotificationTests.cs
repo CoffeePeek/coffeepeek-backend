@@ -41,8 +41,8 @@ public class TelegramCheckInNotificationTests
         using var message = JsonDocument.Parse(telegramHandler.Requests[0].Body);
         var body = message.RootElement;
         Assert.Contains("Вкусный латте", body.GetProperty("text").GetString());
-        Assert.Contains($"/api/v1/moderation/check-ins/{review.Id}", body.GetProperty("text").GetString());
-        Assert.Contains($"/api/admin/users/{userId}/profile", body.GetProperty("text").GetString());
+        Assert.DoesNotContain(review.Id.ToString(), body.GetProperty("text").GetString());
+        Assert.DoesNotContain(userId.ToString(), body.GetProperty("text").GetString());
         var buttons = body.GetProperty("reply_markup").GetProperty("inline_keyboard")[0];
         Assert.Equal($"a:{review.Id:N}", buttons[0].GetProperty("callback_data").GetString());
         Assert.Equal($"r:{review.Id:N}", buttons[1].GetProperty("callback_data").GetString());
@@ -75,7 +75,10 @@ public class TelegramCheckInNotificationTests
         using var message = JsonDocument.Parse(Assert.Single(handler.Requests).Body);
         Assert.True(Assert.Single(handler.InstrumentationSuppressed));
         Assert.False(Sdk.SuppressInstrumentation);
-        Assert.False(message.RootElement.TryGetProperty("reply_markup", out _));
+        var row = Assert.Single(message.RootElement.GetProperty("reply_markup").GetProperty("inline_keyboard").EnumerateArray());
+        var button = Assert.Single(row.EnumerateArray());
+        Assert.False(button.TryGetProperty("callback_data", out _));
+        Assert.EndsWith("/check-ins", button.GetProperty("url").GetString());
         Assert.Contains("Текст: нет", message.RootElement.GetProperty("text").GetString());
     }
 

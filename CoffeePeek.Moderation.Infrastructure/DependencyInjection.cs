@@ -27,7 +27,20 @@ public static class DependencyInjection
                 (Uri.TryCreate(options.RelayUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
                  string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment)),
                 "Telegram moderation relay URL must be an absolute HTTPS URL without credentials, query, or fragment.")
+            .Validate(options => Uri.TryCreate(options.AdminBaseUrl, UriKind.Absolute, out var uri) &&
+                uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo) &&
+                string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment),
+                "Telegram moderation admin URL must be an absolute HTTPS URL without credentials, query, or fragment.")
+            .Validate(options => options.MiniAppPath is "" or "/telegram",
+                "Telegram moderation Mini App path must be empty or /telegram.")
             .ValidateOnStart();
+        services.AddHttpClient<TelegramShopNameClient>(client =>
+            {
+                client.BaseAddress = new Uri($"http://{AppResources.ShopsService}");
+                client.Timeout = TimeSpan.FromSeconds(2);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .RemoveAllResilienceHandlers();
         services.AddHttpClient<TelegramModerationClient>(client =>
             {
                 client.BaseAddress = new Uri("https://api.telegram.org/");
