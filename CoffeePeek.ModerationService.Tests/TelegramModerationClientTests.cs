@@ -12,6 +12,63 @@ namespace CoffeePeek.ModerationService.Tests;
 public class TelegramModerationClientTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SupportNotice_OnlySendsStaticTextToPrivateModerator(bool relay)
+    {
+        var handler = new ReplyHandler(HttpStatusCode.OK, PrivateReceipt);
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.telegram.org/") };
+        var client = CreateClient(http, new TelegramModerationOptions
+        {
+            BotToken = "test-token", ChatId = "123", ModeratorUserId = Guid.NewGuid(), MiniAppPath = "/telegram",
+            RelayUrl = relay ? "https://relay.example/telegram/sendMessage" : ""
+        });
+        var notice = new ModerationSubmissionCreated(ModerationSubmissionKind.SupportRequest, Guid.NewGuid(),
+            Guid.NewGuid(), "sender@example.com", Guid.NewGuid(), "private text");
+        await ModerationSubmissionCreatedHandler.Handle(notice, client, TestContext.Current.CancellationToken);
+
+        handler.Count.Should().Be(1);
+        handler.Url.Should().Be(relay ? "https://relay.example/telegram/sendMessage" :
+            "https://api.telegram.org/bottest-token/sendMessage");
+        using var json = JsonDocument.Parse(handler.Body!);
+        json.RootElement.EnumerateObject().Select(x => x.Name).Should().BeEquivalentTo("chat_id", "text");
+        json.RootElement.GetProperty("chat_id").GetString().Should().Be("123");
+        json.RootElement.GetProperty("text").GetString().Should()
+            .Be("Новое обращение в поддержку CoffeePeek. Проверьте почту поддержки.");
+    }
+
+    [Theory]
+    [InlineData("-100123", true)]
+    [InlineData("@channel", true)]
+    [InlineData("0", true)]
+    [InlineData("", true)]
+    [InlineData("123", false)]
+    public async Task SupportNotice_SkipsOtherDestinations(string chat, bool mapped)
+    {
+        var handler = new ReplyHandler(HttpStatusCode.OK, PrivateReceipt);
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.telegram.org/") };
+        var client = CreateClient(http, new TelegramModerationOptions
+        {
+            BotToken = "test-token", ChatId = chat, ModeratorUserId = mapped ? Guid.NewGuid() : Guid.Empty
+        });
+        await client.SendAsync(new ModerationSubmissionCreated(ModerationSubmissionKind.SupportRequest,
+            Guid.NewGuid(), null), TestContext.Current.CancellationToken);
+        handler.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SupportNotice_DoesNotAcceptAnotherChatsReceipt()
+    {
+        var handler = new ReplyHandler(HttpStatusCode.OK, PrivateReceipt);
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.telegram.org/") };
+        var client = CreateClient(http, new TelegramModerationOptions
+            { BotToken = "test-token", ChatId = "456", ModeratorUserId = Guid.NewGuid() });
+        var send = () => client.SendAsync(new ModerationSubmissionCreated(ModerationSubmissionKind.SupportRequest,
+            Guid.NewGuid(), null), TestContext.Current.CancellationToken);
+        await send.Should().ThrowAsync<HttpRequestException>();
+    }
+
+    [Theory]
     [InlineData("123456:fake-test-token")]
     [InlineData("test-token")]
     public async Task SendAsync_GroupOmitsUnpublishedContentAndUsesAdminLink(string token)
@@ -292,6 +349,7 @@ public class TelegramModerationClientTests
 
     private sealed class ReplyHandler(HttpStatusCode status, string content) : HttpMessageHandler
     {
+        public int Count { get; private set; }
         public string? Url { get; private set; }
         public string? Body { get; private set; }
         public string? Authorization { get; private set; }
@@ -300,6 +358,7 @@ public class TelegramModerationClientTests
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            Count++;
             Url = request.RequestUri?.AbsoluteUri;
             Authorization = request.Headers.Authorization?.ToString();
             GatewayAuth = request.Headers.TryGetValues("X-Gateway-Auth", out var auth) ? auth.Single() : null;

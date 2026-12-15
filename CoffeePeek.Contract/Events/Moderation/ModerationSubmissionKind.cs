@@ -7,5 +7,6 @@ public enum ModerationSubmissionKind
     ShopChange,
     ShopIssue,
     CheckIn,
-    CheckInReport
+    CheckInReport,
+    SupportRequest
 }
