@@ -12,4 +12,7 @@ public record UpdateOwnerCoffeeShopRequest(
     string? InstagramLink,
     UpdateShopLocationRequest? Location = null,
     IReadOnlyList<ScheduleDto>? Schedules = null,
-    UpdateShopCatalogsRequest? Catalogs = null);
+    UpdateShopCatalogsRequest? Catalogs = null,
+    CoffeePeek.Contract.Enums.PriceRange? PriceRange = null,
+    IReadOnlyList<Guid>? FactualTagIds = null,
+    CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShopStatus? Status = null);

@@ -9,6 +9,8 @@ using CoffeePeek.Shops.Application.Features.Catalogs.GetAllCities;
 using CoffeePeek.Shops.Application.Features.Catalogs.GetAllEquipment;
 using CoffeePeek.Shops.Application.Features.Catalogs.GetAllRoasters;
 using CoffeePeek.Shops.Application.Features.Owner;
+using CoffeePeek.Shops.Application.Features.Catalogs.GetShopTags;
+using CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate;
 using CoffeePeek.ShopsService.Controllers;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -52,6 +54,11 @@ public sealed class OwnerShopCatalogsControllerTests
                 .ReturnsAsync(Response<GetAllRoastersResponse>.Success(new([new RoasterDto { Id = catalogId, Name = "Roaster", ProfileRevision = 42 }])));
             bus.Setup(x => x.InvokeAsync<Response<GetAllBrewMethodsResponse>>(new GetAllBrewMethodsCommand(), ct, It.IsAny<TimeSpan?>()))
                 .ReturnsAsync(Response<GetAllBrewMethodsResponse>.Success(new([new BrewMethodDto { Id = catalogId, Name = "Filter" }])));
+            bus.Setup(x => x.InvokeAsync<Response<GetShopTagsResponse>>(new GetShopTagsCommand(), ct, It.IsAny<TimeSpan?>()))
+                .ReturnsAsync(Response<GetShopTagsResponse>.Success(new([
+                    new(ShopTagIds.PetFriendly, "pet_friendly", "Pets welcome", null, 0),
+                    new(ShopTagIds.Specialty, "specialty", "Specialty", null, 1)])));
+
         }
 
         var result = await new OwnerShopCatalogsController(bus.Object, user.Object).Get(shopId, ct);
@@ -77,6 +84,7 @@ public sealed class OwnerShopCatalogsControllerTests
         Assert.Equal(new OwnerCatalogOption(catalogId, "Beans"), Assert.Single(payload.Beans));
         Assert.Equal(new OwnerCatalogOption(catalogId, "Roaster"), Assert.Single(payload.Roasters));
         Assert.Equal(new OwnerCatalogOption(catalogId, "Filter"), Assert.Single(payload.BrewMethods));
-        Assert.Equal(6, bus.Invocations.Count);
+        Assert.Equal(["Factual", "Editorial"], payload.Tags.Select(x => x.Policy).ToArray());
+        Assert.Equal(7, bus.Invocations.Count);
     }
 }

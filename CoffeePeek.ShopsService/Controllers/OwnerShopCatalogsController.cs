@@ -7,6 +7,8 @@ using CoffeePeek.Shops.Application.Features.Catalogs.GetAllCities;
 using CoffeePeek.Shops.Application.Features.Catalogs.GetAllEquipment;
 using CoffeePeek.Shops.Application.Features.Catalogs.GetAllRoasters;
 using CoffeePeek.Shops.Application.Features.Owner;
+using CoffeePeek.Shops.Application.Features.Catalogs.GetShopTags;
+using CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
@@ -43,22 +45,18 @@ public sealed class OwnerShopCatalogsController(IMessageBus bus, IUserContext us
         var brewMethods = await bus.InvokeAsync<Response<GetAllBrewMethodsResponse>>(new GetAllBrewMethodsCommand(), ct);
         if (!brewMethods.IsSuccess || brewMethods.Data is null) return CatalogUnavailable();
 
+        var tags = await bus.InvokeAsync<Response<GetShopTagsResponse>>(new GetShopTagsCommand(), ct);
+        if (!tags.IsSuccess || tags.Data is null) return CatalogUnavailable();
+
         return Ok(Response<OwnerShopCatalogsDto>.Success(new(
             cities.Data.Cities.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
             equipment.Data.Equipments.Select(x => new OwnerEquipmentOption(x.Id, x.Name, x.Brand, x.Model)).ToArray(),
             beans.Data.Beans.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
             roasters.Data.Roasters.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
-            brewMethods.Data.BrewMethods.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray())));
+            brewMethods.Data.BrewMethods.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
+            tags.Data.Tags.Select(x => new OwnerShopTagOption(x.Id, x.Name, x.Slug,
+                OwnerShopTagPolicy.IsFactual(x.Id) ? "Factual" : "Editorial")).ToArray())));
     }
     private ObjectResult CatalogUnavailable() => StatusCode(StatusCodes.Status503ServiceUnavailable,
         Response<OwnerShopCatalogsDto>.Error(System.Net.HttpStatusCode.ServiceUnavailable, "Shop catalogs unavailable."));
 }
-
-public sealed record OwnerCatalogOption(Guid Id, string Name);
-public sealed record OwnerEquipmentOption(Guid Id, string Name, string Brand, string Model);
-public sealed record OwnerShopCatalogsDto(
-    OwnerCatalogOption[] Cities,
-    OwnerEquipmentOption[] Equipments,
-    OwnerCatalogOption[] Beans,
-    OwnerCatalogOption[] Roasters,
-    OwnerCatalogOption[] BrewMethods);

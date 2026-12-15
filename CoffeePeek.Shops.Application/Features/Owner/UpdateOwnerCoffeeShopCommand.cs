@@ -17,4 +17,7 @@ public record UpdateOwnerCoffeeShopCommand(
     ShopCatalogsPatch? Catalogs)
 {
     public long? ExpectedRevision { get; init; }
+    public CoffeePeek.Contract.Enums.PriceRange? PriceRange { get; init; }
+    public IReadOnlyList<Guid>? FactualTagIds { get; init; }
+    public CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShopStatus? Status { get; init; }
 }

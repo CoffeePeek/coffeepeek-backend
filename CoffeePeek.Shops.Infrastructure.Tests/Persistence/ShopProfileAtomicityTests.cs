@@ -1,3 +1,4 @@
+using CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate;
 using CoffeePeek.Shared.Kernel.Geocoding;
 using System.Text.Json;
 using CoffeePeek.Contract.Dtos.Schedule;
@@ -67,7 +68,7 @@ public class ShopProfileAtomicityTests
                 new(shop.Id, shop.OwnerUserId!.Value, "Changed", "Changed description", contacts.PhoneNumber,
                     contacts.Email, contacts.SiteLink, contacts.InstagramLink, location, schedules, catalogs),
                 repository, cities.Object, equipment.Object, beans.Object, roasters.Object, brew.Object,
-                bus.Object, Media, geocoder.Object, Ct)
+                bus.Object, Media, geocoder.Object, Ct, Mock.Of<IQueryShopTagRepository>())
             : () => UpdateAdminCoffeeShopHandler.Handle(
                 new(shop.Id, "Changed", "Changed description", CoffeePeek.Contract.Enums.PriceRange.Moderate,
                     CoffeeShopStatus.TemporarilyClosed, location, contacts, schedules, catalogs),
@@ -112,7 +113,7 @@ public class ShopProfileAtomicityTests
                 new(shop.Id, shop.OwnerUserId!.Value, "Changed", "Description", "123", null, null, null,
                     location, schedules, catalogs), repository, cities.Object,
                 Mock.Of<IQueryEquipmentRepository>(), Mock.Of<IQueryCoffeeBeanRepository>(),
-                Mock.Of<IQueryRoasterRepository>(), Mock.Of<IQueryBrewMethodRepository>(), bus.Object, Media, geocoder.Object, Ct)
+                Mock.Of<IQueryRoasterRepository>(), Mock.Of<IQueryBrewMethodRepository>(), bus.Object, Media, geocoder.Object, Ct, Mock.Of<IQueryShopTagRepository>())
             : await UpdateAdminCoffeeShopHandler.Handle(
                 new(shop.Id, "Changed", "Description", CoffeePeek.Contract.Enums.PriceRange.Moderate,
                     CoffeeShopStatus.TemporarilyClosed, location, new("123", null, null, null), schedules, catalogs),

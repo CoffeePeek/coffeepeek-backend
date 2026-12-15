@@ -7,6 +7,7 @@ using CoffeePeek.Shops.Application.Features.Admin.Shops;
 using CoffeePeek.Shops.Application.Features.CoffeeShop.ShopProfile;
 using CoffeePeek.Shops.Application.Observability;
 using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
+using CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate;
 using Microsoft.Extensions.Options;
 using Wolverine;
 using DomainCoffeeShop = CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShop;
@@ -26,11 +27,16 @@ public static class UpdateOwnerCoffeeShopHandler
         IMessageBus bus,
         IOptions<MediaPublicUrlOptions> mediaOptions,
         IAddressGeocoder geocoder,
-        CancellationToken ct)
+        CancellationToken ct,
+        IQueryShopTagRepository tags)
     {
         var shop = await repository.GetByIdWithCatalogsForOwnerAsync(command.ShopId, command.OwnerUserId, ct);
         if (shop is null)
             throw new NotFoundException("Shop not found.");
+
+        if (command.ExpectedRevision is null &&
+            (command.PriceRange is not null || command.FactualTagIds is not null || command.Status is not null))
+            throw new ValidationException("If-Match is required to update price, status, or factual tags.");
 
         if (command.ExpectedRevision is { } expectedRevision && expectedRevision != shop.ProfileRevision)
         {
@@ -38,9 +44,33 @@ public static class UpdateOwnerCoffeeShopHandler
             throw new ConflictException("Shop profile changed; reload and retry.", statusCode: 409);
         }
 
-        var details = DomainCoffeeShop.ValidateDetails(command.Name, command.Description, shop.PriceRange);
+        var details = command.PriceRange is { } price
+            ? DomainCoffeeShop.ValidateDetails(command.Name, command.Description, (PriceRange)price)
+            : DomainCoffeeShop.ValidateNameAndDescription(command.Name, command.Description);
         if (details.IsFailed)
             throw new ValidationException(details.Errors[0].Message);
+
+        if (command.Status is { } status &&
+            (shop.IsHidden || !IsOperational(shop.Status) || !IsOperational(status)))
+            throw new ValidationException("Owners can only toggle temporary closure for visible, operating shops.");
+
+        HashSet<Guid>? editable = null;
+        HashSet<Guid>? selected = null;
+        if (command.FactualTagIds is { } requested)
+        {
+            if (requested.Count > CoffeePeek.Shops.Domain.BusinessConstants.MaxShopTagsPerShop ||
+                requested.Any(id => !OwnerShopTagPolicy.IsFactual(id)) || requested.Distinct().Count() != requested.Count)
+                throw new ValidationException("Only distinct factual shop tag IDs are allowed here.");
+
+            editable = (await tags.GetActiveAsync(ct)).Select(tag => tag.Id)
+                .Where(OwnerShopTagPolicy.IsFactual).ToHashSet();
+            selected = requested.ToHashSet();
+            if (!selected.IsSubsetOf(editable))
+                throw new ValidationException("One or more factual shop tags are unavailable.");
+            if (shop.ShopTags.Count(tag => !editable.Contains(tag.TagId)) + selected.Count
+                > CoffeePeek.Shops.Domain.BusinessConstants.MaxShopTagsPerShop)
+                throw new ValidationException("Too many tags for this shop.");
+        }
 
         var applied = await ShopProfileApplier.ApplyAsync(
             shop,
@@ -53,11 +83,18 @@ public static class UpdateOwnerCoffeeShopHandler
         if (applied.IsFailed)
             throw new ValidationException(applied.Errors[0].Message);
 
-        shop.UpdateDetails(command.Name, command.Description, shop.PriceRange);
+        shop.UpdateNameAndDescription(command.Name, command.Description);
+        if (command.PriceRange is { } newPrice) shop.SetPriceRange((PriceRange)newPrice);
+        if (command.Status is { } newStatus) shop.SetStatus(newStatus);
+        if (editable is not null && selected is not null)
+            shop.ReplaceTagSelection(editable, selected, command.OwnerUserId);
         shop.AdvanceProfileRevision();
 
         await bus.PublishAsync(new ShopProfileCacheInvalidationRequested(shop.Id));
 
         return Response<AdminPublishedShopDto>.Success(AdminPublishedShopMapper.Map(shop, mediaOptions.Value));
     }
+
+    private static bool IsOperational(CoffeeShopStatus status) =>
+        status is CoffeeShopStatus.Active or CoffeeShopStatus.TemporarilyClosed;
 }
