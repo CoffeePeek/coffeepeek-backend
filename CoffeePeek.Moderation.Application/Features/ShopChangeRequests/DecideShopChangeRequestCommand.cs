@@ -19,4 +19,8 @@ public record DecideShopChangeRequestCommand(
     Guid RequestId,
     [property: JsonConverter(typeof(JsonStringEnumConverter))] ModerationStatus Status,
     string? Comment,
-    [property: JsonIgnore] Guid ModeratorUserId);
+    [property: JsonIgnore] Guid ModeratorUserId)
+{
+    [JsonIgnore] public ApproveMenuCorrection? MenuCorrection { get; init; }
+    [JsonIgnore] public IReadOnlyList<CoffeePeek.Contract.Dtos.Menu.CoffeeDrinkDefinitionDto>? ActiveDrinks { get; init; }
+}
