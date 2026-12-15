@@ -74,6 +74,7 @@ public sealed class ShopProfileRevisionLiveTests : IClassFixture<ShopsLiveDataba
                 services.AddScoped<IQueryCoffeeBeanRepository, QueryCoffeeBeanRepository>();
                 services.AddScoped<IQueryRoasterRepository, QueryRoasterRepository>();
                 services.AddScoped<IQueryBrewMethodRepository, QueryBrewMethodRepository>();
+                services.AddScoped<IQueryShopTagRepository, QueryShopTagRepository>();
                 services.AddSingleton(cache.Object);
                 services.AddSingleton<IOptions<MediaPublicUrlOptions>>(Options.Create(
                     new MediaPublicUrlOptions
