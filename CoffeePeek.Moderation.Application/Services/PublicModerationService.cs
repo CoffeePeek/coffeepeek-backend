@@ -26,6 +26,25 @@ public sealed class PublicModerationService(IPublicAddressLookup addresses)
     private async Task<Guid[]?> FilterAsync(string kind, string[]? slugs, CancellationToken ct) =>
         slugs is null ? null : await addresses.ResolveIdsAsync(kind, slugs, ct);
 
+    // Queue decoration only: never let an unavailable public catalog block a moderator.
+    public async Task<IReadOnlyList<ShopChangeRequestDto>> WithShopSlugsAsync(
+        IReadOnlyList<ShopChangeRequestDto> items, CancellationToken ct)
+    {
+        if (items.Count == 0) return items;
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(TimeSpan.FromSeconds(2));
+        try
+        {
+            var shops = await ReadAsync("shops", items.Select(item => item.ShopId), budget.Token);
+            return items.Select(item => item with { ShopSlug = shops.GetValueOrDefault(item.ShopId)?.Slug }).ToArray();
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is
+            ServiceUnavailableException or Polly.ExecutionRejectedException or OperationCanceledException)
+        {
+            return items;
+        }
+    }
+
     public async Task<PublicShopChangeRequestDto[]> ChangesAsync(IReadOnlyList<ShopChangeRequestDto> items, CancellationToken ct)
     {
         var shopsTask = ReadAsync("shops", items.Select(x => x.ShopId), ct);

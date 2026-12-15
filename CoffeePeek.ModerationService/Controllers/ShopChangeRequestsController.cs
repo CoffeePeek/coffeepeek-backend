@@ -97,17 +97,24 @@ public class ShopChangeRequestsController(
     [HttpGet]
     [Authorize(Policy = RoleConsts.Moderator)]
     [ProducesResponseType<Response<ShopChangeRequestPageDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll([FromQuery] GetShopChangeRequestsQuery query, CancellationToken ct)
+    public async Task<IActionResult> GetAll([FromQuery] GetShopChangeRequestsQuery query,
+        CancellationToken ct, [FromQuery] bool includeShopSlug = false)
     {
         var response = WithPhotoUrls(await bus.InvokeAsync<Response<ShopChangeRequestPageDto>>(query, ct));
         AddPagingHeaders(response.Data);
+        if (includeShopSlug && response is { IsSuccess: true, Data: { } page })
+            return Ok(Response<ShopChangeRequestPageDto>.Success(page with
+            {
+                Items = await discovery.WithShopSlugsAsync(page.Items, ct)
+            }, response.Message));
         return Ok(response);
     }
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<Response<ShopChangeRequestDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct,
+        [FromQuery] bool includeShopSlug = false)
     {
         var response = WithPhotoUrls(await bus.InvokeAsync<Response<ShopChangeRequestDto>>(
             new GetShopChangeRequestQuery(
@@ -115,8 +122,11 @@ public class ShopChangeRequestsController(
                 userContext.GetUserIdOrThrow(),
                 userContext.HasAnyRole(RoleConsts.Moderator, RoleConsts.Admin)), ct));
         if (response is not { IsSuccess: true, Data: not null }) return NotFound(response);
-        return userContext.HasAnyRole(RoleConsts.Moderator, RoleConsts.Admin) ? Ok(response)
-            : Ok(Response<PublicShopChangeRequestDto>.Success((await discovery.ChangesAsync([response.Data], ct))[0]));
+        if (!userContext.HasAnyRole(RoleConsts.Moderator, RoleConsts.Admin))
+            return Ok(Response<PublicShopChangeRequestDto>.Success((await discovery.ChangesAsync([response.Data], ct))[0]));
+        if (!includeShopSlug) return Ok(response);
+        var enriched = await discovery.WithShopSlugsAsync([response.Data], ct);
+        return Ok(Response<ShopChangeRequestDto>.Success(enriched[0], response.Message));
     }
 
     [HttpPut("{id:guid}")]

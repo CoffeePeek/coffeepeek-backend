@@ -18,4 +18,7 @@ public record ShopChangeRequestDto(
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsApplying => Section == ShopChangeSection.CoffeeShelf && Status == ModerationStatus.Pending && ReviewedAtUtc != null;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ShopSlug { get; init; }
 }
