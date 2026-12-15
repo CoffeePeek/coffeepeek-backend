@@ -88,6 +88,16 @@ public sealed class ShopShelfHttpTests
         client.DefaultRequestHeaders.Add(GatewayHeaderConsts.XUserRole, RoleConsts.Moderator);
         using var accepted = await client.PutAsJsonAsync(decision, new { status = "Approved" }, ct);
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+
+        var detail = path + "/" + Guid.NewGuid();
+        async Task<JsonElement> Read(string uri) => (await client.GetFromJsonAsync<JsonElement>(uri, ct)).GetProperty("data");
+        Assert.False((await Read(detail)).TryGetProperty("shopSlug", out _));
+        var queue = await Read(path + "?includeShopSlug=true");
+        Assert.Equal("corner", queue.GetProperty("items")[0].GetProperty("shopSlug").GetString());
+        Assert.False(queue.GetProperty("items")[1].TryGetProperty("shopSlug", out _));
+        Assert.Equal("corner", (await Read(detail + "?includeShopSlug=true")).GetProperty("shopSlug").GetString());
+        lookup.RejectLookup = true;
+        Assert.False((await Read(detail + "?includeShopSlug=true")).TryGetProperty("shopSlug", out _));
     }
 
     private sealed class Lookup : IPublicAddressLookup, IShopShelfPreflight, IOwnerEditorialShopPreflight
@@ -111,7 +121,10 @@ public sealed class ShopShelfHttpTests
                 : Task.FromResult<PublicAddressMetadata?>(shop);
         public Task<Guid[]> ResolveIdsAsync(string kind, string[] slugs, CancellationToken ct) => throw new NotSupportedException();
         public Task<PublicAddressMetadata[]> GetByIdsAsync(string kind, Guid[] ids, CancellationToken ct) =>
-            Task.FromResult<PublicAddressMetadata[]>(kind == "shops" ? [shop] : []);
+            RejectLookup
+                ? Task.FromException<PublicAddressMetadata[]>(new Polly.CircuitBreaker.BrokenCircuitException())
+                : Task.FromResult<PublicAddressMetadata[]>(kind == "shops" && ids.Length > 0
+                    ? [shop with { EntityId = ids[0] }] : []);
     }
 
     public class Recorder : DispatchProxy
@@ -120,7 +133,13 @@ public sealed class ShopShelfHttpTests
         public Guid Actor { get; private set; }
         protected override object Invoke(MethodInfo? targetMethod, object?[]? args)
         {
-            if (args![0] is GetShopChangeRequestQuery query)
+            if (args![0] is GetShopChangeRequestsQuery)
+            {
+                ShopChangeRequestDto Item() => new(Guid.NewGuid(), Guid.NewGuid(), Actor, ShopChangeSection.CoffeeShelf,
+                    new(), ModerationStatus.Pending, null, null, null, DateTime.UtcNow, null);
+                return Task.FromResult(Response<ShopChangeRequestPageDto>.Success(new([Item(), Item()], 2, 1, 1, 20)));
+            }
+            if (args[0] is GetShopChangeRequestQuery query)
                 return Task.FromResult(Response<ShopChangeRequestDto>.Success(new(query.RequestId, Guid.NewGuid(),
                     Actor, ShopChangeSection.CoffeeShelf, new(), ModerationStatus.Pending, null, null, null, DateTime.UtcNow, null)));
             if (args[0] is DecideShopChangeRequestCommand)
