@@ -9,4 +9,5 @@ public record ShopChangePayloadDto(
     IReadOnlyList<Guid>? EquipmentIds = null,
     ShopChangeMenuDto? Menu = null,
     IReadOnlyList<Guid>? BrewMethodIds = null,
-    ShopCoffeeShelfChange? CoffeeShelf = null);
+    ShopCoffeeShelfChange? CoffeeShelf = null,
+    OwnerEditorialShopChange? OwnerEditorial = null);

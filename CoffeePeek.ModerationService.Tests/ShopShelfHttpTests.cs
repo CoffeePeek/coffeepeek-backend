@@ -36,6 +36,7 @@ public sealed class ShopShelfHttpTests
         var lookup = new Lookup();
         builder.Services.AddSingleton(bus);
         builder.Services.AddSingleton<IShopShelfPreflight>(lookup);
+        builder.Services.AddSingleton<IOwnerEditorialShopPreflight>(lookup);
         builder.Services.AddSingleton(new PublicModerationService(lookup));
         await using var app = builder.Build();
         app.UseAuthentication();
@@ -89,7 +90,7 @@ public sealed class ShopShelfHttpTests
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
     }
 
-    private sealed class Lookup : IPublicAddressLookup, IShopShelfPreflight
+    private sealed class Lookup : IPublicAddressLookup, IShopShelfPreflight, IOwnerEditorialShopPreflight
     {
         private readonly PublicAddressMetadata shop = new(Guid.NewGuid(), "corner", "/shops/corner", 1);
         public int Status { get; set; }
@@ -100,6 +101,10 @@ public sealed class ShopShelfHttpTests
             Assert.Equal(shop.Slug, slug);
             return Task.FromResult(Status);
         }
+        Task<int> IOwnerEditorialShopPreflight.ValidateAsync(Guid shopId, Guid ownerId,
+            OwnerEditorialShopChange change, CancellationToken ct) =>
+            throw new InvalidOperationException("Shelf review must not use the editorial preflight.");
+
         public Task<PublicAddressMetadata?> ResolveAsync(string kind, string slug, CancellationToken ct) =>
             RejectLookup
                 ? Task.FromException<PublicAddressMetadata?>(new Polly.CircuitBreaker.BrokenCircuitException())
@@ -115,7 +120,10 @@ public sealed class ShopShelfHttpTests
         public Guid Actor { get; private set; }
         protected override object Invoke(MethodInfo? targetMethod, object?[]? args)
         {
-            if (args![0] is DecideShopChangeRequestCommand)
+            if (args![0] is GetShopChangeRequestQuery query)
+                return Task.FromResult(Response<ShopChangeRequestDto>.Success(new(query.RequestId, Guid.NewGuid(),
+                    Actor, ShopChangeSection.CoffeeShelf, new(), ModerationStatus.Pending, null, null, null, DateTime.UtcNow, null)));
+            if (args[0] is DecideShopChangeRequestCommand)
                 return Task.FromResult(new Response { IsSuccess = true, StatusCode = 202 });
             var command = Assert.IsType<CreateShopChangeRequestCommand>(args[0]);
             Created++;

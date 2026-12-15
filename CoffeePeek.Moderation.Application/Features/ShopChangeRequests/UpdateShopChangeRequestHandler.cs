@@ -36,6 +36,10 @@ public static class UpdateShopChangeRequestHandler
             return Response<ShopChangeRequestDto>.Error(HttpStatusCode.Conflict,
                 "Shelf suggestions are immutable. Reject the old suggestion and submit a new one.");
 
+        if (request.Section == DomainSection.OwnerEditorial || command.Section == ShopChangeSection.OwnerEditorial)
+            return Response<ShopChangeRequestDto>.Error(HttpStatusCode.Conflict,
+                "Owner editorial proposals are immutable. Reject the old proposal and submit a new one.");
+
         string json;
         try
         {

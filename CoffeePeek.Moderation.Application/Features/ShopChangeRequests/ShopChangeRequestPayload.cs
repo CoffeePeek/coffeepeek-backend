@@ -62,7 +62,8 @@ public static class ShopChangeRequestPayload
                          + (payload.EquipmentIds is not null ? 1 : 0)
                          + (payload.Menu is not null ? 1 : 0)
                          + (payload.CoffeeShelf is not null ? 1 : 0)
-                         + (payload.BrewMethodIds is not null ? 1 : 0);
+                         + (payload.BrewMethodIds is not null ? 1 : 0)
+                         + (payload.OwnerEditorial is not null ? 1 : 0);
 
         switch (section)
         {
@@ -89,6 +90,11 @@ public static class ShopChangeRequestPayload
                 break;
             case ShopChangeSection.BrewMethods:
                 RequireIds(payload.BrewMethodIds, otherCount, "BrewMethodIds");
+                break;
+            case ShopChangeSection.OwnerEditorial:
+                RequireOnly(payload.OwnerEditorial, otherCount, 1, "OwnerEditorial");
+                if (!payload.OwnerEditorial!.IsValid())
+                    throw new ArgumentException("Invalid or unchanged editorial proposal.");
                 break;
             case ShopChangeSection.CoffeeShelf:
                 RequireOnly(payload.CoffeeShelf, otherCount, 1, "CoffeeShelf");

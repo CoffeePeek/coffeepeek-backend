@@ -47,6 +47,10 @@ public static class DecideShopChangeRequestHandler
             }
         }
 
+        if (request.Section == DomainSection.OwnerEditorial && command.Status == ModerationStatus.Approved
+            && command.ModeratorUserId == request.SubmittedByUserId)
+            return (Response.Error(403, "Editorial approval requires a different reviewer."), null);
+
         object? outbound = null;
         if (command.Status == ModerationStatus.Approved)
         {

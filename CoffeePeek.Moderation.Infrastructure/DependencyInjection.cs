@@ -63,6 +63,7 @@ public static class DependencyInjection
         services.AddScoped<ICityNameLookup, ShopsCityNameLookup>();
         services.AddScoped<CoffeePeek.Shared.Auth.PublicAddressHttpClient>();
         services.AddScoped<IShopShelfPreflight, ShopShelfPreflight>();
+        services.AddScoped<IOwnerEditorialShopPreflight, OwnerEditorialShopPreflight>();
         services.AddScoped<IPublicAddressLookup, ShopsPublicAddressLookup>();
 
 

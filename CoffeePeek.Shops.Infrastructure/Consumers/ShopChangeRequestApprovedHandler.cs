@@ -9,6 +9,7 @@ using CoffeePeek.Shops.Application.Abstractions;
 using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 using CoffeePeek.Shops.Domain.Entities;
 using CoffeePeek.Shops.Persistance.Configuration;
+using CoffeePeek.Shops.Persistance.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Wolverine;
@@ -60,6 +61,9 @@ public class ShopChangeRequestApprovedHandler(
             var before = ProfileContent(shop);
             switch (message.Section)
             {
+                case CoffeePeek.Contract.Enums.ShopChangeSection.OwnerEditorial:
+                    await ApplyOwnerEditorialAsync(shop, message, ct);
+                    break;
                 case CoffeePeek.Contract.Enums.ShopChangeSection.Description:
                     shop.UpdateDetails(shop.Name, message.Payload.Description, shop.PriceRange);
                     break;
@@ -119,6 +123,7 @@ public class ShopChangeRequestApprovedHandler(
     private static string ProfileContent(CoffeeShop shop) => System.Text.Json.JsonSerializer.Serialize(new
     {
         shop.Description,
+        shop.CoffeeWave,
         Contact = new { shop.Contact?.InstagramLink, shop.Contact?.Email, shop.Contact?.SiteLink, shop.Contact?.PhoneNumber },
         Tags = shop.ShopTags.Select(x => x.TagId).Order().ToArray(),
         Roasters = shop.Roasters.Select(x => x.Id).Order().ToArray(),
@@ -126,6 +131,24 @@ public class ShopChangeRequestApprovedHandler(
         Methods = shop.BrewMethods.Select(x => x.Id).Order().ToArray(),
         Photos = shop.ShopPhotos.OrderBy(x => x.SortIndex).Select(x => x.Id).ToArray()
     });
+
+    private async Task ApplyOwnerEditorialAsync(CoffeeShop shop, ShopChangeRequestApprovedV1 message, CancellationToken ct)
+    {
+        if (message.ApprovedByUserId == Guid.Empty || message.ApprovedByUserId == message.SubmittedByUserId)
+            throw new DomainException("Editorial approval requires a different reviewer.");
+        var change = message.Payload.OwnerEditorial;
+        var (status, editable) = await OwnerEditorialShopChangePolicy.CheckAsync(
+            dbContext, shop, message.SubmittedByUserId, change, ct);
+        if (status != 204)
+            throw new DomainException(status switch
+            {
+                404 => "The submitting account no longer owns this café.",
+                409 => "Editorial fields changed since submission.",
+                _ => "One or more editorial tags are invalid or inactive."
+            });
+        shop.SetCoffeeWave(change!.Proposed.CoffeeWave);
+        shop.ReplaceTagSelection(editable, change.Proposed.TagIds.ToHashSet(), message.ApprovedByUserId);
+    }
 
     private static void ApplyContacts(
         CoffeeShop shop,
