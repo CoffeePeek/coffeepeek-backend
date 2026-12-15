@@ -135,6 +135,30 @@ public class ShopChangeRequestsController(
             : StatusCode(response.StatusCode ?? StatusCodes.Status400BadRequest, response);
     }
 
+    // A separate route prevents older servers from silently approving the uncorrected proposal.
+    [HttpPut("{id:guid}/approve-menu")]
+    [Authorize(Policy = RoleConsts.Moderator)]
+    [ProducesResponseType<Response>(StatusCodes.Status200OK)]
+    [ProducesResponseType<Response>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<Response>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ApproveMenu(
+        Guid id,
+        [FromBody] ApproveMenuCorrection correction,
+        [FromServices] IMenuDrinkCatalog drinks,
+        CancellationToken ct)
+    {
+        if (correction.Prices is not { Length: > 0 } || string.IsNullOrWhiteSpace(correction.MenuReviewToken))
+            return BadRequest(Envelope.Error(400, "A menu review token and changed prices are required."));
+
+        var command = new DecideShopChangeRequestCommand(id, ModerationStatus.Approved, null, userContext.GetUserIdOrThrow())
+        {
+            MenuCorrection = correction,
+            ActiveDrinks = await drinks.GetActiveAsync(ct)
+        };
+        var response = await bus.InvokeAsync<Response>(command, ct);
+        return response.IsSuccess ? Ok(response) : StatusCode(response.StatusCode ?? StatusCodes.Status400BadRequest, response);
+    }
+
     [HttpPut("{id:guid}/status")]
     [ProducesResponseType<Response>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<Response>(StatusCodes.Status409Conflict)]

@@ -16,6 +16,12 @@ public record ShopChangeRequestDto(
     DateTime CreatedAtUtc,
     DateTime? UpdatedAtUtc)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MenuReviewToken { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MenuPriceCorrectionDto[]? MenuCorrections { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsApplying => Section == ShopChangeSection.CoffeeShelf && Status == ModerationStatus.Pending && ReviewedAtUtc != null;
 }

@@ -47,7 +47,13 @@ public static class ShopChangeRequestPayload
         request.ReviewedAtUtc,
         request.RejectionReason,
         request.CreatedAtUtc,
-        request.UpdatedAtUtc);
+        request.UpdatedAtUtc)
+    {
+        MenuReviewToken = request.Section == DomainSection.Menu && request.Status == DomainStatus.Pending
+            ? MenuPriceReview.Token(request) : null,
+        MenuCorrections = request.Section == DomainSection.Menu && request.Status != DomainStatus.Pending
+            ? MenuPriceReview.ReadCorrections(request.PayloadJson) : null
+    };
 
     private static void Validate(ShopChangeSection section, ShopChangePayloadDto payload,
         IReadOnlyList<CoffeePeek.Contract.Dtos.Menu.CoffeeDrinkDefinitionDto>? drinks)
