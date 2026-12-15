@@ -42,7 +42,7 @@ public sealed class PublicModerationService(IPublicAddressLookup addresses)
         return items.Select(x => new PublicShopChangeRequestDto(x.Id, shops.GetValueOrDefault(x.ShopId), x.Section,
             new(x.Payload.Description, x.Payload.Contacts, x.Payload.Photos, Slugs(x.Payload.TagIds, tags),
                 Slugs(x.Payload.RoasterIds, roasters), Slugs(x.Payload.EquipmentIds, equipments),
-                x.Payload.Menu, Slugs(x.Payload.BrewMethodIds, methods), x.Payload.CoffeeShelf),
+                x.Payload.Menu, Slugs(x.Payload.BrewMethodIds, methods), x.Payload.CoffeeShelf, x.Payload.OwnerEditorial),
             x.Status, x.ReviewedAtUtc, x.RejectionReason, x.CreatedAtUtc, x.UpdatedAtUtc)).ToArray();
     }
 

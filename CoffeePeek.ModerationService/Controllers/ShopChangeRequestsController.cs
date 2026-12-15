@@ -33,6 +33,9 @@ public class ShopChangeRequestsController(
         [FromServices] IShopShelfPreflight preflight,
         CancellationToken ct)
     {
+        if (request.Section == ShopChangeSection.OwnerEditorial || request.Payload.OwnerEditorial is not null)
+            return BadRequest(Envelope.Error(400, "Submit editorial proposals through the owner endpoint."));
+
         var shopTask = WriteStageTrace.MeasureAsync("shop_change", "shop_lookup",
             () => discovery.ResolveIdAsync("shops", request.Shop, ct));
         var payloadTask = WriteStageTrace.MeasureAsync("shop_change", "payload_lookup",
@@ -140,11 +143,33 @@ public class ShopChangeRequestsController(
     public async Task<IActionResult> Decide(
         Guid id,
         [FromBody] DecideShopChangeRequestBody body,
+        [FromServices] IOwnerEditorialShopPreflight editorialPreflight,
         CancellationToken ct)
     {
+        var moderatorId = userContext.GetUserIdOrThrow();
+        if (body.Status == ModerationStatus.Approved)
+        {
+            var current = await bus.InvokeAsync<Response<ShopChangeRequestDto>>(
+                new GetShopChangeRequestQuery(id, moderatorId, true), ct);
+            if (current.Data is { Section: ShopChangeSection.OwnerEditorial, Status: ModerationStatus.Pending } proposal)
+            {
+                if (proposal.SubmittedByUserId == moderatorId)
+                    return StatusCode(403, Envelope.Error(403, "Editorial approval requires a different reviewer."));
+                if (proposal.Payload.OwnerEditorial is not { } change)
+                    return BadRequest(Envelope.Error(400, "Editorial payload is missing."));
+                var status = await editorialPreflight.ValidateAsync(proposal.ShopId, proposal.SubmittedByUserId, change, ct);
+                if (status != 204)
+                    return status switch
+                    {
+                        400 or 404 or 409 => Conflict(Envelope.Error(409,
+                            "The editorial proposal is no longer applicable. Reject it and request a fresh proposal.")),
+                        _ => StatusCode(503, Envelope.Error(503, "The editorial proposal could not be verified. Try again."))
+                    };
+            }
+        }
         var response = await bus.InvokeAsync<Response>(
             new DecideShopChangeRequestCommand(
-                id, body.Status, body.Comment, userContext.GetUserIdOrThrow()), ct);
+                id, body.Status, body.Comment, moderatorId), ct);
         if (response.IsSuccess && response.StatusCode == StatusCodes.Status202Accepted)
             return Accepted(response);
         return response.IsSuccess

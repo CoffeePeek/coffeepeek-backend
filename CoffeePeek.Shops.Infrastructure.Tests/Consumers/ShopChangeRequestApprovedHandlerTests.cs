@@ -379,6 +379,67 @@ public class ShopChangeRequestApprovedHandlerTests
         (await db.AppliedShopChangeRequests.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
     }
 
+    [Fact]
+    public async Task OwnerEditorialApproval_PreservesFactualAndInactiveAssignments()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateDbContext();
+        var owner = Guid.NewGuid();
+        var shop = CreateShop();
+        shop.AssignOwner(owner);
+        shop.SetCoffeeWave(2);
+        var factual = ShopTag.CreateWithId(ShopTagIds.LaptopFriendly, "laptop-friendly", "Laptop friendly", null, 0);
+        var inactive = ShopTag.Create("old-editorial", "Old editorial");
+        inactive.Deactivate();
+        var current = ShopTag.Create("current-editorial", "Current editorial");
+        var proposed = ShopTag.Create("new-editorial", "New editorial");
+        var prevActor = Guid.NewGuid();
+        shop.SetTags([factual.Id, inactive.Id, current.Id], prevActor);
+        db.AddRange(shop, factual, inactive, current, proposed);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var message = Message(shop.Id, ShopChangeSection.OwnerEditorial, new ShopChangePayloadDto(OwnerEditorial:
+            new(new(2, [current.Id]), new(3, [proposed.Id])))) with { SubmittedByUserId = owner };
+        var failure = await CreateHandler(db).Handle(message, ct);
+
+        failure.Should().BeNull();
+        var updated = await db.Shops.Include(x => x.ShopTags).SingleAsync(ct);
+        updated.CoffeeWave.Should().Be(3);
+        updated.ShopTags.Select(x => x.TagId).Should().BeEquivalentTo(new[] { factual.Id, inactive.Id, proposed.Id });
+        updated.ProfileRevision.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("nonowner")]
+    [InlineData("stale")]
+    [InlineData("selfapproval")]
+    [InlineData("factual")]
+    public async Task OwnerEditorialApproval_RejectsInvalidOrStaleProposal(string scenario)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateDbContext();
+        var owner = Guid.NewGuid();
+        var shop = CreateShop();
+        shop.AssignOwner(owner);
+        shop.SetCoffeeWave(2);
+        var factual = ShopTag.CreateWithId(ShopTagIds.LaptopFriendly, "laptop-friendly", "Laptop friendly", null, 0);
+        db.AddRange(shop, factual);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var message = Message(shop.Id, ShopChangeSection.OwnerEditorial, new ShopChangePayloadDto(OwnerEditorial:
+            new(new(scenario == "stale" ? 1 : 2, []), new(3, scenario == "factual" ? [factual.Id] : []))))
+            with { SubmittedByUserId = scenario == "nonowner" ? Guid.NewGuid() : owner };
+        if (scenario == "selfapproval")
+            message = message with { ApprovedByUserId = owner };
+        var failure = await CreateHandler(db).Handle(message, ct);
+
+        failure.Should().NotBeNull();
+        (await db.Shops.SingleAsync(ct)).CoffeeWave.Should().Be(2);
+        (await db.AppliedShopChangeRequests.CountAsync(ct)).Should().Be(0);
+    }
+
     private static ShopsDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<ShopsDbContext>()
