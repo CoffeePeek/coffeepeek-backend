@@ -31,6 +31,21 @@ public class ApplyShopMenuService(
         return menu;
     }
 
+    public async Task<ShopMenu> ApplyOwnerManualItemsAsync(Guid shopId, IReadOnlyList<ManualShopMenuItemUpdate> items,
+        Guid userId, long expectedRevision, CancellationToken ct)
+    {
+        var menu = await menuRepository.GetTrackedByShopIdAsync(shopId, ct);
+        if ((menu?.InputRevision ?? 0L) != expectedRevision)
+            throw new CoffeePeek.Shared.Kernel.Exceptions.ConflictException("Menu changed; reload and retry.", statusCode: 409);
+
+        var isNew = menu is null;
+        menu ??= ShopMenu.Create(shopId);
+        menu.ApplyManualItems(items, userId);
+        if (isNew) menuRepository.Add(menu);
+        await bus.PublishAsync(new ShopProfileCacheInvalidationRequested(shopId));
+        return menu;
+    }
+
     public async Task ApplySnapshotAsync(
         Guid shopId,
         ShopMenuSnapshot snapshot,

@@ -28,6 +28,15 @@ public static class GetAdminShopMenuHandler
         CancellationToken ct)
     {
         var catalog = await drinks.GetActiveAsync(ct);
+        if (query.OwnerId is { } ownerId)
+        {
+            var (isOwned, ownedMenu) = await menuRepository.GetForOwnerAsync(query.ShopId, ownerId, ct);
+            if (!isOwned)
+                return Response<AdminShopMenuDto>.Error(HttpStatusCode.NotFound, "Shop not found.");
+            var ownerDto = ShopMenuDtoFactory.FromShopMenu(ownedMenu ?? ShopMenu.Create(query.ShopId), catalog, mediaOptions.Value)!;
+            return Response<AdminShopMenuDto>.Success(new AdminShopMenuDto(ownerDto, []));
+        }
+
         var menu = await menuRepository.GetByShopIdAsync(query.ShopId, ct);
         var dto = ShopMenuDtoFactory.FromShopMenu(menu, catalog, mediaOptions.Value);
         if (dto is null)
