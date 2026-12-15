@@ -1,0 +1,56 @@
+using CoffeePeek.Shared.Auth;
+using CoffeePeek.Shared.Kernel.Response;
+using CoffeePeek.Shops.Application.Features.Admin.Shops;
+using CoffeePeek.Shops.Application.Features.Catalogs.GetAllBeans;
+using CoffeePeek.Shops.Application.Features.Catalogs.GetAllBrewMethods;
+using CoffeePeek.Shops.Application.Features.Catalogs.GetAllCities;
+using CoffeePeek.Shops.Application.Features.Catalogs.GetAllEquipment;
+using CoffeePeek.Shops.Application.Features.Catalogs.GetAllRoasters;
+using CoffeePeek.Shops.Application.Features.Owner;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Wolverine;
+
+namespace CoffeePeek.ShopsService.Controllers;
+
+[ApiController]
+[Route("api/owner/coffee-shops/{id:guid}/catalogs")]
+[Authorize]
+[Tags("Owner")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class OwnerShopCatalogsController(IMessageBus bus, IUserContext userContext) : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType<Response<OwnerShopCatalogsDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Get(Guid id, CancellationToken ct)
+    {
+        var owned = await bus.InvokeAsync<Response<AdminPublishedShopDto>>(
+            new GetOwnerCoffeeShopByIdQuery(id, userContext.GetUserIdOrThrow()), ct);
+        if (!owned.IsSuccess || owned.Data is null)
+            return NotFound();
+
+        // The underlying queries may use the same scoped database context.
+        var cities = await bus.InvokeAsync<Response<GetCitiesResponse>>(new GetCitiesCommand(), ct);
+        var equipment = await bus.InvokeAsync<Response<GetAllEquipmentResponse>>(new GetAllEquipmentCommand(), ct);
+        var beans = await bus.InvokeAsync<Response<GetAllCoffeeBeansResponse>>(new GetAllBeansCommand(), ct);
+        var roasters = await bus.InvokeAsync<Response<GetAllRoastersResponse>>(new GetAllRoastersCommand(), ct);
+        var brewMethods = await bus.InvokeAsync<Response<GetAllBrewMethodsResponse>>(new GetAllBrewMethodsCommand(), ct);
+
+        return Ok(Response<OwnerShopCatalogsDto>.Success(new(
+            cities.Data!.Cities.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
+            equipment.Data!.Equipments.Select(x => new OwnerEquipmentOption(x.Id, x.Name, x.Brand, x.Model)).ToArray(),
+            beans.Data!.Beans.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
+            roasters.Data!.Roasters.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
+            brewMethods.Data!.BrewMethods.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray())));
+    }
+}
+
+public sealed record OwnerCatalogOption(Guid Id, string Name);
+public sealed record OwnerEquipmentOption(Guid Id, string Name, string Brand, string Model);
+public sealed record OwnerShopCatalogsDto(
+    OwnerCatalogOption[] Cities,
+    OwnerEquipmentOption[] Equipments,
+    OwnerCatalogOption[] Beans,
+    OwnerCatalogOption[] Roasters,
+    OwnerCatalogOption[] BrewMethods);
