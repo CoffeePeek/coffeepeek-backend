@@ -44,7 +44,9 @@ public static class UpdateAdminShopMenuHandler
             return Response<AdminShopMenuDto>.Error(HttpStatusCode.BadRequest, ex.Message);
         }
 
-        var shop = await shops.GetByIdAsync(command.ShopId, ct);
+        var shop = command.OwnerExpectedRevision.HasValue
+            ? await shops.LockOwnedShopForMenuAsync(command.ShopId, command.UserId, ct)
+            : await shops.GetByIdAsync(command.ShopId, ct);
         if (shop is null)
             return Response<AdminShopMenuDto>.Error(HttpStatusCode.NotFound, "Shop not found.");
 
@@ -65,9 +67,11 @@ public static class UpdateAdminShopMenuHandler
                 (DomainAvailability)(int)item.Availability,
                 item.Price));
         }
-        var menu = await applyMenu.ApplyManualItemsAsync(command.ShopId, updates, command.UserId, ct);
+        var menu = command.OwnerExpectedRevision is { } revision
+            ? await applyMenu.ApplyOwnerManualItemsAsync(command.ShopId, updates, command.UserId, revision, ct)
+            : await applyMenu.ApplyManualItemsAsync(command.ShopId, updates, command.UserId, ct);
 
-        if (command.ApplySuggestedPriceRange && menu.SuggestedPriceRange.HasValue)
+        if (!command.OwnerExpectedRevision.HasValue && command.ApplySuggestedPriceRange && menu.SuggestedPriceRange.HasValue)
         {
             priceRangeWriter.Apply(shop, (DomainPriceRange)(int)menu.SuggestedPriceRange.Value);
         }

@@ -9,6 +9,15 @@ public class CoffeeShopRepository(ShopsDbContext dbContext) : ICoffeeShopReposit
 {
     private const string CoffeeShopIdShadow = "CoffeeShopId";
 
+    public Task<CoffeeShop?> LockOwnedShopForMenuAsync(Guid shopId, Guid ownerId, CancellationToken ct)
+    {
+        if (dbContext.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Updating an owner menu requires a transaction.");
+        return dbContext.Shops.FromSql($"""
+            SELECT * FROM "Shops" WHERE "Id" = {shopId} AND "OwnerUserId" = {ownerId} FOR UPDATE
+            """).SingleOrDefaultAsync(ct);
+    }
+
     public Task<CoffeeShop?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return QueryForMutation(dbContext.Shops)

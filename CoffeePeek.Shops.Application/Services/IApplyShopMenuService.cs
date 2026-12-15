@@ -18,6 +18,9 @@ public interface IApplyShopMenuService
         Guid? userId,
         CancellationToken ct);
 
+    Task<ShopMenu> ApplyOwnerManualItemsAsync(Guid shopId, IReadOnlyList<ManualShopMenuItemUpdate> items,
+        Guid userId, long expectedRevision, CancellationToken ct);
+
     Task ApplySnapshotAsync(
         Guid shopId,
         ShopMenuSnapshot snapshot,
