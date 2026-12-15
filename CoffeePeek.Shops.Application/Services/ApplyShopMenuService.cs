@@ -32,7 +32,7 @@ public class ApplyShopMenuService(
     }
 
     public async Task<ShopMenu> ApplyOwnerManualItemsAsync(Guid shopId, IReadOnlyList<ManualShopMenuItemUpdate> items,
-        Guid userId, long expectedRevision, CancellationToken ct)
+        Guid userId, long expectedRevision, OwnerShopMenuOrder? order, CancellationToken ct)
     {
         var menu = await menuRepository.GetTrackedByShopIdAsync(shopId, ct);
         if ((menu?.InputRevision ?? 0L) != expectedRevision)
@@ -40,7 +40,7 @@ public class ApplyShopMenuService(
 
         var isNew = menu is null;
         menu ??= ShopMenu.Create(shopId);
-        menu.ApplyManualItems(items, userId);
+        menu.ApplyOwnerManualItems(items, order, userId);
         if (isNew) menuRepository.Add(menu);
         await bus.PublishAsync(new ShopProfileCacheInvalidationRequested(shopId));
         return menu;

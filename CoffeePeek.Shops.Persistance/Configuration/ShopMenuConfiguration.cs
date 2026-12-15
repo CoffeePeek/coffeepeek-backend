@@ -19,6 +19,11 @@ public class ShopMenuConfiguration : IEntityTypeConfiguration<ShopMenu>
         builder.Property(m => m.ParseError)
             .HasMaxLength(BusinessConstants.MaxMenuParseErrorLength);
 
+        builder.Ignore(m => m.OrderedDrinkIds);
+        builder.Property<Guid[]?>("_orderedDrinkIds")
+            .HasColumnName("OrderedDrinkIds")
+            .HasColumnType("uuid[]");
+
         builder.HasIndex(m => m.CoffeeShopId).IsUnique();
 
         builder.HasOne<CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShop>()

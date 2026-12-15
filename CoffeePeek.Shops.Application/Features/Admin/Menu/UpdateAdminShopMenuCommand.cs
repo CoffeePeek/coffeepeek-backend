@@ -23,4 +23,7 @@ public record UpdateAdminShopMenuCommand(
     IReadOnlyList<UpdateShopMenuItemRequest> Items,
     bool ApplySuggestedPriceRange,
     Guid UserId,
-    long? OwnerExpectedRevision = null);
+    long? OwnerExpectedRevision = null)
+{
+    public IReadOnlyList<string>? OwnerOrderedSlugs { get; init; }
+}

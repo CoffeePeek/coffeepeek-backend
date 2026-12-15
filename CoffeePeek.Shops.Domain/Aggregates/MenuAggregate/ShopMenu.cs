@@ -18,6 +18,9 @@ public sealed class ShopMenu : Entity<Guid>
     public long InputRevision { get; private set; }
     public Guid? ActiveOcrJobId { get; private set; }
 
+    private Guid[]? _orderedDrinkIds;
+    public IReadOnlyList<Guid> OrderedDrinkIds => Array.AsReadOnly(_orderedDrinkIds ?? []);
+
     private readonly List<ShopMenuItem> _items = [];
     public IReadOnlyCollection<ShopMenuItem> Items => _items.AsReadOnly();
 
@@ -234,6 +237,41 @@ public sealed class ShopMenu : Entity<Guid>
                 existing.ApplyManual(update.Availability, update.Price);
         }
         MarkManualUpdate(updatedByUserId);
+    }
+
+    public void ApplyOwnerManualItems(
+        IReadOnlyList<ManualShopMenuItemUpdate> items, OwnerShopMenuOrder? order, Guid userId)
+    {
+        if (order is null)
+        {
+            ApplyManualItems(items, userId);
+            return;
+        }
+
+        ManualShopMenuItemUpdateValidator.Validate(items);
+        var desired = _items.Where(item => item.Availability == MenuItemAvailability.Present)
+            .Select(item => item.DrinkDefinitionId).ToHashSet();
+        foreach (var item in items)
+        {
+            if (item.Availability == MenuItemAvailability.Present)
+                desired.Add(item.DrinkDefinitionId);
+            else
+                desired.Remove(item.DrinkDefinitionId);
+        }
+
+        desired.IntersectWith(order.EligibleDrinkIds);
+        if (order.DrinkIds.Count != desired.Count || order.DrinkIds.Distinct().Count() != desired.Count ||
+            !desired.SetEquals(order.DrinkIds))
+            throw new DomainException("Menu order must contain every present drink exactly once.");
+
+        if (items.Count > 0)
+            ApplyManualItems(items, userId);
+        else
+        {
+            InputRevision++;
+            UpdatedByUserId = userId;
+        }
+        _orderedDrinkIds = order.DrinkIds.ToArray();
     }
 
     public void MarkManualUpdate(Guid? updatedByUserId)

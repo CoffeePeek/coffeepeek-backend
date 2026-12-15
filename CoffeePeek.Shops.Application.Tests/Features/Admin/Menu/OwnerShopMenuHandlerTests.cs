@@ -80,7 +80,7 @@ public class OwnerShopMenuHandlerTests
         var apply = new Mock<IApplyShopMenuService>(MockBehavior.Strict);
         apply.Setup(x => x.ApplyOwnerManualItemsAsync(shop.Id,
             It.Is<IReadOnlyList<ManualShopMenuItemUpdate>>(items => items.Single().DrinkDefinitionId == drinkId),
-            ownerId, 7, ct)).ReturnsAsync(menu);
+            ownerId, 7, null, ct)).ReturnsAsync(menu);
 
         var drinks = new Mock<IQueryCoffeeDrinkRepository>();
         drinks.Setup(x => x.GetActiveAsync(ct)).ReturnsAsync([
