@@ -40,7 +40,7 @@ public static class ShopMenuDtoFactory
                         ContractAvailability.Unknown,
                         null,
                         menu.Currency,
-                        ContractSource.Parsed);
+                        ContractSource.Parsed) { DrinkDefinitionId = drink.Id };
                 }
 
                 return new ShopMenuItemDto(
@@ -51,7 +51,7 @@ public static class ShopMenuDtoFactory
                     (ContractAvailability)(int)item.Availability,
                     item.Price,
                     menu.Currency,
-                    (ContractSource)(int)item.Source);
+                    (ContractSource)(int)item.Source) { DrinkDefinitionId = drink.Id };
             })
             .ToArray();
 
