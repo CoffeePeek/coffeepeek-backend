@@ -59,12 +59,21 @@ public static class UpdateOwnerCoffeeShopHandler
         if (command.FactualTagIds is { } requested)
         {
             if (requested.Count > CoffeePeek.Shops.Domain.BusinessConstants.MaxShopTagsPerShop ||
-                requested.Any(id => !OwnerShopTagPolicy.IsFactual(id)) || requested.Distinct().Count() != requested.Count)
+                requested.Distinct().Count() != requested.Count)
                 throw new ValidationException("Only distinct factual shop tag IDs are allowed here.");
 
-            editable = (await tags.GetActiveAsync(ct)).Select(tag => tag.Id)
-                .Where(OwnerShopTagPolicy.IsFactual).ToHashSet();
+            editable = (await tags.GetActiveAsync(ct))
+                .Where(tag => OwnerShopTagPolicy.IsFactual(tag.Id, tag.Slug))
+                .Select(tag => tag.Id).ToHashSet();
             selected = requested.ToHashSet();
+            // A tab opened before a policy change cannot know about newly editable assignments.
+            // The scope is a precondition only: the server always derives write permissions.
+            if (command.FactualTagScopeIds is { } scope
+                ? scope.Count != editable.Count || !editable.SetEquals(scope)
+                : shop.ShopTags.Any(tag => editable.Contains(tag.TagId) && !selected.Contains(tag.TagId)
+                    && !OwnerShopTagPolicy.IsLegacyFactual(tag.TagId)))
+                throw new ConflictException("Shop tag catalog changed; reload and retry.", statusCode: 409);
+
             if (!selected.IsSubsetOf(editable))
                 throw new ValidationException("One or more factual shop tags are unavailable.");
             if (shop.ShopTags.Count(tag => !editable.Contains(tag.TagId)) + selected.Count

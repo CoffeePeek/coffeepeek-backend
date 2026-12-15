@@ -57,7 +57,9 @@ public sealed class OwnerShopCatalogsControllerTests
             bus.Setup(x => x.InvokeAsync<Response<GetShopTagsResponse>>(new GetShopTagsCommand(), ct, It.IsAny<TimeSpan?>()))
                 .ReturnsAsync(Response<GetShopTagsResponse>.Success(new([
                     new(ShopTagIds.PetFriendly, "pet_friendly", "Pets welcome", null, 0),
-                    new(ShopTagIds.Specialty, "specialty", "Specialty", null, 1)])));
+                    new(ShopTagIds.Specialty, "specialty", "Specialty", null, 1),
+                    new(Guid.NewGuid(), "decaf", "Decaf", null, 2),
+                    new(Guid.NewGuid(), "unknown", "Decaf", null, 3)])));
 
         }
 
@@ -84,7 +86,7 @@ public sealed class OwnerShopCatalogsControllerTests
         Assert.Equal(new OwnerCatalogOption(catalogId, "Beans"), Assert.Single(payload.Beans));
         Assert.Equal(new OwnerCatalogOption(catalogId, "Roaster"), Assert.Single(payload.Roasters));
         Assert.Equal(new OwnerCatalogOption(catalogId, "Filter"), Assert.Single(payload.BrewMethods));
-        Assert.Equal(["Factual", "Editorial"], payload.Tags.Select(x => x.Policy).ToArray());
+        Assert.Equal(["Factual", "Editorial", "Factual", "Editorial"], payload.Tags.Select(x => x.Policy).ToArray());
         Assert.Equal(7, bus.Invocations.Count);
     }
 }

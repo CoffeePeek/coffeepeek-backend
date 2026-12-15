@@ -55,7 +55,7 @@ public sealed class OwnerShopCatalogsController(IMessageBus bus, IUserContext us
             roasters.Data.Roasters.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
             brewMethods.Data.BrewMethods.Select(x => new OwnerCatalogOption(x.Id, x.Name)).ToArray(),
             tags.Data.Tags.Select(x => new OwnerShopTagOption(x.Id, x.Name, x.Slug,
-                OwnerShopTagPolicy.IsFactual(x.Id) ? "Factual" : "Editorial")).ToArray())));
+                OwnerShopTagPolicy.IsFactual(x.Id, x.Slug) ? "Factual" : "Editorial")).ToArray())));
     }
     private ObjectResult CatalogUnavailable() => StatusCode(StatusCodes.Status503ServiceUnavailable,
         Response<OwnerShopCatalogsDto>.Error(System.Net.HttpStatusCode.ServiceUnavailable, "Shop catalogs unavailable."));

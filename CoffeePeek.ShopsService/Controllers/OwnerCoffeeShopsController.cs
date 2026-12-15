@@ -89,6 +89,7 @@ public class OwnerCoffeeShopsController(IMessageBus bus, IUserContext userContex
             ExpectedRevision = expectedRevision,
             PriceRange = request.PriceRange,
             FactualTagIds = request.FactualTagIds,
+            FactualTagScopeIds = request.FactualTagScopeIds,
             Status = request.Status
         };
 

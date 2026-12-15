@@ -76,14 +76,16 @@ public sealed class ShopProfileControllerFailureTests
 
         if (owner)
         {
+            Guid[] scope = [Guid.NewGuid()];
             bus.Setup(b => b.InvokeAsync<Response<AdminPublishedShopDto>>(
                     It.IsAny<UpdateOwnerCoffeeShopCommand>(), It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()))
                 .ThrowsAsync(failure);
             result = await new OwnerCoffeeShopsController(bus.Object, user.Object).UpdateMyShop(
-                Guid.NewGuid(), new UpdateOwnerCoffeeShopRequest("Shop", null, null, null, null, null),
+                Guid.NewGuid(), new UpdateOwnerCoffeeShopRequest("Shop", null, null, null, null, null,
+                    FactualTagIds: [], FactualTagScopeIds: scope),
                 TestContext.Current.CancellationToken, "\"7\"");
             bus.Verify(b => b.InvokeAsync<Response<AdminPublishedShopDto>>(
-                It.Is<UpdateOwnerCoffeeShopCommand>(c => c.ExpectedRevision == 7),
+                It.Is<UpdateOwnerCoffeeShopCommand>(c => c.ExpectedRevision == 7 && c.FactualTagScopeIds == scope),
                 It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()), Times.Once);
         }
         else

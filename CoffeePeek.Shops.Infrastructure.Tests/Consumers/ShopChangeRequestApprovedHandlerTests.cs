@@ -411,6 +411,47 @@ public class ShopChangeRequestApprovedHandlerTests
     }
 
     [Theory]
+    [InlineData(true, true, true, true)]
+    [InlineData(true, true, false, true)]
+    [InlineData(false, false, true, true)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, false, false)]
+    public async Task LegacyOwnerProposal_NeverOverridesNewlyDirectOffering(
+        bool baseline, bool proposed, bool current, bool applicable)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateDbContext();
+        var owner = Guid.NewGuid();
+        var shop = CreateShop();
+        shop.AssignOwner(owner);
+        shop.SetCoffeeWave(2);
+        var offering = ShopTag.Create("decaf", "Decaf");
+        if (current) shop.SetTags([offering.Id], owner);
+        db.AddRange(shop, offering);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var change = new OwnerEditorialShopChange(
+            new(2, baseline ? [offering.Id] : []), new(3, proposed ? [offering.Id] : []));
+        var loaded = await db.Shops.AsNoTracking().Include(x => x.ShopTags).SingleAsync(ct);
+        var (status, _) = await CoffeePeek.Shops.Persistance.Repositories.OwnerEditorialShopChangePolicy
+            .CheckAsync(db, loaded, owner, change, ct);
+        status.Should().Be(applicable ? 204 : 409);
+
+        var message = Message(shop.Id, ShopChangeSection.OwnerEditorial, new ShopChangePayloadDto(OwnerEditorial: change))
+            with { SubmittedByUserId = owner };
+        var failure = await CreateHandler(db).Handle(message, ct);
+        (failure is null).Should().Be(applicable);
+        db.ChangeTracker.Clear();
+        var updated = await db.Shops.Include(x => x.ShopTags).SingleAsync(ct);
+        updated.CoffeeWave.Should().Be(applicable ? 3 : 2);
+        updated.ProfileRevision.Should().Be(applicable ? 1 : 0);
+        updated.ShopTags.Should().HaveCount(current ? 1 : 0);
+        if (current) updated.ShopTags.Single().AssignedByUserId.Should().Be(owner);
+        (await db.AppliedShopChangeRequests.AnyAsync(ct)).Should().Be(applicable);
+    }
+
+    [Theory]
     [InlineData("nonowner")]
     [InlineData("stale")]
     [InlineData("selfapproval")]
