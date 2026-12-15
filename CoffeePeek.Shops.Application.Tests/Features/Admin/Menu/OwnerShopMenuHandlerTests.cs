@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CoffeePeek.Contract.Dtos.Menu;
 using CoffeePeek.Shared.Domain.Interfaces.Infrastructure;
+using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Options;
 using CoffeePeek.Shops.Application.Features.Admin.Menu;
 using CoffeePeek.Shops.Application.Features.CoffeeShop.ShopProfile;
@@ -14,6 +15,7 @@ using CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
 using Moq;
+using DomainCoffeeShop = CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShop;
 using ContractAvailability = CoffeePeek.Contract.Enums.MenuItemAvailability;
 
 namespace CoffeePeek.Shops.Application.Tests.Features.Admin.Menu;
@@ -51,7 +53,7 @@ public class OwnerShopMenuHandlerTests
         var shopId = Guid.NewGuid();
         var ownerId = Guid.NewGuid();
         var shops = new Mock<ICoffeeShopRepository>(MockBehavior.Strict);
-        shops.Setup(x => x.LockOwnedShopForMenuAsync(shopId, ownerId, ct)).ReturnsAsync((CoffeeShop?)null);
+        shops.Setup(x => x.LockOwnedShopForMenuAsync(shopId, ownerId, ct)).ReturnsAsync((DomainCoffeeShop?)null);
         var apply = new Mock<IApplyShopMenuService>(MockBehavior.Strict);
 
         var response = await UpdateAdminShopMenuHandler.Handle(
@@ -70,7 +72,7 @@ public class OwnerShopMenuHandlerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var ownerId = Guid.NewGuid();
-        var shop = new CoffeeShop(null, "Coffee", null, PriceRange.Moderate, ownerId);
+        var shop = new DomainCoffeeShop(null, "Coffee", null, PriceRange.Moderate, ownerId);
         var menu = ShopMenu.Create(shop.Id);
         var drinkId = Guid.NewGuid();
         var shops = new Mock<ICoffeeShopRepository>(MockBehavior.Strict);
