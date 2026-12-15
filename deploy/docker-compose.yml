@@ -405,7 +405,7 @@ services:
       TelegramModeration__ChatId: ${TELEGRAM_MODERATION_CHAT_ID:-}
       TelegramModeration__RelayUrl: ${TELEGRAM_MODERATION_RELAY_URL:-}
       TelegramModeration__ModeratorUserId: ${TELEGRAM_MODERATION_MODERATOR_USER_ID:-f2d527fc-8135-42c5-a76b-da1f3e82bda0}
-      TelegramModeration__MiniAppPath: "${TELEGRAM_MODERATION_MINI_APP_PATH:-}"
+      TelegramModeration__MiniAppPath: "${TELEGRAM_MODERATION_MINI_APP_PATH-/telegram}"
       TelegramModeration__AdminBaseUrl: https://platform-admin.coffeepeek.by
     mem_limit: 1536m
     memswap_limit: 1536m

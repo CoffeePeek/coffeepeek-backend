@@ -8,7 +8,9 @@ Private-chat notifications use Russian labels, not database IDs or raw API URLs.
 
 ### Mini App launch
 
-Deploy the admin web routes and verify sign-in, return navigation and role checks before setting `TELEGRAM_MODERATION_MINI_APP_PATH=/telegram` on Moderation and recreating that service. The default empty setting keeps ordinary admin buttons; clearing it restores them for new messages. The private-chat [Web App button](https://core.telegram.org/bots/api#inlinekeyboardbutton) uses the configured HTTPS admin origin. There are no Telegram identity claims, tokens or access grants in these URLs. Use CoffeePeek authentication and authorization on every read and decision. The route and query are navigation hints only.
+Deploy the admin web routes and verify sign-in, return navigation and role checks before rolling out the production Compose default. If `TELEGRAM_MODERATION_MINI_APP_PATH` is absent from the production environment, Compose sets it to `/telegram`. An explicit empty value (`TELEGRAM_MODERATION_MINI_APP_PATH=` in `deploy/.env`) keeps ordinary admin links; recreate only the `moderation` container for the setting to take effect on new messages. The local .NET/dev Compose default does not launch a Mini App. Previously sent messages are not rewritten.
+
+The private-chat [Web App button](https://core.telegram.org/bots/webapps#inline-button-mini-apps) uses the configured HTTPS admin origin and does not require setting the bot's menu button or a Main Mini App in BotFather. There are no Telegram identity claims, tokens or access grants in these URLs. Use CoffeePeek authentication and authorization on every read and decision. The route and query are navigation hints only.
 
 | Submission | Mini App query | Regular admin link |
 | --- | --- | --- |
