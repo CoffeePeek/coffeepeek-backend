@@ -7,7 +7,7 @@ namespace CoffeePeek.Account.Infrastructure.Support;
 
 public sealed class SupportEmailSender(IResend resend, IOptions<SupportOptions> options) : ISupportEmailSender
 {
-    public async Task SendAsync(string email, string message, CancellationToken ct)
+    public async Task<Guid> SendAsync(string email, string message, CancellationToken ct)
     {
         var response = await resend.EmailSendAsync(new EmailMessage
         {
@@ -23,5 +23,6 @@ public sealed class SupportEmailSender(IResend resend, IOptions<SupportOptions> 
                 throw error;
             throw new InvalidOperationException("Support email was not accepted by Resend.");
         }
+        return response.Content;
     }
 }

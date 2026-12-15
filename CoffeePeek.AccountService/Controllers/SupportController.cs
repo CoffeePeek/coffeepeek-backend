@@ -1,7 +1,11 @@
 using System.Text.Encodings.Web;
 using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Infrastructure.Options;
+using CoffeePeek.Account.Persistence.Configuration;
 using CoffeePeek.AccountService.Controllers.Contracts;
+using CoffeePeek.Contract.Events.Moderation;
+using Wolverine;
+using Wolverine.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +18,8 @@ namespace CoffeePeek.AccountService.Controllers;
 [Route("api/support")]
 [Tags("Support")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class SupportController(ISupportEmailSender sender, IOptions<SupportOptions> options) : ControllerBase
+public sealed class SupportController(ISupportEmailSender sender, IOptions<SupportOptions> options,
+    ILogger<SupportController> logger) : ControllerBase
 {
     /// <summary>Public support page for the App Store Support URL.</summary>
     [HttpGet("/support")]
@@ -54,7 +59,8 @@ public sealed class SupportController(ISupportEmailSender sender, IOptions<Suppo
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
-    public async Task<IActionResult> Submit([FromBody] CreateSupportRequest request, CancellationToken ct)
+    public async Task<IActionResult> Submit([FromBody] CreateSupportRequest request,
+        [FromServices] IDbContextOutbox<AccountDbContext> outbox, CancellationToken ct)
     {
         var message = request.Message.Trim();
         if (message.Length < 10)
@@ -63,7 +69,20 @@ public sealed class SupportController(ISupportEmailSender sender, IOptions<Suppo
             return ValidationProblem(ModelState);
         }
 
-        await sender.SendAsync(request.Email.Trim(), message, ct);
+        var receipt = await sender.SendAsync(request.Email.Trim(), message, ct);
+        // Resend has accepted the email. Never ask the client to resubmit it because of a notification failure.
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            await outbox.PublishAsync(new ModerationSubmissionCreated(ModerationSubmissionKind.SupportRequest,
+                receipt, null), new DeliveryOptions { DeduplicationId = $"support:{receipt:N}" });
+            await outbox.SaveChangesAndFlushMessagesAsync(timeout.Token);
+        }
+        catch (Exception error)
+        {
+            logger.LogWarning("Could not confirm support notification enqueue after mail acceptance ({ErrorType})",
+                error.GetType().Name);
+        }
         return NoContent();
     }
 }

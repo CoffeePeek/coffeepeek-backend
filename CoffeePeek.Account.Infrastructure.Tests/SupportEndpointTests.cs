@@ -3,7 +3,11 @@ using System.Net.Http.Json;
 using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Infrastructure.Options;
 using CoffeePeek.Account.Infrastructure.Support;
+using CoffeePeek.Account.Persistence.Configuration;
 using CoffeePeek.AccountService.Controllers;
+using CoffeePeek.Contract.Events.Moderation;
+using Wolverine;
+using Wolverine.EntityFrameworkCore;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -23,9 +27,11 @@ public class SupportEndpointTests
     public async Task PublicEndpoints_ShowContactAndAcceptValidRequest()
     {
         var ct = TestContext.Current.CancellationToken;
+        var receipt = Guid.NewGuid();
+        var outbox = new Mock<IDbContextOutbox<AccountDbContext>>();
         var sender = new Mock<ISupportEmailSender>();
         sender.Setup(x => x.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(receipt);
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             EnvironmentName = "Testing",
@@ -35,6 +41,7 @@ public class SupportEndpointTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.Configure<SupportOptions>(o => o.Email = "info@coffeepeek.by");
         builder.Services.AddSingleton(sender.Object);
+        builder.Services.AddSingleton(outbox.Object);
         builder.Services.AddAuthorization();
         builder.Services.AddControllers().AddApplicationPart(typeof(SupportController).Assembly);
         await using var app = builder.Build();
@@ -65,7 +72,27 @@ public class SupportEndpointTests
         using var blankMessage = await client.PostAsJsonAsync("/api/support/requests",
             new { email = "user@example.com", message = "          " }, ct);
         blankMessage.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var notice = new ModerationSubmissionCreated(ModerationSubmissionKind.SupportRequest, receipt, null);
+        outbox.Verify(x => x.PublishAsync(notice,
+            It.Is<DeliveryOptions>(o => o.DeduplicationId == $"support:{receipt:N}")), Times.Once);
+        outbox.Verify(x => x.SaveChangesAndFlushMessagesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        outbox.VerifyNoOtherCalls();
         sender.VerifyNoOtherCalls();
+
+        sender.Setup(x => x.SendAsync("fail@example.com", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("Mail rejected"));
+        using var rejected = await client.PostAsJsonAsync("/api/support/requests",
+            new { email = "fail@example.com", message = "Rejected request" }, ct);
+        rejected.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        outbox.VerifyNoOtherCalls();
+
+        outbox.Setup(x => x.SaveChangesAndFlushMessagesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException());
+        using var unavailable = await client.PostAsJsonAsync("/api/support/requests",
+            new { email = "user@example.com", message = "Queue unavailable" }, ct);
+        unavailable.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        sender.Verify(x => x.SendAsync("user@example.com", "Queue unavailable", It.IsAny<CancellationToken>()), Times.Once);
+        outbox.Verify(x => x.SaveChangesAndFlushMessagesAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
         await app.StopAsync(ct);
     }
 
@@ -73,14 +100,16 @@ public class SupportEndpointTests
     public async Task Sender_UsesConfiguredInboxAndReplyToWithoutHtml()
     {
         var resend = new Mock<IResend>();
+        var receipt = Guid.NewGuid();
         EmailMessage? sent = null;
         resend.Setup(x => x.EmailSendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
             .Callback<EmailMessage, CancellationToken>((email, _) => sent = email)
-            .ReturnsAsync(new ResendResponse<Guid>(Guid.NewGuid(), null!));
+            .ReturnsAsync(new ResendResponse<Guid>(receipt, null!));
         var sender = new SupportEmailSender(resend.Object,
             Microsoft.Extensions.Options.Options.Create(new SupportOptions { Email = "info@coffeepeek.by" }));
 
-        await sender.SendAsync("user@example.com", "Help with my account", TestContext.Current.CancellationToken);
+        (await sender.SendAsync("user@example.com", "Help with my account", TestContext.Current.CancellationToken))
+            .Should().Be(receipt);
 
         sent.Should().NotBeNull();
         sent!.To.Single().Email.Should().Be("info@coffeepeek.by");

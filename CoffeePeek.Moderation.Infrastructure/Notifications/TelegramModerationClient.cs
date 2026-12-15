@@ -17,6 +17,25 @@ public sealed class TelegramModerationClient(HttpClient httpClient, IOptions<Tel
     public async Task SendAsync(ModerationSubmissionCreated submission, CancellationToken ct)
     {
         var settings = options.Value;
+        if (submission.Kind == ModerationSubmissionKind.SupportRequest)
+        {
+            // Support has no public review card. Never forward a subject, body, ID or action to another chat.
+            if (!settings.IsPrivateChat || settings.ModeratorUserId == Guid.Empty ||
+                string.IsNullOrWhiteSpace(settings.BotToken))
+            {
+                logger?.LogWarning("Skipped support notice: no private Telegram moderator configured");
+                return;
+            }
+
+            using var notice = await PostJsonAsync("sendMessage", new
+            {
+                chat_id = settings.ChatId,
+                text = "Новое обращение в поддержку CoffeePeek. Проверьте почту поддержки."
+            }, ct);
+            var receipt = RequireMessageReceipt(notice);
+            logger?.LogInformation("Telegram accepted support notice as message {MessageId}", receipt);
+            return;
+        }
         var review = settings.IsPrivateChat && submission.Kind == ModerationSubmissionKind.CheckIn
             ? await reviews.GetById(submission.SubmissionId, ct)
                 ?? throw new InvalidOperationException("Check-in moderation submission was not found.")
