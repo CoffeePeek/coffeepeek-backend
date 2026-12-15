@@ -4173,6 +4173,10 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<Guid?>("UpdatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<Guid[]>("_orderedDrinkIds")
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("OrderedDrinkIds");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CoffeeShopId")

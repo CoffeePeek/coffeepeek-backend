@@ -32,13 +32,14 @@ public class OwnerShopMenuController(IMessageBus bus, IUserContext userContext) 
             return Result(Response<AdminShopMenuDto>.Error(System.Net.HttpStatusCode.PreconditionRequired, "If-Match is required."));
         if (!ShopProfileRevisionHeader.TryParse(ifMatch, out var revision) || revision is null)
             return Result(Response<AdminShopMenuDto>.Error(System.Net.HttpStatusCode.BadRequest, "Invalid menu revision."));
-        if (request.Items is not { Count: > 0 })
+        if (request.Items is not { Count: > 0 } && request.OrderedSlugs is null)
             return Result(Response<AdminShopMenuDto>.Error(System.Net.HttpStatusCode.BadRequest, "Menu changes are required."));
 
         try
         {
             return Result(await bus.InvokeAsync<Response<AdminShopMenuDto>>(
-                new UpdateAdminShopMenuCommand(id, request.Items, false, userContext.GetUserIdOrThrow(), revision), ct));
+                new UpdateAdminShopMenuCommand(id, request.Items ?? [], false, userContext.GetUserIdOrThrow(), revision)
+                { OwnerOrderedSlugs = request.OrderedSlugs }, ct));
         }
         catch (ConflictException)
         {
@@ -61,5 +62,3 @@ public class OwnerShopMenuController(IMessageBus bus, IUserContext userContext) 
     private IActionResult Result(Response<AdminShopMenuDto> response) =>
         response.IsSuccess ? Ok(response) : StatusCode(response.StatusCode ?? 400, response);
 }
-
-public record OwnerShopMenuUpdate(IReadOnlyList<UpdateShopMenuItemRequest> Items);

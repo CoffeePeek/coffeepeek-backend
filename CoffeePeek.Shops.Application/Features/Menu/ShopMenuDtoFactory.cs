@@ -25,9 +25,14 @@ public static class ShopMenuDtoFactory
             return null;
 
         var itemsByDrinkId = menu.Items.ToDictionary(i => i.DrinkDefinitionId);
+        var order = menu.OrderedDrinkIds.Select((id, index) => (id, index))
+            .ToDictionary(tuple => tuple.id, tuple => tuple.index);
         var items = catalog
             .Where(d => d.IsActive)
-            .OrderBy(d => d.SortOrder)
+            .OrderBy(d => !string.Equals(d.Slug, "other", StringComparison.OrdinalIgnoreCase)
+                && itemsByDrinkId.TryGetValue(d.Id, out var item) && item.Availability == MenuItemAvailability.Present
+                && order.TryGetValue(d.Id, out var index) ? index : int.MaxValue)
+            .ThenBy(d => d.SortOrder)
             .Select(drink =>
             {
                 if (!itemsByDrinkId.TryGetValue(drink.Id, out var item))

@@ -63,9 +63,15 @@ public sealed class ShopsSchemaUpgradeLiveTests
                 Assert.DoesNotContain("20261008091000_ProtectCityReferences", await db.Database.GetAppliedMigrationsAsync(ct));
                 return;
             }
+            // The new column is additive and must remain NULL for pre-existing menus.
+            // Compare every archived value; do not strip the new column or relax equality.
+            foreach (var legacyMenu in expected["menus"]!.AsArray())
+                legacyMenu!["OrderedDrinkIds"] = null;
+
             await db.Database.MigrateAsync(ct);
             Assert.False(db.Database.HasPendingModelChanges());
             Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await ArchiveAsync(db, ct))));
+            Assert.All(await db.ShopMenus.AsNoTracking().ToArrayAsync(ct), menu => Assert.Empty(menu.OrderedDrinkIds));
             Assert.Equal(2, await db.ShopEquipments.CountAsync(ct));
             Assert.All(await db.ShopEquipments.ToArrayAsync(ct), a => { Assert.False(a.IsPrimary); Assert.Equal(500, a.CategoryId); });
             Assert.All(await db.Shops.ToArrayAsync(ct), s => { Assert.Equal(0, s.ProfileRevision); Assert.Null(s.CoffeeWave); });

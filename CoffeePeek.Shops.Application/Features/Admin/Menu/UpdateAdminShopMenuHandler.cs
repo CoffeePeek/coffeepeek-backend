@@ -67,9 +67,35 @@ public static class UpdateAdminShopMenuHandler
                 (DomainAvailability)(int)item.Availability,
                 item.Price));
         }
-        var menu = command.OwnerExpectedRevision is { } revision
-            ? await applyMenu.ApplyOwnerManualItemsAsync(command.ShopId, updates, command.UserId, revision, ct)
-            : await applyMenu.ApplyManualItemsAsync(command.ShopId, updates, command.UserId, ct);
+        OwnerShopMenuOrder? order = null;
+        if (command.OwnerExpectedRevision.HasValue && command.OwnerOrderedSlugs is { } orderedSlugs)
+        {
+            var eligible = catalog.Where(d => !string.Equals(d.Slug, "other", StringComparison.OrdinalIgnoreCase))
+                .Select(d => d.Id).ToHashSet();
+            var orderedIds = new HashSet<Guid>();
+            var selection = new List<Guid>(orderedSlugs.Count);
+            foreach (var slug in orderedSlugs)
+            {
+                if (string.IsNullOrWhiteSpace(slug) || !bySlug.TryGetValue(slug.Trim(), out var drink)
+                    || !eligible.Contains(drink.Id) || !orderedIds.Add(drink.Id))
+                    return Response<AdminShopMenuDto>.Error(HttpStatusCode.BadRequest,
+                        "Menu order must contain distinct active drink slugs, excluding Other.");
+                selection.Add(drink.Id);
+            }
+            order = new OwnerShopMenuOrder(selection, eligible);
+        }
+
+        ShopMenu menu;
+        try
+        {
+            menu = command.OwnerExpectedRevision is { } revision
+                ? await applyMenu.ApplyOwnerManualItemsAsync(command.ShopId, updates, command.UserId, revision, order, ct)
+                : await applyMenu.ApplyManualItemsAsync(command.ShopId, updates, command.UserId, ct);
+        }
+        catch (DomainException ex) when (order is not null)
+        {
+            return Response<AdminShopMenuDto>.Error(HttpStatusCode.BadRequest, ex.Message);
+        }
 
         if (!command.OwnerExpectedRevision.HasValue && command.ApplySuggestedPriceRange && menu.SuggestedPriceRange.HasValue)
         {
