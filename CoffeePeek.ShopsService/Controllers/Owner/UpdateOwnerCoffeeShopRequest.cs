@@ -15,4 +15,5 @@ public record UpdateOwnerCoffeeShopRequest(
     UpdateShopCatalogsRequest? Catalogs = null,
     CoffeePeek.Contract.Enums.PriceRange? PriceRange = null,
     IReadOnlyList<Guid>? FactualTagIds = null,
-    CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShopStatus? Status = null);
+    CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShopStatus? Status = null,
+    IReadOnlyList<Guid>? FactualTagScopeIds = null);

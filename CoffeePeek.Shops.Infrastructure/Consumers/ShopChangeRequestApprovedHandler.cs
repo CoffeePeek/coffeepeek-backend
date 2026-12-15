@@ -147,7 +147,7 @@ public class ShopChangeRequestApprovedHandler(
                 _ => "One or more editorial tags are invalid or inactive."
             });
         shop.SetCoffeeWave(change!.Proposed.CoffeeWave);
-        shop.ReplaceTagSelection(editable, change.Proposed.TagIds.ToHashSet(), message.ApprovedByUserId);
+        shop.ReplaceTagSelection(editable, change.Proposed.TagIds.Where(editable.Contains).ToHashSet(), message.ApprovedByUserId);
     }
 
     private static void ApplyContacts(

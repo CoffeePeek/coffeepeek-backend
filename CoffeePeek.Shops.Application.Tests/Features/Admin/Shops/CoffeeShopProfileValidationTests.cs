@@ -80,6 +80,9 @@ public class CoffeeShopProfileValidationTests
             .Should().ThrowAsync<NotFoundException>();
 
         _shops.Setup(x => x.GetByIdWithCatalogsForOwnerAsync(shop.Id, owner, _ct)).ReturnsAsync(shop);
+        tags.Setup(x => x.GetActiveAsync(_ct)).ReturnsAsync([
+            ShopTag.CreateWithId(ShopTagIds.Specialty, "specialty", "Specialty", null, 0)
+        ]);
         await FluentActions.Awaiting(() => WriteOwner(shop, owner, tags.Object, [ShopTagIds.Specialty]))
             .Should().ThrowAsync<ValidationException>();
         shop.ProfileRevision.Should().Be(0);
@@ -101,12 +104,64 @@ public class CoffeeShopProfileValidationTests
         shop.ProfileRevision.Should().Be(0);
     }
 
+    [Fact]
+    public async Task Owner_UsesActiveCatalogForOfferingsAndNeverReplacesTagsOutsideItsScope()
+    {
+        var shop = NewShop();
+        var owner = Guid.NewGuid();
+        var inactive = Guid.NewGuid();
+        var breakfast = ShopTag.Create("breakfasts", "Завтраки");
+        var custom = ShopTag.Create("editor-choice", "Decaf");
+        shop.SetTags([custom.Id, inactive, ShopTagIds.ToGo], Guid.NewGuid());
+        var tags = new Mock<IQueryShopTagRepository>();
+        tags.Setup(x => x.GetActiveAsync(_ct)).ReturnsAsync([
+            breakfast, custom, ShopTag.CreateWithId(ShopTagIds.ToGo, "to_go", "Takeaway", null, 0)
+        ]);
+        _shops.Setup(x => x.GetByIdWithCatalogsForOwnerAsync(shop.Id, owner, _ct)).ReturnsAsync(shop);
+        Guid[] scope = [ShopTagIds.ToGo, breakfast.Id];
+
+        await FluentActions.Awaiting(() => WriteOwner(shop, owner, tags.Object, [custom.Id], scope: scope))
+            .Should().ThrowAsync<ValidationException>();
+        await FluentActions.Awaiting(() => WriteOwner(shop, owner, tags.Object, [inactive], scope: scope))
+            .Should().ThrowAsync<ValidationException>();
+        await WriteOwner(shop, owner, tags.Object, [breakfast.Id], scope: scope);
+        shop.ShopTags.Single(t => t.TagId == breakfast.Id).AssignedByUserId.Should().Be(owner);
+        shop.ShopTags.Select(t => t.TagId).Should().BeEquivalentTo(new[] { custom.Id, inactive, breakfast.Id });
+
+        await WriteOwner(shop, owner, tags.Object, [], scope: scope);
+        shop.ShopTags.Select(t => t.TagId).Should().BeEquivalentTo(new[] { custom.Id, inactive });
+        shop.ProfileRevision.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Owner_StaleOrMissingScopeCannotRemoveNewlyFactualTag(bool missing)
+    {
+        var shop = NewShop();
+        var owner = Guid.NewGuid();
+        var milk = ShopTag.Create("plan-based-milk", "Растительное молоко");
+        shop.SetTags([milk.Id], owner);
+        var tags = new Mock<IQueryShopTagRepository>();
+        tags.Setup(x => x.GetActiveAsync(_ct)).ReturnsAsync([milk]);
+        _shops.Setup(x => x.GetByIdWithCatalogsForOwnerAsync(shop.Id, owner, _ct)).ReturnsAsync(shop);
+
+        var error = await FluentActions.Awaiting(() => WriteOwner(shop, owner, tags.Object, [],
+            ContractPriceRange.Expensive, scope: missing ? null : []))
+            .Should().ThrowAsync<ConflictException>();
+        error.Which.StatusCode.Should().Be(409);
+        shop.ShopTags.Single().TagId.Should().Be(milk.Id);
+        shop.PriceRange.Should().Be(DomainPriceRange.Cheap);
+        shop.ProfileRevision.Should().Be(0);
+    }
+
     private Task WriteOwner(DomainCoffeeShop shop, Guid owner, IQueryShopTagRepository tags,
         IReadOnlyList<Guid>? factualTagIds = null, ContractPriceRange? price = null,
-        DomainCoffeeShopStatus? status = null) =>
+        DomainCoffeeShopStatus? status = null, IReadOnlyList<Guid>? scope = null) =>
         UpdateOwnerCoffeeShopHandler.Handle(
             new UpdateOwnerCoffeeShopCommand(shop.Id, owner, shop.Name, null, null, null, null, null, null, null, null)
-            { FactualTagIds = factualTagIds, PriceRange = price, Status = status, ExpectedRevision = shop.ProfileRevision },
+            { FactualTagIds = factualTagIds, FactualTagScopeIds = scope, PriceRange = price,
+                Status = status, ExpectedRevision = shop.ProfileRevision },
             _shops.Object, _cities.Object, _equipment.Object, _beans.Object, _roasters.Object, _brew.Object,
             _bus.Object, _media, Mock.Of<IAddressGeocoder>(), _ct, tags);
 

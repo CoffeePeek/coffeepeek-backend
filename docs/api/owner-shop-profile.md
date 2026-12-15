@@ -12,6 +12,12 @@ from the owner detail response; a stale revision is rejected with 409.
 - `factualTagIds` selects active factual tags by UUID. An empty array
   clears only the factual tags that are editable; omitting the field
   leaves all tags unchanged. Editorial and inactive assignments are preserved.
+- When changing tags, send `factualTagScopeIds` alongside `factualTagIds`.
+  Scope is **all** active `Factual` UUIDs from the loaded owner catalog,
+  not just the selected ones. The server independently checks the set.
+  A stale scope returns 409; reload both profile and catalogs before retrying.
+  Older clients omitting scope can still save, unless they would silently
+  remove newly factual assignments, in which case they also receive 409.
 - `status` is Active (0) or TemporarilyClosed (1). Owners cannot set
   PermanentlyClosed, change the status of an already permanently closed
   shop, or change the status of a hidden shop. Visibility is separate.
@@ -20,3 +26,8 @@ from the owner detail response; a stale revision is rejected with 409.
 `id`, `name`, `slug` and `policy` (Factual / Editorial) for each active
 shop tag. Do not send Editorial tags in `factualTagIds`. These writes
 cannot change the coffee wave, owner, or visibility.
+
+Offerings such as breakfast, decaf, plant milk, outdoor seating, roasting,
+beans for sale, bakery, confectionery, vegan and gluten-free options can be
+saved directly. Specialty, quiet-work classification and unknown custom
+tags remain editorial. Use the catalog policy rather than matching labels.
