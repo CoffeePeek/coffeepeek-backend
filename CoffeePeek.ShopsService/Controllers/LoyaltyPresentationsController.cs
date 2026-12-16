@@ -16,6 +16,27 @@ namespace CoffeePeek.ShopsService.Controllers;
 public sealed class LoyaltyPresentationsController(IMessageBus bus, IUserContext user,
     LoyaltyPresentationLimits limits) : ControllerBase
 {
+    public sealed record CheckinRequest(Guid CheckInAttemptId, Guid CoffeeShopId);
+    public sealed record ScanRequest(Guid CoffeeShopId, string Token)
+    {
+        public override string ToString() => nameof(ScanRequest);
+    }
+
+    [HttpPost("checkins")]
+    [ProducesResponseType<Response<LoyaltyCheckinDto>>(StatusCodes.Status200OK)]
+    public Task<IActionResult> Checkin(CheckinRequest r, CancellationToken ct) =>
+        Send<LoyaltyCheckinDto>(actor => new LoyaltyCheckinCommand(actor, r.CheckInAttemptId, r.CoffeeShopId, null), ct, true);
+
+    [HttpGet("me/checkins/{checkInAttemptId:guid}")]
+    [ProducesResponseType<Response<LoyaltyCheckinDto>>(StatusCodes.Status200OK)]
+    public Task<IActionResult> CheckinStatus(Guid checkInAttemptId, CancellationToken ct) =>
+        Send<LoyaltyCheckinDto>(actor => new LoyaltyCheckinCommand(actor, checkInAttemptId, Guid.Empty, null, true), ct, false);
+
+    [HttpPost("work/checkins/scan")]
+    [ProducesResponseType<Response<LoyaltyCheckinDto>>(StatusCodes.Status200OK)]
+    public Task<IActionResult> ScanCheckin(ScanRequest r, CancellationToken ct) =>
+        Send<LoyaltyCheckinDto>(actor => new LoyaltyCheckinCommand(actor, Guid.Empty, r.CoffeeShopId, r.Token ?? ""), ct, false);
+
     /// <summary>Issue or safely retry one short-lived code for the authenticated member.</summary>
     [HttpPost("presentations")]
     [ProducesResponseType<Response<LoyaltyPresentationDto>>(StatusCodes.Status200OK)]
