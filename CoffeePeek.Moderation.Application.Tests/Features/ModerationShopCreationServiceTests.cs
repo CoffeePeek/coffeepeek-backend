@@ -12,8 +12,11 @@ public class ModerationShopCreationServiceTests
 {
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task Create_PreservesContactsAndScheduleSemantics()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1)]
+    [InlineData(4)]
+    public async Task Create_PreservesProposedWaveContactsAndSchedule(int? wave)
     {
         ModerationShop? persistedShop = null;
         var repository = new Mock<IModerationShopRepository>();
@@ -27,6 +30,7 @@ public class ModerationShopCreationServiceTests
         var command = new SendCoffeeShopToModerationCommand
         {
             Name = "Test Cafe",
+            CoffeeWave = wave,
             Address = "Test address",
             CityId = Guid.NewGuid(),
             ShopContact = new ShopContactDto
@@ -51,7 +55,8 @@ public class ModerationShopCreationServiceTests
         await service.Create(command, _ct);
 
         persistedShop.Should().NotBeNull();
-        persistedShop!.Location!.Address.Should().Be(command.Address);
+        persistedShop!.CoffeeWave.Should().Be(wave);
+        persistedShop.Location!.Address.Should().Be(command.Address);
         persistedShop.Location.IsAddressValidated.Should().BeFalse();
         persistedShop!.Contact.Should().BeEquivalentTo(command.ShopContact);
         persistedShop.Schedules.Should().HaveCount(3);

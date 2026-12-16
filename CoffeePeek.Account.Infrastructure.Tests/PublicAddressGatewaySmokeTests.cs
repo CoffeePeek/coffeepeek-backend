@@ -491,11 +491,12 @@ public sealed class PublicAddressGatewaySmokeTests
             using var retiredReviewSubmission = await authenticated.PostAsJsonAsync("/api/ModerationReviews", new { }, Ct);
             retiredReviewSubmission.StatusCode.Should().Be(HttpStatusCode.NotFound);
             using var shopSubmitted = await authenticated.PostAsJsonAsync("/api/ModerationShops", new
-                { name = "New cafe", address = "October 18", city = "minsk", beans = new[] { "arabica" },
+                { name = "New cafe", address = "October 18", city = "minsk", coffeeWave = 4, beans = new[] { "arabica" },
                   equipments = new[] { "la-marzocco-linea" }, roasters = new[] { "beans-roastery" }, brewMethods = new[] { "v60" } }, Ct);
             shopSubmitted.StatusCode.Should().Be(HttpStatusCode.Created, await shopSubmitted.Content.ReadAsStringAsync(Ct));
             capturedSubmission!.Name.Should().Be("New cafe");
             capturedSubmission.CityId.Should().Be(city.Id);
+            capturedSubmission.CoffeeWave.Should().Be(4);
             capturedSubmission.CoffeeBeanIds.Should().Equal(bean.Id);
             capturedSubmission.EquipmentIds.Should().Equal(equipment.Id);
             capturedSubmission.RoasterIds.Should().Equal(roaster.Id);
@@ -516,6 +517,12 @@ public sealed class PublicAddressGatewaySmokeTests
                 payload = new { coffeeShelf = new { shelfVersion = "bad-version", items = Array.Empty<object>() } }
             }, Ct);
             invalidShelf.StatusCode.Should().Be(HttpStatusCode.BadRequest, await invalidShelf.Content.ReadAsStringAsync(Ct));
+            foreach (var invalidWave in new[] { 0, 5 })
+            {
+                using var invalid = await authenticated.PostAsJsonAsync("/api/ModerationShops", new
+                    { name = "New cafe", address = "October 18", city = "minsk", coffeeWave = invalidWave }, Ct);
+                invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            }
             using var nullSlug = await authenticated.PostAsJsonAsync("/api/ModerationShops", new
                 { name = "Bad cafe", address = "October 18", city = "minsk", beans = new string?[] { null } }, Ct);
             nullSlug.StatusCode.Should().Be(HttpStatusCode.BadRequest, await nullSlug.Content.ReadAsStringAsync(Ct));

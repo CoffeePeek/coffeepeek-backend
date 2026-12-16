@@ -14,6 +14,7 @@ public sealed record PublicSubmitShopRequest
     [Required] public string Address { get; init; } = string.Empty;
     [Required, MaxLength(100)] public string City { get; init; } = string.Empty;
     public string? Description { get; init; }
+    [Range(1, 4)] public int? CoffeeWave { get; init; }
     public PriceRange? PriceRange { get; init; }
     public CoffeeShopType? Type { get; init; }
     public ShopContactDto? ShopContact { get; init; }
