@@ -6,7 +6,7 @@
 
 The property is exposed on the full published shop response (`GET /api/CoffeeShops/{slug}`), shop summaries and discovery cards, map markers, admin published shop lists/details, and moderation shop lists/details. Owner profile responses share the admin DTO; owner writes cannot alter the classification.
 
-`PUT /api/admin/shops/{id}` and the moderator-authorized `PUT /api/ModerationShops` accept `coffeeWave`. Omitting the property preserves the existing value for old clients. Sending `null` explicitly clears it. Sending 0, 5 or any value outside 1–4 is invalid. The published profile write follows the existing shared profile revision and `If-Match` handling; it increments that revision and emits the existing profile cache invalidation request. Approval copies the moderator's value to the new published shop. Public submissions do not set a wave.
+`PUT /api/admin/shops/{id}` and the moderator-authorized `PUT /api/ModerationShops` accept `coffeeWave`. Omitting the property preserves the existing value for old clients. Sending `null` explicitly clears it. Sending 0, 5 or any value outside 1–4 is invalid. The published profile write follows the existing shared profile revision and `If-Match` handling; it increments that revision and emits the existing profile cache invalidation request. Approval copies the moderator's value to the new published shop. Public submissions (POST /api/ModerationShops) may propose a coffeeWave from 1 to 4. Missing or null means unclassified. The proposal is saved only on the pending submission and can be changed or cleared by the moderator before approval.
 
 ## Filters
 
