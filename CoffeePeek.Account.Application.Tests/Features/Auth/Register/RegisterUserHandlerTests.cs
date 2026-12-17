@@ -2,14 +2,19 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CoffeePeek.Account.Application.Common;
+using CoffeePeek.Account.Application.Common.Interfaces;
+using CoffeePeek.Account.Application.Features.Auth.Login;
 using CoffeePeek.Account.Application.Features.Auth.RegisterUser;
 using CoffeePeek.Account.Domain.Entities.RoleAggregate;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Domain.Services;
 using CoffeePeek.Shared.Auth.Constants;
+using CoffeePeek.Shared.Auth.Options;
 using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Exceptions;
+using CoffeePeek.Shared.Kernel.Response;
 using FluentAssertions;
+using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 
@@ -20,12 +25,26 @@ public class RegisterUserHandlerTests
     private readonly Mock<IQueryUserRepository> _queryRepoMock = new();
     private readonly Mock<IRoleRepository> _roleRepoMock = new();
     private readonly Mock<IPasswordHasherService> _hasherMock = new();
+    private readonly Mock<IJWTTokenService> _jwtMock = new();
+    private readonly IOptions<JWTOptions> _jwtOptions = Options.Create(new JWTOptions
+    {
+        SecretKey = "test-secret-key-must-be-32-chars!",
+        Issuer = "TestIssuer",
+        Audience = "TestAudience",
+        AccessTokenLifetimeMinutes = 15,
+        RefreshTokenLifetimeDays = 7,
+        RefreshTokenAbsoluteLifetimeDays = 365
+    });
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly EmailExistenceFilter _filter = new(1000, 0.01);
     private readonly CancellationToken _ct = CancellationToken.None;
 
     private RegisterUserCommand CreateCommand(string email = "user@example.com", string username = "testuser", string password = "password123") =>
-        new(username, email, password);
+        new(username, email, password) { DeviceName = "Pixel 9", IpAddress = "127.0.0.1" };
+
+    private Task<Response<LoginResponse>> InvokeAsync(RegisterUserCommand command) =>
+        RegisterUserHandler.Handle(command, _queryRepoMock.Object, _roleRepoMock.Object,
+            _hasherMock.Object, _jwtMock.Object, _jwtOptions, _filter, _unitOfWorkMock.Object, _ct);
 
     public RegisterUserHandlerTests()
     {
@@ -33,6 +52,8 @@ public class RegisterUserHandlerTests
         _queryRepoMock.Setup(r => r.IsUsernameUnique(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _roleRepoMock.Setup(r => r.GetRoleAsync(RoleConsts.User)).ReturnsAsync(Role.Create(RoleConsts.User));
         _hasherMock.Setup(h => h.HashPassword(It.IsAny<string>())).Returns("hashed_password");
+        _jwtMock.Setup(j => j.GenerateAccessToken(It.IsAny<DomainUser>())).Returns("issued_access_token");
+        _jwtMock.Setup(j => j.GenerateRefreshToken()).Returns("issued_refresh_token");
     }
 
     [Theory]
@@ -42,20 +63,22 @@ public class RegisterUserHandlerTests
     public async Task RegistrationPersistsDefaultOrExplicitAnalyticsChoice(bool? selected, bool enabled)
     {
         var command = CreateCommand() with { AnalyticsEnabled = selected };
-        await RegisterUserHandler.Handle(command, _queryRepoMock.Object, _roleRepoMock.Object,
-            _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        await InvokeAsync(command);
         _queryRepoMock.Verify(r => r.Add(It.Is<DomainUser>(u =>
             u.AnalyticsEnabled == enabled && u.AnalyticsPreferenceUpdatedAtUtc.HasValue == selected.HasValue), _ct), Times.Once);
     }
 
     [Fact]
-    public async Task Handle_WithValidData_ReturnsSuccessAndEvent()
+    public async Task Handle_WithValidData_IssuesTokensAndPersistsInitialSession()
     {
         var command = CreateCommand();
-        var (response, @event) = await RegisterUserHandler.Handle(command, _queryRepoMock.Object, _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        var response = await InvokeAsync(command);
         response.IsSuccess.Should().BeTrue();
-        @event.Email.Should().Be(command.Email);
-        @event.ConfirmationToken.Should().NotBeNullOrEmpty();
+        response.Data.AccessToken.Should().Be("issued_access_token");
+        response.Data.RefreshToken.Should().Be("issued_refresh_token");
+        _queryRepoMock.Verify(r => r.Add(It.Is<DomainUser>(u =>
+            !u.Credentials.EmailConfirmed &&
+            u.RefreshTokens.Count == 1), _ct), Times.Once);
     }
 
     [Fact]
@@ -63,11 +86,9 @@ public class RegisterUserHandlerTests
     {
         var command = CreateCommand(username: "Кофеман");
 
-        var (response, @event) = await RegisterUserHandler.Handle(command, _queryRepoMock.Object,
-            _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        var response = await InvokeAsync(command);
 
         response.IsSuccess.Should().BeTrue();
-        @event.Username.Should().Be(command.UserName);
         _queryRepoMock.Verify(r => r.Add(It.Is<DomainUser>(u => u.Username.Value == command.UserName), _ct),
             Times.Once);
     }
@@ -75,14 +96,14 @@ public class RegisterUserHandlerTests
     [Fact]
     public async Task Handle_WithValidData_AddsUserToRepository()
     {
-        await RegisterUserHandler.Handle(CreateCommand(), _queryRepoMock.Object, _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        await InvokeAsync(CreateCommand());
         _queryRepoMock.Verify(r => r.Add(It.IsAny<DomainUser>(), _ct), Times.Once);
     }
 
     [Fact]
     public async Task Handle_WithValidData_CallsSaveChanges()
     {
-        await RegisterUserHandler.Handle(CreateCommand(), _queryRepoMock.Object, _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        await InvokeAsync(CreateCommand());
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(_ct), Times.Once);
     }
 
@@ -91,9 +112,8 @@ public class RegisterUserHandlerTests
     {
         const string email = "taken@example.com";
         _filter.Add(email);
-        var (response, @event) = await RegisterUserHandler.Handle(CreateCommand(email: email), _queryRepoMock.Object, _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        var response = await InvokeAsync(CreateCommand(email: email));
         response.IsSuccess.Should().BeTrue();
-        @event.Email.Should().Be(email);
         _queryRepoMock.Verify(r => r.IsEmailUnique(email, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -101,7 +121,7 @@ public class RegisterUserHandlerTests
     public async Task Handle_WhenUsernameNotUniqueInDb_ThrowsDomainException()
     {
         _queryRepoMock.Setup(r => r.IsUsernameUnique(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
-        Func<Task> act = () => RegisterUserHandler.Handle(CreateCommand(), _queryRepoMock.Object, _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        Func<Task> act = () => InvokeAsync(CreateCommand());
         await act.Should().ThrowAsync<DomainException>().WithMessage("Username already exists");
     }
 
@@ -109,7 +129,7 @@ public class RegisterUserHandlerTests
     public async Task Handle_WhenEmailNotUniqueInDb_ThrowsDomainException()
     {
         _queryRepoMock.Setup(r => r.IsEmailUnique(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
-        Func<Task> act = () => RegisterUserHandler.Handle(CreateCommand(), _queryRepoMock.Object, _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        Func<Task> act = () => InvokeAsync(CreateCommand());
         await act.Should().ThrowAsync<DomainException>().WithMessage("Email already exists");
     }
 
@@ -119,7 +139,7 @@ public class RegisterUserHandlerTests
     [InlineData("1234567")]
     public async Task Handle_WithPasswordTooShort_ThrowsDomainException(string shortPassword)
     {
-        Func<Task> act = () => RegisterUserHandler.Handle(CreateCommand(password: shortPassword), _queryRepoMock.Object, _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        Func<Task> act = () => InvokeAsync(CreateCommand(password: shortPassword));
         await act.Should().ThrowAsync<DomainException>().WithMessage("Password must be at least 8 characters long");
         _hasherMock.Verify(h => h.HashPassword(It.IsAny<string>()), Times.Never);
     }
@@ -128,7 +148,7 @@ public class RegisterUserHandlerTests
     public async Task Handle_WhenDefaultRoleNotFound_ThrowsDomainException()
     {
         _roleRepoMock.Setup(r => r.GetRoleAsync(RoleConsts.User)).ReturnsAsync((Role?)null);
-        Func<Task> act = () => RegisterUserHandler.Handle(CreateCommand(), _queryRepoMock.Object, _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        Func<Task> act = () => InvokeAsync(CreateCommand());
         await act.Should().ThrowAsync<DomainException>().WithMessage("Default role not found");
     }
 
@@ -136,7 +156,7 @@ public class RegisterUserHandlerTests
     public async Task Handle_WhenRaceCondition_ThrowsDomainException()
     {
         _unitOfWorkMock.Setup(u => u.SaveChangesAsync(_ct)).ThrowsAsync(new CoffeePeek.Shared.Kernel.Exceptions.ConflictException("conflict"));
-        Func<Task> act = () => RegisterUserHandler.Handle(CreateCommand(), _queryRepoMock.Object, _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        Func<Task> act = () => InvokeAsync(CreateCommand());
         await act.Should().ThrowAsync<DomainException>().WithMessage("Email already exists");
     }
 
@@ -145,7 +165,7 @@ public class RegisterUserHandlerTests
     {
         const string email = "fresh@example.com";
         _filter.MightExist(email).Should().BeFalse();
-        await RegisterUserHandler.Handle(CreateCommand(email: email), _queryRepoMock.Object, _roleRepoMock.Object, _hasherMock.Object, _filter, _unitOfWorkMock.Object, _ct);
+        await InvokeAsync(CreateCommand(email: email));
         _filter.MightExist(email).Should().BeTrue();
     }
 }

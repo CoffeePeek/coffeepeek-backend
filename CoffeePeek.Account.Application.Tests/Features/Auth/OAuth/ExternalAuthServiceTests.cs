@@ -39,13 +39,33 @@ public class ExternalAuthServiceTests
     }
 
     [Fact]
-    public async Task GetOrCreate_WhenFoundByEmailNotProvider_ThrowsUnauthorizedException()
+    public async Task GetOrCreate_WhenFoundByConfirmedEmailNotProvider_ThrowsUnauthorizedException()
     {
         var existingUser = DomainUser.Register("user@example.com", "testuser", "hash", Role.Create("User"));
+        existingUser.ConfirmEmail(existingUser.Credentials.EmailConfirmationToken!);
         _queryRepoMock.Setup(r => r.GetByProvider("google", "google_id", _ct)).ReturnsAsync((DomainUser?)null);
         _queryRepoMock.Setup(r => r.GetByEmail("user@example.com", _ct)).ReturnsAsync(existingUser);
         Func<Task> act = () => CreateSut().GetOrCreate("user@example.com", "google", "google_id", _ct);
         await act.Should().ThrowAsync<UnauthorizedException>();
+        _queryRepoMock.Verify(r => r.Add(It.IsAny<DomainUser>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetOrCreate_WhenFoundByUnconfirmedEmail_ClaimsAccountClearsPasswordAndRevokesSessions()
+    {
+        var squatter = DomainUser.Register("user@example.com", "testuser", "squatter_hash", Role.Create("User"));
+        squatter.AddSession("squatter_session", TimeSpan.FromDays(7), "device", "10.0.0.1");
+        _queryRepoMock.Setup(r => r.GetByProvider("google", "google_id", _ct)).ReturnsAsync((DomainUser?)null);
+        _queryRepoMock.Setup(r => r.GetByEmail("user@example.com", _ct)).ReturnsAsync(squatter);
+
+        var claimed = await CreateSut().GetOrCreate("user@example.com", "google", "google_id", _ct);
+
+        claimed.Should().BeSameAs(squatter);
+        claimed.Credentials.EmailConfirmed.Should().BeTrue();
+        claimed.Credentials.HasPasswordAuth.Should().BeFalse();
+        claimed.Credentials.OAuthProvider.Should().Be("google");
+        claimed.Credentials.ProviderId.Should().Be("google_id");
+        claimed.RefreshTokens.Should().OnlyContain(t => !t.IsActive);
         _queryRepoMock.Verify(r => r.Add(It.IsAny<DomainUser>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

@@ -16,11 +16,11 @@ namespace Internal.Generated.WolverineHandlers
 
             System.Diagnostics.Activity.Current?.SetTag("message.handler", "CoffeePeek.Account.Infrastructure.Notifications.ShopPublishedHandler");
             System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Infrastructure.Notifications.ShopPublishedHandler");
-
+            
             // The actual message execution
             var outgoing1 = CoffeePeek.Account.Infrastructure.Notifications.ShopPublishedHandler.Handle(shopPublished);
 
-
+            
             // Outgoing, cascaded message
             await context.EnqueueCascadingAsync(outgoing1).ConfigureAwait(false);
 
@@ -29,6 +29,7 @@ namespace Internal.Generated.WolverineHandlers
     }
 
     // END: ShopPublishedHandler499586259
-
-
+    
+    
 }
+

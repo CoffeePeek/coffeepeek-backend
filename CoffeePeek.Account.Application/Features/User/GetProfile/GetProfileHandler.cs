@@ -20,6 +20,7 @@ public class GetProfileHandler
         var state = await social.GetStateAsync(user.Id, null, ct);
         var result = mapper.Map<UserProfileResponse>(user) with
         {
+            EmailConfirmed = user.Credentials.EmailConfirmed,
             AddedRoastersCount = user.Statistics.AddedRoastersCount,
             FollowersCount = state.FollowersCount
         };

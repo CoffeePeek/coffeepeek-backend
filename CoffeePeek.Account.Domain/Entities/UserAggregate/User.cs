@@ -78,6 +78,9 @@ public class User : AggregateRoot<Guid>, IPublicSlugOwner
             throw new DomainException("Invalid email or username");
         }
         
+        if (DisposableEmailDomains.IsDisposable(email.Value))
+            throw new DomainException("Disposable email addresses are not allowed.");
+
         var userId = Guid.NewGuid();
         var token = Guid.NewGuid().ToString("N");
 
@@ -90,9 +93,7 @@ public class User : AggregateRoot<Guid>, IPublicSlugOwner
         };
 
         user.AssignRole(defaultRole);
-        
-        user.AddDomainEvent(new UserRegisteredInternalEvent(userId, email.Value, userName, token));
-        
+
         return user;
     }
 
@@ -328,6 +329,18 @@ public class User : AggregateRoot<Guid>, IPublicSlugOwner
     public void ResetPassword(string token, string newHash)
     {
         Credentials = Credentials.CompletePasswordReset(token, newHash);
+        RevokeAllSessions();
+    }
+
+    public void ClaimUnconfirmedByExternalProvider(string provider, string providerId)
+    {
+        if (Credentials.EmailConfirmed)
+            throw new DomainException("Confirmed accounts cannot be claimed without explicit linking.");
+
+        Credentials = Credentials.ClaimUnconfirmedExternal(provider, providerId);
+        About = null;
+        PhotoMetadata = null;
+        PhotoMetadataId = null;
         RevokeAllSessions();
     }
 }

@@ -31,24 +31,56 @@ public class UserTests
     }
 
     [Fact]
-    public void Register_ShouldRaiseDomainEvent()
+    public void Register_ShouldNotAutoRaiseEmailDomainEvent()
     {
-        // Arrange
-        const string email = "test@example.com";
-        const string username = "testuser";
-        const string passwordHash = "hashed_password";
+        var user = User.Register("test@example.com", "testuser", "hashed_password", Role.Create("User"));
 
-        // Act
-        var user = User.Register(email, username, passwordHash, Role.Create("User"));
+        user.GetDomainEvents().Should().BeEmpty();
+        user.Credentials.EmailConfirmed.Should().BeFalse();
+        user.Credentials.EmailConfirmationToken.Should().NotBeNullOrEmpty();
+    }
 
-        // Assert
-        var domainEvents = user.GetDomainEvents();
-        domainEvents.Should().ContainSingle();
-        domainEvents.First().Should().BeOfType<UserRegisteredInternalEvent>();
-        
-        var registeredEvent = (UserRegisteredInternalEvent)domainEvents.First();
-        registeredEvent.UserId.Should().Be(user.Id);
-        registeredEvent.Email.Should().Be(email);
+    [Theory]
+    [InlineData("bot@mailinator.com")]
+    [InlineData("bot@10minutemail.com")]
+    [InlineData("bot@yopmail.com")]
+    public void Register_WithDisposableEmail_ShouldThrowDomainException(string email)
+    {
+        Action act = () => User.Register(email, "testuser", "hash", Role.Create("User"));
+
+        act.Should().Throw<DomainException>().WithMessage("Disposable email addresses are not allowed.");
+    }
+
+    [Fact]
+    public void ResetPassword_ShouldConfirmEmailAndRevokeSessions()
+    {
+        var user = User.Register("test@example.com", "testuser", "old_hash", Role.Create("User"));
+        user.AddSession("refresh1", TimeSpan.FromHours(1), "device", "127.0.0.1");
+        user.BeginPasswordReset();
+
+        user.ResetPassword(user.Credentials.PasswordResetToken!, "new_hash");
+
+        user.Credentials.EmailConfirmed.Should().BeTrue();
+        user.Credentials.EmailConfirmationToken.Should().BeNull();
+        user.Credentials.PasswordHash.Should().Be("new_hash");
+        user.RefreshTokens.Should().OnlyContain(t => !t.IsActive);
+    }
+
+    [Fact]
+    public void ClaimUnconfirmedByExternalProvider_ShouldLinkConfirmClearPasswordAndRevokeSessions()
+    {
+        var user = User.Register("test@example.com", "testuser", "old_hash", Role.Create("User"));
+        user.UpdateAbout("squatter bio");
+        user.AddSession("squatter_refresh", TimeSpan.FromHours(1), "device", "127.0.0.1");
+
+        user.ClaimUnconfirmedByExternalProvider("google", "google-sub-1");
+
+        user.Credentials.EmailConfirmed.Should().BeTrue();
+        user.Credentials.HasPasswordAuth.Should().BeFalse();
+        user.Credentials.OAuthProvider.Should().Be("google");
+        user.Credentials.ProviderId.Should().Be("google-sub-1");
+        user.About.Should().BeNull();
+        user.RefreshTokens.Should().OnlyContain(t => !t.IsActive);
     }
 
     [Theory]
