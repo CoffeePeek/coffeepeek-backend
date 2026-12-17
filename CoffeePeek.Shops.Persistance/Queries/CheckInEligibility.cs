@@ -14,6 +14,14 @@ public static class CheckInEligibility
     public static IQueryable<CheckIn> Public(ShopsDbContext db) => db.CheckIns.AsQueryable().Where(CurrentPublic)
         .Where(c => c.Kind == CheckInKind.Home || db.Shops.Any(s => s.Id == c.ShopId && !s.IsHidden));
 
+    // Current public progress only; this does not award or persist a rank.
+    public static IQueryable<Guid> DistinctPublishedShopIds(ShopsDbContext db, Guid authorId) =>
+        Public(db)
+            .Where(c => c.UserId == authorId && c.Kind == CheckInKind.Shop && c.ShopId.HasValue
+                && c.FirstPublishedAtUtc != null)
+            .Select(c => c.ShopId!.Value)
+            .Distinct();
+
     // NOT EXISTS selects the deterministic latest eligible score without client grouping or N+1 queries.
     public static IQueryable<CheckIn> LatestRatings(ShopsDbContext db)
     {
