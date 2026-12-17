@@ -270,6 +270,9 @@ namespace CoffeeShop.Moderation.Persistence.Migrations
                     b.Property<int?>("CoffeeFocus")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("CoffeeWave")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -319,7 +322,10 @@ namespace CoffeeShop.Moderation.Persistence.Migrations
 
                     b.HasIndex("ModerationStatus", "CreatedAtUtc");
 
-                    b.ToTable("ModerationShops");
+                    b.ToTable("ModerationShops", t =>
+                        {
+                            t.HasCheckConstraint("CK_ModerationShops_CoffeeWave_Range", "\"CoffeeWave\" IS NULL OR \"CoffeeWave\" BETWEEN 1 AND 4");
+                        });
                 });
 
             modelBuilder.Entity("CoffeePeek.Moderation.Domain.Aggregates.ModerationShopBrewMethod", b =>

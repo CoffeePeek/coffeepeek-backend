@@ -184,4 +184,13 @@ public class CreateShopFromModerationServiceTests
         added.Location.Address.Should().Be("Nemiga 5");
         _bus.Verify(b => b.PublishAsync(It.IsAny<CoffeePeek.Contract.Events.Shops.ShopPublished>()), Times.Never);
     }
+    [Theory]
+    [InlineData(null)] [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)]
+    public async Task Approval_PreservesModeratorWave(int? wave)
+    {
+        var dto = CreateMinimalShopDto(); dto.CoffeeWave = wave;
+        await CreateSut().CreateShopFromApprovedEventAsync(dto, null, Guid.NewGuid(), _ct);
+        _shopRepoMock.Verify(r => r.Add(It.Is<CoffeeShop>(s => s.CoffeeWave == wave)), Times.Once);
+    }
+
 }

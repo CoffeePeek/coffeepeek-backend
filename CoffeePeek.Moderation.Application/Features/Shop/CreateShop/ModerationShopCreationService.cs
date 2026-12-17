@@ -23,6 +23,8 @@ public class ModerationShopCreationService(IModerationShopRepository shopReposit
 
         shop.SetLocation(new ModerationLocation(command.Address));
 
+        shop.SetCoffeeWave(command.CoffeeWave);
+
         if (command.PriceRange != null)
         {
             shop.AddPriceRange((DomainPriceRange)command.PriceRange.Value);

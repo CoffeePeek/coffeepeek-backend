@@ -18,4 +18,6 @@ public record UpdateAdminCoffeeShopCommand(
     bool? IsNew = null)
 {
     public long? ExpectedRevision { get; init; }
+    public int? CoffeeWave { get; init; }
+    public bool CoffeeWaveSpecified { get; init; }
 }

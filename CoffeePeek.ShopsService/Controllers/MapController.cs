@@ -47,14 +47,15 @@ public class MapController(IMessageBus bus, PublicDiscoveryService discovery) : 
         [FromQuery] [Range(-90, 90)] decimal maxLat,
         [FromQuery] [Range(-180, 180)] decimal maxLon,
         [FromQuery] [Range(0, 22)] int? zoom = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        [FromQuery] [Range(1, 4)] int? coffeeWave = null)
     {
         if (minLat > maxLat || minLon > maxLon)
         {
             return BadRequest(Response<GetShopsInBoundsResponse>.Error("Invalid bounds: min values must be less than or equal to max values"));
         }
 
-        var query = new GetShopsInBoundsQuery(minLat, minLon, maxLat, maxLon, zoom);
+        var query = new GetShopsInBoundsQuery(minLat, minLon, maxLat, maxLon, zoom) { CoffeeWave = coffeeWave };
         
         var response = await bus.InvokeAsync<Response<GetShopsInBoundsResponse>>(query, ct);
         if (response is not { IsSuccess: true, Data: not null }) return BadRequest(CoffeePeek.Shared.Kernel.Response.Response.Error(400, response.Message));

@@ -2261,6 +2261,9 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("CoffeeWave")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2353,6 +2356,8 @@ namespace CoffeePeek.Shops.Persistance.Migrations
 
                     b.ToTable("Shops", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Shops_CoffeeWave_Range", "\"CoffeeWave\" IS NULL OR \"CoffeeWave\" BETWEEN 1 AND 4");
+
                             t.HasCheckConstraint("CK_Shops_DataCompletenessScore_Range", "\"DataCompletenessScore\" BETWEEN 0 AND 100");
 
                             t.HasCheckConstraint("CK_Shops_PublicSlug", "(\"Slug\" IS NULL AND \"SlugRevision\" = 0) OR (\"Slug\" IS NOT NULL AND \"Slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(\"Slug\") BETWEEN 1 AND 100 AND \"SlugRevision\" > 0)");

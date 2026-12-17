@@ -8,6 +8,8 @@ namespace CoffeePeek.Contract.Dtos.Discovery;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class ShopFilters
 {
+    [Range(1, 4)]
+    public int? CoffeeWave { get; set; }
     [StringLength(100, MinimumLength = 1)]
     [RegularExpression(@"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
     public string? City { get; set; }
