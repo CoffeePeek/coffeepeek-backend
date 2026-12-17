@@ -33,7 +33,7 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var moderationDecisionChanged = (CoffeePeek.Contract.Events.Moderation.ModerationDecisionChanged)context.Envelope.Message;
 
-
+            
             // Enroll the DbContext & IMessagingContext in the outgoing Wolverine outbox transaction
             var efCoreEnvelopeTransaction = new Wolverine.EntityFrameworkCore.Internals.EfCoreEnvelopeTransaction(accountDbContext, context, _domainEventScraperIEnumerable);
             await context.EnlistInOutboxAsync(efCoreEnvelopeTransaction).ConfigureAwait(false);
@@ -48,11 +48,11 @@ namespace Internal.Generated.WolverineHandlers
                 System.Diagnostics.Activity.Current?.SetTag("message.handler", "CoffeePeek.Account.Infrastructure.Notifications.ModerationDecisionChangedHandler");
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Infrastructure.Notifications.ModerationDecisionChangedHandler");
                 var moderationDecisionChangedHandler = new CoffeePeek.Account.Infrastructure.Notifications.ModerationDecisionChangedHandler(pushNotificationStore, _timeProvider);
-
+                
                 // The actual message execution
                 await moderationDecisionChangedHandler.Handle(moderationDecisionChanged, cancellation).ConfigureAwait(false);
 
-
+                
                 // Added by EF Core Transaction Middleware
                 var result_of_SaveChangesAsync = await accountDbContext.SaveChangesAsync(cancellation).ConfigureAwait(false);
 
@@ -71,6 +71,7 @@ namespace Internal.Generated.WolverineHandlers
     }
 
     // END: ModerationDecisionChangedHandler168334208
-
-
+    
+    
 }
+

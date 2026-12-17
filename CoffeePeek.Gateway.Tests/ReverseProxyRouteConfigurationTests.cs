@@ -359,6 +359,23 @@ public class ReverseProxyRouteConfigurationTests
         routeIds.IndexOf(routeId).Should().BeLessThan(usersCatchAllIndex);
     }
 
+    [Theory]
+    [InlineData("account-Users-register-route", "/api/Users")]
+    [InlineData("account-Users-register-native-route", "/api/Users/native")]
+    public void UserRegistrationRoutes_UseDedicatedRegistrationRateLimitAheadOfUsersCatchAll(string routeId, string path)
+    {
+        using var document = LoadGatewayAppsettings();
+        var routes = document.RootElement.GetProperty("ReverseProxy").GetProperty("Routes");
+        var route = routes.GetProperty(routeId);
+        route.GetProperty("ClusterId").GetString().Should().Be("account-cluster");
+        route.GetProperty("RateLimiterPolicy").GetString().Should().Be("account-registration");
+        route.GetProperty("Match").GetProperty("Path").GetString().Should().Be(path);
+        route.GetProperty("Match").GetProperty("Methods").EnumerateArray().Select(x => x.GetString()).Should().Equal("POST");
+
+        var routeIds = routes.EnumerateObject().Select(r => r.Name).ToList();
+        routeIds.IndexOf(routeId).Should().BeLessThan(routeIds.IndexOf("account-Users-route"));
+    }
+
     [Fact]
     public void EmailExistenceRoute_KeepsAuthRateLimitAheadOfGenericPublicProfileRoute()
     {

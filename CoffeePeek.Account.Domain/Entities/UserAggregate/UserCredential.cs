@@ -101,6 +101,27 @@ public partial record UserCredential
         return this with
         {
             PasswordHash = newHash,
+            EmailConfirmed = true,
+            EmailConfirmationToken = null,
+            EmailConfirmationExpiresAt = null,
+            PasswordResetToken = null,
+            PasswordResetExpiresAt = null
+        };
+    }
+
+    public UserCredential ClaimUnconfirmedExternal(string provider, string providerId)
+    {
+        if (EmailConfirmed)
+            throw new DomainException("Email already confirmed.");
+
+        return this with
+        {
+            PasswordHash = string.Empty,
+            OAuthProvider = provider,
+            ProviderId = providerId,
+            EmailConfirmed = true,
+            EmailConfirmationToken = null,
+            EmailConfirmationExpiresAt = null,
             PasswordResetToken = null,
             PasswordResetExpiresAt = null
         };

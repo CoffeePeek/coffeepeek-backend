@@ -2,6 +2,7 @@
 #pragma warning disable
 using CoffeePeek.Account.Application.Common;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using System.Collections.Generic;
 
 namespace Internal.Generated.WolverineHandlers
@@ -12,12 +13,14 @@ namespace Internal.Generated.WolverineHandlers
     {
         private readonly CoffeePeek.Account.Application.Common.EmailExistenceFilter _emailExistenceFilter;
         private readonly Microsoft.Extensions.DependencyInjection.IServiceScopeFactory _serviceScopeFactory;
+        private readonly Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Auth.Options.JWTOptions> _optionsOfJwtOptions;
         private readonly System.Collections.Generic.IEnumerable<Wolverine.EntityFrameworkCore.IDomainEventScraper> _domainEventScraperIEnumerable;
 
-        public RegisterUserCommandHandler748332044(CoffeePeek.Account.Application.Common.EmailExistenceFilter emailExistenceFilter, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory serviceScopeFactory, System.Collections.Generic.IEnumerable<Wolverine.EntityFrameworkCore.IDomainEventScraper> domainEventScraperIEnumerable)
+        public RegisterUserCommandHandler748332044(CoffeePeek.Account.Application.Common.EmailExistenceFilter emailExistenceFilter, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory serviceScopeFactory, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Auth.Options.JWTOptions> optionsOfJwtOptions, System.Collections.Generic.IEnumerable<Wolverine.EntityFrameworkCore.IDomainEventScraper> domainEventScraperIEnumerable)
         {
             _emailExistenceFilter = emailExistenceFilter;
             _serviceScopeFactory = serviceScopeFactory;
+            _optionsOfJwtOptions = optionsOfJwtOptions;
             _domainEventScraperIEnumerable = domainEventScraperIEnumerable;
         }
 
@@ -30,6 +33,7 @@ namespace Internal.Generated.WolverineHandlers
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var accountDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Account.Persistence.Configuration.AccountDbContext>(serviceScope.ServiceProvider);
             var unitOfWorkOfAccountDbContext = new CoffeePeek.Shared.Persistence.Data.UnitOfWork<CoffeePeek.Account.Persistence.Configuration.AccountDbContext>(accountDbContext);
+            var jwtTokenService = new CoffeePeek.Account.Infrastructure.Identity.JWTTokenService(_optionsOfJwtOptions);
             var passwordHasherService = new CoffeePeek.Account.Infrastructure.Identity.PasswordHasherService();
             var roleRepository = new CoffeePeek.Account.Persistence.Repositories.RoleRepository(accountDbContext);
             var queryUserRepository = new CoffeePeek.Account.Persistence.Repositories.QueryUserRepository(accountDbContext);
@@ -52,15 +56,11 @@ namespace Internal.Generated.WolverineHandlers
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserHandler");
                 
                 // The actual message execution
-                (var outgoing1, var outgoing2) = await CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserHandler.Handle(registerUserCommand, queryUserRepository, roleRepository, passwordHasherService, _emailExistenceFilter, unitOfWorkOfAccountDbContext, cancellation).ConfigureAwait(false);
+                var outgoing1 = await CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserHandler.Handle(registerUserCommand, queryUserRepository, roleRepository, passwordHasherService, jwtTokenService, _optionsOfJwtOptions, _emailExistenceFilter, unitOfWorkOfAccountDbContext, cancellation).ConfigureAwait(false);
 
                 
                 // Outgoing, cascaded message
                 await context.EnqueueCascadingAsync(outgoing1).ConfigureAwait(false);
-
-                
-                // Outgoing, cascaded message
-                await context.EnqueueCascadingAsync(outgoing2).ConfigureAwait(false);
 
                 
                 // Added by EF Core Transaction Middleware

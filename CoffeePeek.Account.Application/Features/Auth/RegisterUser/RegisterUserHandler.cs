@@ -1,21 +1,27 @@
 using CoffeePeek.Account.Application.Common;
+using CoffeePeek.Account.Application.Common.Interfaces;
+using CoffeePeek.Account.Application.Features.Auth.Login;
 using CoffeePeek.Account.Domain.Entities.RoleAggregate;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Domain.Services;
 using CoffeePeek.Shared.Auth.Constants;
+using CoffeePeek.Shared.Auth.Options;
 using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shared.Kernel.Response;
+using Microsoft.Extensions.Options;
 
 namespace CoffeePeek.Account.Application.Features.Auth.RegisterUser;
 
 public static class RegisterUserHandler
 {
-    public static async Task<(CreateEntityResponse, UserRegisteredInternalEvent)> Handle(
+    public static async Task<Response<LoginResponse>> Handle(
         RegisterUserCommand request,
         IQueryUserRepository userRepository,
         IRoleRepository roleRepository,
         IPasswordHasherService passwordHasher,
+        IJWTTokenService jwtTokenService,
+        IOptions<JWTOptions> jwtOptions,
         EmailExistenceFilter emailExistenceFilter,
         IUnitOfWork unitOfWork,
         CancellationToken ct)
@@ -41,6 +47,16 @@ public static class RegisterUserHandler
 
         if (request.AnalyticsEnabled is { } analyticsEnabled)
             user.SetAnalyticsEnabled(analyticsEnabled, DateTime.UtcNow);
+
+        var accessToken = jwtTokenService.GenerateAccessToken(user);
+        var refreshToken = jwtTokenService.GenerateRefreshToken();
+        var session = user.AddSession(
+            refreshToken,
+            ttl: TimeSpan.FromDays(jwtOptions.Value.RefreshTokenLifetimeDays),
+            request.DeviceName,
+            request.IpAddress,
+            absoluteLifetime: TimeSpan.FromDays(jwtOptions.Value.RefreshTokenAbsoluteLifetimeDays));
+
         userRepository.Add(user, ct);
         emailExistenceFilter.Add(request.Email);
 
@@ -54,12 +70,10 @@ public static class RegisterUserHandler
             throw new DomainException("Email already exists");
         }
 
-        var registeredEvent = new UserRegisteredInternalEvent(
-            user.Id,
-            user.Credentials.Email.Value,
-            user.Username.Value,
-            user.Credentials.EmailConfirmationToken!);
-
-        return (CreateEntityResponse.Success(), registeredEvent);
+        return Response<LoginResponse>.Success(new LoginResponse(
+            accessToken,
+            refreshToken,
+            DateTime.UtcNow.AddMinutes(jwtOptions.Value.AccessTokenLifetimeMinutes),
+            session.ExpiryDate));
     }
 }
