@@ -16,13 +16,13 @@ public class ExternalAuthService(
     private const int MaxUsernameLength = 30;
     private const int UniqueUsernameAttempts = 5;
 
-    public async Task<User> GetOrCreate(string email, string provider, string providerId,
+    public async Task<(User Account, bool AccountCreated)> GetOrCreate(string email, string provider, string providerId,
         CancellationToken ct)
     {
         // H-7/H-8: find by (provider + providerId) first — exact match
         var userByProvider = await userRepository.GetByProvider(provider, providerId, ct);
         if (userByProvider is not null)
-            return userByProvider;
+            return (userByProvider, false);
 
         // H-9: email belongs to an existing account that was NOT created via this provider.
         // Silently linking would allow account takeover — require explicit account-linking flow instead.
@@ -40,7 +40,7 @@ public class ExternalAuthService(
 
         newUser.AssignRole(role);
         userRepository.Add(newUser, ct);
-        return newUser;
+        return (newUser, true);
     }
 
     private async Task<User> CreateWithUniqueUsername(

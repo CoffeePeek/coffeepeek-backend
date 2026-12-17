@@ -9,6 +9,7 @@ using CoffeePeek.Account.Domain.Services;
 using CoffeePeek.Shared.Auth.Options;
 using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Response;
+using CoffeePeek.Shared.Kernel.Exceptions;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -33,7 +34,7 @@ public sealed class AppleLoginHandlerTests
         challenges.Setup(x => x.ConsumeAsync(challengeId, "nonce", It.IsAny<CancellationToken>())).ReturnsAsync(true);
         apple.Setup(x => x.ValidateIdTokenAsync("token", "nonce", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AppleIdentity("apple-subject", "relay@privaterelay.appleid.com", true));
-        external.Setup(x => x.GetOrCreate("relay@privaterelay.appleid.com", "AppleProvider", "apple-subject", It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        external.Setup(x => x.GetOrCreate("relay@privaterelay.appleid.com", "AppleProvider", "apple-subject", It.IsAny<CancellationToken>())).ReturnsAsync((user, true));
         tokens.Setup(x => x.GenerateAccessToken(user)).Returns("access");
         tokens.Setup(x => x.GenerateRefreshToken()).Returns("refresh");
     }
@@ -60,6 +61,7 @@ public sealed class AppleLoginHandlerTests
         var response = await Handle();
         response.IsSuccess.Should().BeTrue();
         response.Data!.RefreshToken.Should().Be("refresh");
+        response.Data.AccountCreated.Should().BeTrue();
         user.RefreshTokens.Should().ContainSingle(x => x.IsActive && x.DeviceName == "iPhone");
         uow.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -69,8 +71,24 @@ public sealed class AppleLoginHandlerTests
     {
         apple.Setup(x => x.ValidateIdTokenAsync("token", "nonce", It.IsAny<CancellationToken>())).ReturnsAsync(new AppleIdentity("apple-subject", null, false));
         users.Setup(x => x.GetByProvider("AppleProvider", "apple-subject", It.IsAny<CancellationToken>())).ReturnsAsync(user);
-        (await Handle()).IsSuccess.Should().BeTrue();
+        var response = await Handle();
+        response.IsSuccess.Should().BeTrue();
+        response.Data!.AccountCreated.Should().BeFalse();
         external.Verify(x => x.GetOrCreate(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ConcurrentAccountCreationReportsAnExistingAccount()
+    {
+        users.SetupSequence(x => x.GetByProvider("AppleProvider", "apple-subject", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DomainUser?)null).ReturnsAsync(user);
+        uow.SetupSequence(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ConflictException("concurrent account")).ReturnsAsync(1);
+
+        var response = await Handle();
+
+        response.IsSuccess.Should().BeTrue();
+        response.Data!.AccountCreated.Should().BeFalse();
     }
 
     [Fact]
