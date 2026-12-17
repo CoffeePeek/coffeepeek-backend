@@ -34,4 +34,5 @@ public sealed class CheckInPhoto : Entity<Guid>
     }
 
     internal void AttachTo(Guid checkInId) => CanonicalCheckInId = checkInId;
+    internal void MoveTo(int sortIndex) => SortIndex = sortIndex;
 }

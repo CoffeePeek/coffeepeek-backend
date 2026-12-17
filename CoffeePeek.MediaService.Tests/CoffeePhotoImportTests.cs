@@ -1,6 +1,7 @@
 using CoffeePeek.MediaService.Controllers;
 using CoffeePeek.MediaService.Data;
 using CoffeePeek.MediaService.Services;
+using CoffeePeek.MediaService.Services.CoffeeCutouts;
 using CoffeePeek.Shared.Kernel.Options;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +28,8 @@ public class CoffeePhotoImportTests
             .Returns(async (string _, string _, Stream stream, long _, CoffeePeek.MediaService.Configuration.BucketType _, CancellationToken ct) =>
             { using var copy = new MemoryStream(); await stream.CopyToAsync(copy, ct); saved = copy.ToArray(); });
         storage.Setup(s => s.MarkAsPermanent(key, CoffeePeek.MediaService.Configuration.BucketType.Shop, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        var controller = new InternalCoffeePhotosController(storage.Object, db, Options.Create(new CoffeeImportAuthOptions { Token = token }))
+        var cutouts = new Mock<ICoffeeCutoutQueue>();
+        var controller = new InternalCoffeePhotosController(storage.Object, db, Options.Create(new CoffeeImportAuthOptions { Token = token }), cutouts.Object)
         { ControllerContext = new() { HttpContext = new DefaultHttpContext() } };
         controller.Request.Headers[CoffeeImportAuthOptions.Header] = token;
         async Task<CoffeePeek.Contract.Dtos.Coffee.StoredCoffeePhotoDto> Upload()
@@ -43,6 +45,7 @@ public class CoffeePhotoImportTests
         Assert.Equal(PhotoStatus.Confirmed, row.Status);
         Assert.Equal(OwnerType.Coffee, row.OwnerType);
         Assert.Equal(key, row.StorageKey);
+        cutouts.Verify(q => q.EnqueueAsync(first.Id, key, 0, It.IsAny<CancellationToken>()), Times.Exactly(2));
         storage.Verify(s => s.Put(key, "image/png", It.IsAny<Stream>(), bytes.Length, CoffeePeek.MediaService.Configuration.BucketType.Shop, It.IsAny<CancellationToken>()), Times.Once);
         storage.Verify(s => s.MarkAsPermanent(key, CoffeePeek.MediaService.Configuration.BucketType.Shop, It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
@@ -53,7 +56,7 @@ public class CoffeePhotoImportTests
         using var db = new MediaDbContext(new DbContextOptionsBuilder<MediaDbContext>().UseNpgsql("Host=localhost;Database=unused").Options);
         var storage = new Mock<IStorageService>(MockBehavior.Strict);
         var token = new string('a', 32);
-        var controller = new InternalCoffeePhotosController(storage.Object, db, Options.Create(new CoffeeImportAuthOptions { Token = token }))
+        var controller = new InternalCoffeePhotosController(storage.Object, db, Options.Create(new CoffeeImportAuthOptions { Token = token }), Mock.Of<ICoffeeCutoutQueue>())
         { ControllerContext = new() { HttpContext = new DefaultHttpContext() } };
         using var content = new MemoryStream("<svg onload='alert(1)'/>"u8.ToArray());
         var file = new FormFile(content, 0, content.Length, "file", "coffee.svg")

@@ -33,6 +33,9 @@ public class ShopChangeRequestsController(
         [FromServices] IShopShelfPreflight preflight,
         CancellationToken ct)
     {
+        if (request.Section == ShopChangeSection.OwnerEditorial || request.Payload.OwnerEditorial is not null)
+            return BadRequest(Envelope.Error(400, "Submit editorial proposals through the owner endpoint."));
+
         var shopTask = WriteStageTrace.MeasureAsync("shop_change", "shop_lookup",
             () => discovery.ResolveIdAsync("shops", request.Shop, ct));
         var payloadTask = WriteStageTrace.MeasureAsync("shop_change", "payload_lookup",
@@ -94,29 +97,36 @@ public class ShopChangeRequestsController(
     [HttpGet]
     [Authorize(Policy = RoleConsts.Moderator)]
     [ProducesResponseType<Response<ShopChangeRequestPageDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll([FromQuery] GetShopChangeRequestsQuery query, CancellationToken ct)
+    public async Task<IActionResult> GetAll([FromQuery] GetShopChangeRequestsQuery query,
+        CancellationToken ct, [FromQuery] bool includeShopSlug = false)
     {
         var response = WithPhotoUrls(await bus.InvokeAsync<Response<ShopChangeRequestPageDto>>(query, ct));
         AddPagingHeaders(response.Data);
+        if (includeShopSlug && response is { IsSuccess: true, Data: { } page })
+            return Ok(Response<ShopChangeRequestPageDto>.Success(page with
+            {
+                Items = await discovery.WithShopSlugsAsync(page.Items, ct)
+            }, response.Message));
         return Ok(response);
     }
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<Response<ShopChangeRequestDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct,
+        [FromQuery] bool includeShopSlug = false)
     {
-        var actorId = userContext.GetUserIdOrThrow();
-        var canModerate = userContext.HasAnyRole(RoleConsts.Moderator, RoleConsts.Admin);
         var response = WithPhotoUrls(await bus.InvokeAsync<Response<ShopChangeRequestDto>>(
-            new GetShopChangeRequestQuery(id, actorId, canModerate), ct));
+            new GetShopChangeRequestQuery(
+                id,
+                userContext.GetUserIdOrThrow(),
+                userContext.HasAnyRole(RoleConsts.Moderator, RoleConsts.Admin)), ct));
         if (response is not { IsSuccess: true, Data: not null }) return NotFound(response);
-        if (!canModerate)
+        if (!userContext.HasAnyRole(RoleConsts.Moderator, RoleConsts.Admin))
             return Ok(Response<PublicShopChangeRequestDto>.Success((await discovery.ChangesAsync([response.Data], ct))[0]));
-
-        if (response.Data.SubmittedByUserId != actorId) return Ok(response);
-        var enriched = await discovery.TryEnrichOwnModeratorChangeAsync(response.Data, ct);
-        return Ok(Response<ShopChangeRequestDto>.Success(enriched, response.Message));
+        if (!includeShopSlug) return Ok(response);
+        var enriched = await discovery.WithShopSlugsAsync([response.Data], ct);
+        return Ok(Response<ShopChangeRequestDto>.Success(enriched[0], response.Message));
     }
 
     [HttpPut("{id:guid}")]
@@ -135,6 +145,30 @@ public class ShopChangeRequestsController(
             : StatusCode(response.StatusCode ?? StatusCodes.Status400BadRequest, response);
     }
 
+    // A separate route prevents older servers from silently approving the uncorrected proposal.
+    [HttpPut("{id:guid}/approve-menu")]
+    [Authorize(Policy = RoleConsts.Moderator)]
+    [ProducesResponseType<Response>(StatusCodes.Status200OK)]
+    [ProducesResponseType<Response>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<Response>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ApproveMenu(
+        Guid id,
+        [FromBody] ApproveMenuCorrection correction,
+        [FromServices] IMenuDrinkCatalog drinks,
+        CancellationToken ct)
+    {
+        if (correction.Prices is not { Length: > 0 } || string.IsNullOrWhiteSpace(correction.MenuReviewToken))
+            return BadRequest(Envelope.Error(400, "A menu review token and changed prices are required."));
+
+        var command = new DecideShopChangeRequestCommand(id, ModerationStatus.Approved, null, userContext.GetUserIdOrThrow())
+        {
+            MenuCorrection = correction,
+            ActiveDrinks = await drinks.GetActiveAsync(ct)
+        };
+        var response = await bus.InvokeAsync<Response>(command, ct);
+        return response.IsSuccess ? Ok(response) : StatusCode(response.StatusCode ?? StatusCodes.Status400BadRequest, response);
+    }
+
     [HttpPut("{id:guid}/status")]
     [ProducesResponseType<Response>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<Response>(StatusCodes.Status409Conflict)]
@@ -143,11 +177,33 @@ public class ShopChangeRequestsController(
     public async Task<IActionResult> Decide(
         Guid id,
         [FromBody] DecideShopChangeRequestBody body,
+        [FromServices] IOwnerEditorialShopPreflight editorialPreflight,
         CancellationToken ct)
     {
+        var moderatorId = userContext.GetUserIdOrThrow();
+        if (body.Status == ModerationStatus.Approved)
+        {
+            var current = await bus.InvokeAsync<Response<ShopChangeRequestDto>>(
+                new GetShopChangeRequestQuery(id, moderatorId, true), ct);
+            if (current.Data is { Section: ShopChangeSection.OwnerEditorial, Status: ModerationStatus.Pending } proposal)
+            {
+                if (proposal.SubmittedByUserId == moderatorId)
+                    return StatusCode(403, Envelope.Error(403, "Editorial approval requires a different reviewer."));
+                if (proposal.Payload.OwnerEditorial is not { } change)
+                    return BadRequest(Envelope.Error(400, "Editorial payload is missing."));
+                var status = await editorialPreflight.ValidateAsync(proposal.ShopId, proposal.SubmittedByUserId, change, ct);
+                if (status != 204)
+                    return status switch
+                    {
+                        400 or 404 or 409 => Conflict(Envelope.Error(409,
+                            "The editorial proposal is no longer applicable. Reject it and request a fresh proposal.")),
+                        _ => StatusCode(503, Envelope.Error(503, "The editorial proposal could not be verified. Try again."))
+                    };
+            }
+        }
         var response = await bus.InvokeAsync<Response>(
             new DecideShopChangeRequestCommand(
-                id, body.Status, body.Comment, userContext.GetUserIdOrThrow()), ct);
+                id, body.Status, body.Comment, moderatorId), ct);
         if (response.IsSuccess && response.StatusCode == StatusCodes.Status202Accepted)
             return Accepted(response);
         return response.IsSuccess

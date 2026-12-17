@@ -25,7 +25,9 @@ public class CrossModuleWriteTests
                          ns.StartsWith("CoffeePeek.Shops.Persistance.Menu.", StringComparison.Ordinal) ||
                          ns.StartsWith("CoffeePeek.Shops.Persistance.CoffeeCatalog", StringComparison.Ordinal) ||
                          ns.StartsWith("CoffeePeek.Shops.Persistance.Discovery", StringComparison.Ordinal) ||
+                         ns.StartsWith("CoffeePeek.Shops.Persistance.EditorialCollections", StringComparison.Ordinal) ||
                          ns.StartsWith("CoffeePeek.Shops.Persistance.Shelf", StringComparison.Ordinal) ||
+                         ns.StartsWith("CoffeePeek.Shops.Persistance.Loyalty", StringComparison.Ordinal) ||
                          ns.StartsWith("CoffeePeek.Shops.Persistance.PublicAddresses", StringComparison.Ordinal))))
             .Where(call => IsCrossModuleWrite(call.Caller, call.Callee))
             .Select(call => $"{CallerName(call.Caller)} -> " +
@@ -110,8 +112,11 @@ public class CrossModuleWriteTests
         if (name.Contains(".CheckInAggregate.", StringComparison.Ordinal) ||
             name.Contains(".ReviewAggregate.", StringComparison.Ordinal))
             return "Community";
-        if (name.Contains(".DiscoveryAggregate.", StringComparison.Ordinal))
+        if (name.Contains(".DiscoveryAggregate.", StringComparison.Ordinal) ||
+            name.Contains(".EditorialCollectionAggregate.", StringComparison.Ordinal))
             return "Discovery";
+        if (name.Contains(".LoyaltyAggregate.", StringComparison.Ordinal))
+            return "Loyalty";
         if (name.Contains(".ShelfAggregate.", StringComparison.Ordinal))
             return "Shelf";
         if (name == "CoffeePeek.Shops.Domain.Entities.ShopPhoto")
@@ -126,6 +131,8 @@ public class CrossModuleWriteTests
     private static string CallerOwner(Type type)
     {
         var name = type.FullName ?? string.Empty;
+        if (name.Contains(".Features.Loyalty.", StringComparison.Ordinal) || name.Contains(".Persistance.Loyalty.", StringComparison.Ordinal))
+            return "Loyalty";
         if (name.Contains(".Features.Admin.Menu.", StringComparison.Ordinal) ||
             name.Contains(".Features.Menu.", StringComparison.Ordinal) ||
             name.Contains(".Features.Catalogs.Drinks.", StringComparison.Ordinal) ||
@@ -156,6 +163,8 @@ public class CrossModuleWriteTests
             name.Contains(".Persistance.Repositories.RoasterRepository", StringComparison.Ordinal))
             return "CoffeeCatalog";
         if (name.Contains(".Features.Discovery.", StringComparison.Ordinal) ||
+            name.Contains(".Features.EditorialCollections.", StringComparison.Ordinal) ||
+            name.Contains(".Persistance.EditorialCollections.", StringComparison.Ordinal) ||
             name.Contains(".Persistance.Discovery.", StringComparison.Ordinal))
             return "Discovery";
         if (name.Contains(".Features.Shelf.", StringComparison.Ordinal) ||

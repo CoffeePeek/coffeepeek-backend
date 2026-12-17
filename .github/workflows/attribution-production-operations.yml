@@ -1,0 +1,112 @@
+name: Attribution production operations
+on:
+  push:
+    branches: [codex/attribution-production-rollout]
+    paths:
+      - .github/workflows/attribution-production-operations.yml
+      - deploy/scripts/attribution_production.py
+      - deploy/scripts/persist_image_tag.py
+      - deploy/attribution/rollout.json
+      - dev/attribution/**
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [preflight, status, enable, disable]
+        default: preflight
+      expected_revision:
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: coffeepeek-attribution-production-operations
+  cancel-in-progress: false
+jobs:
+  operate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      SSH_OPTIONS: -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verify bounded configuration and rollback tests
+        run: python3 -m unittest discover -s dev/attribution -p 'test_*.py' -v
+      - name: Read reviewed operation
+        id: plan
+        env:
+          INPUT_OPERATION: ${{ inputs.operation }}
+          INPUT_REVISION: ${{ inputs.expected_revision }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          with open("deploy/attribution/rollout.json", encoding="utf-8-sig") as source:
+              plan = json.load(source)
+          operation = os.environ.get("INPUT_OPERATION") or plan["operation"]
+          revision = os.environ.get("INPUT_REVISION") or plan["expected_revision"]
+          if operation not in ("preflight", "status", "enable", "disable") or not re.fullmatch("[0-9a-f]{40}", revision):
+              raise SystemExit("Invalid reviewed operation.")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("operation=" + operation + "\nrevision=" + revision + "\n")
+          PY
+      - uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+      - name: Trust pinned deployment host
+        env:
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: bash deploy/scripts/configure-vps-ssh.sh
+      - name: Install versioned operator outside application checkout
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          operator_dir="/var/lib/coffeepeek/attribution/operators/$GITHUB_SHA/$GITHUB_RUN_ID"
+          tar -czf - deploy/scripts/attribution_production.py deploy/scripts/persist_image_tag.py |
+            ssh $SSH_OPTIONS "$VPS_USER@$VPS_HOST" "umask 077; mkdir -p '$operator_dir'; tar -xzf - -C '$operator_dir'"
+      - name: Transfer approved ingestion configuration over pinned SSH
+        if: steps.plan.outputs.operation == 'enable'
+        env:
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+        run: |
+          set -euo pipefail
+          operator_dir="/var/lib/coffeepeek/attribution/operators/$GITHUB_SHA/$GITHUB_RUN_ID"
+          python3 - <<'PY' | ssh $SSH_OPTIONS "$VPS_USER@$VPS_HOST" "umask 077; cat > '$operator_dir/configuration.json'"
+          import json, os, re
+          token = os.environ["POSTHOG_PROJECT_TOKEN"]
+          if not re.fullmatch("[A-Za-z0-9_-]{20,256}", token) or token.startswith("phx_"):
+              raise SystemExit("Project ingestion token is missing or invalid.")
+          print(json.dumps({"projectId": 306763, "host": "https://eu.i.posthog.com", "token": token}))
+          PY
+      - name: Execute revision-guarded operation with shared release lock
+        env:
+          OPERATION: ${{ steps.plan.outputs.operation }}
+          EXPECTED_REVISION: ${{ steps.plan.outputs.revision }}
+        run: |
+          set -euo pipefail
+          operator_dir="/var/lib/coffeepeek/attribution/operators/$GITHUB_SHA/$GITHUB_RUN_ID"
+          {
+          printf 'operation=%q\nexpected_revision=%q\noperator_dir=%q\n' "$OPERATION" "$EXPECTED_REVISION" "$operator_dir"
+          cat <<'REMOTE'
+          set -euo pipefail
+          set +x
+          umask 077
+          cd /opt/coffeepeek/deploy
+          source scripts/release-lock.sh
+          lock_release
+          require_no_pending_release
+          set -a
+          source .env
+          set +a
+          python3 "$operator_dir/deploy/scripts/attribution_production.py" "$operation" "$expected_revision" --configuration "$operator_dir/configuration.json"
+          REMOTE
+          } | ssh $SSH_OPTIONS "$VPS_USER@$VPS_HOST" 'bash -s'
+      - name: Remove temporary transfer file
+        if: always()
+        run: |
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          operator_dir="/var/lib/coffeepeek/attribution/operators/$GITHUB_SHA/$GITHUB_RUN_ID"
+          ssh $SSH_OPTIONS "$VPS_USER@$VPS_HOST" "rm -f -- '$operator_dir/configuration.json'"

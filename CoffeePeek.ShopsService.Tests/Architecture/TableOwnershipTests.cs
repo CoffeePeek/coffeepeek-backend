@@ -12,6 +12,7 @@ public class TableOwnershipTests
     private static readonly IReadOnlyDictionary<string, string[]> TablesByOwner =
         new Dictionary<string, string[]>
         {
+            ["Loyalty"] = ["LoyaltyBusinesses", "LoyaltyPoints", "LoyaltyPrograms", "LoyaltyRuleVersions", "LoyaltyMemberships", "LoyaltyCampaigns", "LoyaltyOrders", "LoyaltyCoupons", "LoyaltyLedgerEntries", "LoyaltyPaperTransfers", "LoyaltyReviewCases", "LoyaltyCouponRestorations", "LoyaltyOperationReceipts", "LoyaltyOrderSnapshots", "LoyaltyStaffInvitations", "LoyaltyInvitationPoints", "LoyaltyStaffGrants", "LoyaltyGrantPoints", "LoyaltyProgramDrafts", "LoyaltyRulePoints", "LoyaltyCampaignPoints", "LoyaltyPresentations"],
             ["Shops"] =
             [
                 "Shops", "Cities", "CoffeeZones", "CoffeeZoneMembershipOverrides",
@@ -27,9 +28,15 @@ public class TableOwnershipTests
             [
                 "Roasters", "RoasterPhotos", "RoasterTags", "RoasterTagAssignments",
                 "CoffeeProducts", "CoffeeProductCountries", "CoffeeProductSources",
-                "CoffeeProductPhotos", "CoffeeVariants", "CoffeeImportRuns", "CoffeeFilterValues", "Countries"
+                "CoffeeProductPhotos", "CoffeePhotoCutouts", "CoffeeVariants", "CoffeeImportRuns", "CoffeeFilterValues", "Countries"
             ],
-            ["Discovery"] = ["DiscoveryFavorites", "FavoriteCollections", "FavoriteCollectionItems", "SavedCollections", "SavedCollectionItems", "SavedCollectionPreferences", "SavedCollectionCoverUses"],
+            ["Discovery"] =
+            [
+                "DiscoveryFavorites", "FavoriteCollections", "FavoriteCollectionItems",
+                "SavedCollections", "SavedCollectionItems", "SavedCollectionPreferences", "SavedCollectionCoverUses",
+                "EditorialCollections", "EditorialCollectionRevisions", "EditorialCollectionRevisionItems",
+                "EditorialCollectionAudits", "EditorialCollectionOperations"
+            ],
             ["Shelf"] = ["ShelfBags", "ShelfProfilePreferences"],
             ["Attribution"] = ["AcquisitionPublishers", "AcquisitionCampaigns", "AcquisitionLinks", "AcquisitionShares", "AttributionObservers", "AttributionClicks", "AttributionTouches", "AttributionInstallations", "AccountAttributions", "AttributionConversionSnapshots", "AttributionOutbox", "AttributionIdempotency", "AttributionAudit"],
             ["AppDistribution"] =

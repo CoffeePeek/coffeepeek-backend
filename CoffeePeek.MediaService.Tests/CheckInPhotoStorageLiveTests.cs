@@ -1,6 +1,5 @@
 using CoffeePeek.MediaService.Configuration;
 using CoffeePeek.MediaService.Services;
-using Minio;
 using Minio.DataModel.Args;
 
 namespace CoffeePeek.MediaService.Tests;
@@ -17,9 +16,7 @@ public class CheckInPhotoStorageLiveTests
         var secretKey = Environment.GetEnvironmentVariable("COFFEEPEEK_LIVE_MINIO_SECRET_KEY");
         Assert.False(string.IsNullOrWhiteSpace(accessKey), "Test MinIO access key is required.");
         Assert.False(string.IsNullOrWhiteSpace(secretKey), "Test MinIO secret key is required.");
-        var uri = new Uri(endpoint!);
-        var client = new MinioClient().WithEndpoint(uri).WithCredentials(accessKey, secretKey)
-            .WithRegion("us-east-1").WithSSL(uri.Scheme == "https").Build();
+        using var client = MinioClients.Create(endpoint!, accessKey!, secretKey!);
         var bucket = "cp-photo-test-" + Guid.NewGuid().ToString("N");
         using var storage = new MinIOStorageService(new MinIOOptions { CheckInBucketName = bucket }, client);
         var ct = TestContext.Current.CancellationToken;

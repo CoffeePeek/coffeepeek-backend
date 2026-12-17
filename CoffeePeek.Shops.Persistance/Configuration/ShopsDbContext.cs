@@ -41,6 +41,11 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeImportRun> CoffeeImportRuns => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeImportRun>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.RoasterTagAggregate.RoasterTag> RoasterTags => Set<CoffeePeek.Shops.Domain.Aggregates.RoasterTagAggregate.RoasterTag>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.RoasterTagAggregate.RoasterTagAssignment> RoasterTagAssignments => Set<CoffeePeek.Shops.Domain.Aggregates.RoasterTagAggregate.RoasterTagAssignment>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection> EditorialCollections => Set<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevision> EditorialCollectionRevisions => Set<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevision>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevisionItem> EditorialCollectionRevisionItems => Set<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevisionItem>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionAudit> EditorialCollectionAudits => Set<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionAudit>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionOperation> EditorialCollectionOperations => Set<CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionOperation>();
     public bool PublicAddressesEnabled => addressOptions?.Value.Enabled == true;
 
 
@@ -236,6 +241,33 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyOrderSnapshotConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyStaffInvitationConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyStaffGrantConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyInvitationPointConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyGrantPointConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyProgramDraftConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyRulePointConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyCampaignPointConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyBusinessConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyPointConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyProgramConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyRuleVersionConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyMembershipConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyPresentationConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyCampaignConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyOrderConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyCouponConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyLedgerEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyPaperTransferConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyReviewCaseConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyCouponRestorationConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyOperationReceiptConfiguration());
+        modelBuilder.ApplyConfiguration(new EditorialCollectionConfiguration());
+        modelBuilder.ApplyConfiguration(new EditorialCollectionRevisionConfiguration());
+        modelBuilder.ApplyConfiguration(new EditorialCollectionRevisionItemConfiguration());
+        modelBuilder.ApplyConfiguration(new EditorialCollectionAuditConfiguration());
+        modelBuilder.ApplyConfiguration(new EditorialCollectionOperationConfiguration());
         CoffeeCatalogConfiguration.Configure(modelBuilder);
         AttributionModelConfiguration.Configure(modelBuilder);
         modelBuilder.ApplyConfiguration(new FavoriteCollectionConfiguration());
@@ -327,10 +359,6 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
             entity.Property(c => c.RowVersion).IsConcurrencyToken();
             entity.Property(c => c.DeletionReason).HasMaxLength(Domain.Aggregates.CheckInAggregate.CheckIn.MaxDeletionReasonLength);
             entity.Ignore(c => c.IsPubliclyVisible);
-            entity.Ignore(c => c.CountsForLeaderboard);
-            entity.Ignore(c => c.LeaderboardStatus);
-            entity.Property(c => c.LeaderboardVersion).HasDefaultValue(1L);
-            entity.Property(c => c.LeaderboardGeoStatus).HasMaxLength(40).HasDefaultValue("MissingLocation");
             entity.HasIndex(c => new { c.Visibility, c.ModerationState, c.CreatedAtUtc, c.Id });
             entity.HasIndex(c => new { c.FirstPublishedAtUtc, c.Id }).IsDescending()
                 .HasFilter("\"DeletedAtUtc\" IS NULL AND \"Visibility\" = 1 AND \"ModerationState\" = 2 AND \"ApprovedRevision\" = \"ContentRevision\" AND \"FirstPublishedAtUtc\" IS NOT NULL");

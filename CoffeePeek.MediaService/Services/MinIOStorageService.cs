@@ -38,23 +38,39 @@ public class MinIOStorageService : IStorageService, IDisposable
         IOptions<MediaPublicUrlOptions> mediaPublicOptions)
     {
         _options = options.Value;
-        _internalClient = MinioClients.Create(_options.Endpoint, _options.AccessKey, _options.SecretKey);
-        var presignEndpoint = !string.IsNullOrWhiteSpace(mediaPublicOptions.Value.PublicEndpoint)
-            ? mediaPublicOptions.Value.PublicEndpoint
-            : _options.Endpoint;
-        _presignClient = MinioClients.Create(presignEndpoint, _options.AccessKey, _options.SecretKey);
+        _internalClient = MinioClients.Create(_options.Endpoint, _options.AccessKey, _options.SecretKey, _options.Region);
+        var presignEndpoint = !string.IsNullOrWhiteSpace(_options.UploadEndpoint)
+            ? _options.UploadEndpoint
+            : !string.IsNullOrWhiteSpace(mediaPublicOptions.Value.PublicEndpoint)
+                ? mediaPublicOptions.Value.PublicEndpoint
+                : _options.Endpoint;
+        _presignClient = MinioClients.Create(presignEndpoint, _options.AccessKey, _options.SecretKey, _options.Region);
     }
 
     public async Task<PresignedPhotoMetaData> GetPresignedUploadUrl(string fileName,
         string contentType, BucketType bucketType, CancellationToken ct = default, string? keyPrefix = null)
     {
-        if (bucketType == BucketType.CheckIn)
-            await EnsureCheckInBucketPrivateAsync(ct);
         var ext = Path.GetExtension(fileName);
         var storageKey = string.IsNullOrWhiteSpace(keyPrefix)
             ? $"{Guid.NewGuid()}{ext}"
             : $"{keyPrefix.Trim('/')}/{Guid.NewGuid()}{ext}";
+        return await PresignAsync(storageKey, contentType, bucketType, ct);
+    }
 
+    public Task<PresignedPhotoMetaData> GetEditorialCoverUploadUrlAsync(Guid photoId, string contentType,
+        CancellationToken ct = default)
+    {
+        var extension = contentType switch
+        {
+            "image/jpeg" => ".jpg", "image/png" => ".png", "image/webp" => ".webp",
+            _ => throw new ArgumentException("Unsupported editorial cover content type.", nameof(contentType))
+        };
+        return PresignAsync($"editorial-covers/uploads/{photoId:N}{extension}", contentType, BucketType.CheckIn, ct);
+    }
+
+    private async Task<PresignedPhotoMetaData> PresignAsync(string storageKey, string contentType, BucketType bucketType, CancellationToken ct)
+    {
+        if (bucketType == BucketType.CheckIn) await EnsureCheckInBucketPrivateAsync(ct);
         var args = new PresignedPutObjectArgs()
             .WithBucket(GetBucketName(bucketType))
             .WithObject(storageKey)

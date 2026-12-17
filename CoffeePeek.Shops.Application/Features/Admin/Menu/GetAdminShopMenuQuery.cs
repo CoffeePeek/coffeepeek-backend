@@ -18,4 +18,4 @@ using DomainPriceRange = CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.
 
 namespace CoffeePeek.Shops.Application.Features.Admin.Menu;
 
-public record GetAdminShopMenuQuery(Guid ShopId);
+public record GetAdminShopMenuQuery(Guid ShopId, Guid? OwnerId = null);

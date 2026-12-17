@@ -74,7 +74,7 @@ public sealed class HomeCheckInsController(IMessageBus bus, IUserContext userCon
             : Ok(Response<HomeCheckInDto>.Success(entry));
     }
 
-    /// <summary>Replace editable fields; existing photos are retained.</summary>
+    /// <summary>Replace editable fields; omitted photo edits retain the existing gallery.</summary>
     [HttpPut("{id:guid}")]
     [ProducesResponseType(typeof(Response<HomeCheckInDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateHomeCheckInRequest request, CancellationToken ct) =>

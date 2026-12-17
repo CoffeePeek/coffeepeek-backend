@@ -87,4 +87,13 @@ Apply migrations before starting services: local helpers run `dotnet ef database
 
 ## Deployment
 
+**Production rule: everything shipped to production must work and be usable.**
+Do not deploy dormant, preview-only, or test-only functionality behind global
+feature flags. Ship the complete functionality with its required configuration
+and normal authentication, authorization, and business rules. Use non-production
+environments and internal client distribution for trials; do not make real users
+depend on unfinished production paths. Retire unused functionality and remove
+its dead code, routes, and configuration. Preserve data and migration history
+unless cleanup is separately authorized.
+
 Production deployment uses `deploy/docker-compose.yml`, Caddy and `deploy/scripts/`. The GitHub workflow is `.github/workflows/ci-cd.yml`. See `README.md` for operator entry points and current API route groups.

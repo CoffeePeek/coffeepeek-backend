@@ -35,12 +35,13 @@ public sealed class PhotoVariantReadMonitor(IServiceScopeFactory scopes, PhotoVa
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            state.Lease.Invalidate();
-            logger.LogWarning("Private variant storage policy audit failed; downloads disabled.");
+            var failure = StorageAuditFailure.FromException(error, ct);
+            state.Lease.Invalidate(failure);
+            logger.LogWarning("Private variant storage policy audit failed; downloads disabled. Failure={FailureReason}", failure.SafeDescription);
         }
     }
 
     public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>
         Task.FromResult(!options.Value.ReadEnabled || state.Lease.IsReady ? HealthCheckResult.Healthy()
-            : HealthCheckResult.Unhealthy("Private variant storage has no recent successful policy audit."));
+            : HealthCheckResult.Unhealthy("Private variant storage has no recent successful policy audit. Failure=" + state.Lease.SafeFailureDescription));
 }

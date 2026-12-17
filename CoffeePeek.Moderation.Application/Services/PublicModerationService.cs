@@ -26,51 +26,22 @@ public sealed class PublicModerationService(IPublicAddressLookup addresses)
     private async Task<Guid[]?> FilterAsync(string kind, string[]? slugs, CancellationToken ct) =>
         slugs is null ? null : await addresses.ResolveIdsAsync(kind, slugs, ct);
 
-    public async Task<ShopChangeRequestDto> TryEnrichOwnModeratorChangeAsync(ShopChangeRequestDto item, CancellationToken ct)
+    // Queue decoration only: never let an unavailable public catalog block a moderator.
+    public async Task<IReadOnlyList<ShopChangeRequestDto>> WithShopSlugsAsync(
+        IReadOnlyList<ShopChangeRequestDto> items, CancellationToken ct)
     {
-        var shopTask = TryGetShopAddressAsync(item.ShopId, ct);
-        var tagsTask = TryResolveSlugsAsync("shop-tags", item.Payload.TagIds, ct);
-        var roastersTask = TryResolveSlugsAsync("roasters", item.Payload.RoasterIds, ct);
-        var equipmentsTask = TryResolveSlugsAsync("equipments", item.Payload.EquipmentIds, ct);
-        var methodsTask = TryResolveSlugsAsync("brew-methods", item.Payload.BrewMethodIds, ct);
-        await Task.WhenAll(shopTask, tagsTask, roastersTask, equipmentsTask, methodsTask);
-        return item with
-        {
-            Shop = await shopTask,
-            Payload = item.Payload with
-            {
-                Tags = await tagsTask,
-                Roasters = await roastersTask,
-                Equipments = await equipmentsTask,
-                BrewMethods = await methodsTask
-            }
-        };
-    }
-
-    public async Task<PublicAddressDto?> TryGetShopAddressAsync(Guid shopId, CancellationToken ct)
-    {
+        if (items.Count == 0) return items;
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(TimeSpan.FromSeconds(2));
         try
         {
-            return (await ReadAsync("shops", [shopId], ct)).GetValueOrDefault(shopId);
+            var shops = await ReadAsync("shops", items.Select(item => item.ShopId), budget.Token);
+            return items.Select(item => item with { ShopSlug = shops.GetValueOrDefault(item.ShopId)?.Slug }).ToArray();
         }
-        catch (ServiceUnavailableException) when (!ct.IsCancellationRequested)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is
+            ServiceUnavailableException or Polly.ExecutionRejectedException or OperationCanceledException)
         {
-            // An optional navigation link must not prevent reviewing an existing request.
-            return null;
-        }
-    }
-
-    private async Task<string[]?> TryResolveSlugsAsync(string kind, IReadOnlyList<Guid>? ids, CancellationToken ct)
-    {
-        if (ids is null) return null;
-        if (ids.Count == 0) return [];
-        try
-        {
-            return Slugs(ids, await ReadAsync(kind, ids, ct));
-        }
-        catch (ServiceUnavailableException) when (!ct.IsCancellationRequested)
-        {
-            return null;
+            return items;
         }
     }
 
@@ -90,7 +61,7 @@ public sealed class PublicModerationService(IPublicAddressLookup addresses)
         return items.Select(x => new PublicShopChangeRequestDto(x.Id, shops.GetValueOrDefault(x.ShopId), x.Section,
             new(x.Payload.Description, x.Payload.Contacts, x.Payload.Photos, Slugs(x.Payload.TagIds, tags),
                 Slugs(x.Payload.RoasterIds, roasters), Slugs(x.Payload.EquipmentIds, equipments),
-                x.Payload.Menu, Slugs(x.Payload.BrewMethodIds, methods), x.Payload.CoffeeShelf),
+                x.Payload.Menu, Slugs(x.Payload.BrewMethodIds, methods), x.Payload.CoffeeShelf, x.Payload.OwnerEditorial),
             x.Status, x.ReviewedAtUtc, x.RejectionReason, x.CreatedAtUtc, x.UpdatedAtUtc)).ToArray();
     }
 

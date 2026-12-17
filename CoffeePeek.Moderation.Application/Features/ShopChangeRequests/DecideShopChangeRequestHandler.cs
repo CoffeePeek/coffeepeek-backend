@@ -28,6 +28,26 @@ public static class DecideShopChangeRequestHandler
         var request = await repository.GetByIdAsync(command.RequestId, ct);
         if (request is null) return (Response.Error(404, "Change request not found."), null);
 
+        ShopChangePayloadDto? corrected = null;
+        string? correctionSummary = null;
+        if (command.MenuCorrection is { } correction)
+        {
+            if (request.Section != DomainSection.Menu || command.Status != ModerationStatus.Approved || command.ActiveDrinks is null)
+                return (Response.Error(400, "Only menu prices can be corrected during approval."), null);
+            if (request.Status != DomainStatus.Pending || request.ReviewedAtUtc.HasValue ||
+                correction.MenuReviewToken != MenuPriceReview.Token(request))
+                return (Response.Error(409, "This request changed or was already decided. Reload the request."), null);
+
+            try
+            {
+                (corrected, correctionSummary) = MenuPriceReview.Apply(request, correction.Prices, command.ActiveDrinks);
+            }
+            catch (Exception ex) when (ex is ArgumentException or CoffeePeek.Shared.Kernel.Exceptions.DomainException)
+            {
+                return (Response.Error(400, ex.Message), null);
+            }
+        }
+
         if (request.Section == DomainSection.CoffeeShelf)
         {
             if (request.Status != DomainStatus.Pending || request.ReviewedAtUtc.HasValue)
@@ -47,6 +67,10 @@ public static class DecideShopChangeRequestHandler
             }
         }
 
+        if (request.Section == DomainSection.OwnerEditorial && command.Status == ModerationStatus.Approved
+            && command.ModeratorUserId == request.SubmittedByUserId)
+            return (Response.Error(403, "Editorial approval requires a different reviewer."), null);
+
         object? outbound = null;
         if (command.Status == ModerationStatus.Approved)
         {
@@ -56,14 +80,14 @@ public static class DecideShopChangeRequestHandler
                 outbound = new ShopChangeRequestApprovedV1(
                     request.Id, request.ShopId, request.SubmittedByUserId,
                     (ShopChangeSection)request.Section,
-                    ShopChangeRequestPayload.Deserialize(request.PayloadJson),
+                    corrected ?? ShopChangeRequestPayload.Deserialize(request.PayloadJson),
                     command.ModeratorUserId, now);
                 await bus.PublishAsync(new ModerationDecisionChanged(Guid.NewGuid(), request.SubmittedByUserId,
                     ModerationSubmissionKind.ShopChange, request.Id, request.Status.ToString()));
                 await ModerationAuditWriter.WriteAsync(
                     auditRepository, ModerationAuditEntityType.ShopChangeRequest, request.Id,
                     $"{request.ShopId}:{request.Section}", ModerationAuditAction.Approved,
-                    command.ModeratorUserId, null, ct);
+                    command.ModeratorUserId, correctionSummary, ct);
             }
         }
         else if (command.Status == ModerationStatus.Rejected)

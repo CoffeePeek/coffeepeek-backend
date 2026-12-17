@@ -13,11 +13,12 @@ public class CollectionCoverReleasedHandler(IPhotoRepository photoRepository, IS
     public async Task Handle(CollectionCoverReleasedEvent message, CancellationToken ct)
     {
         var photo = await photoRepository.GetByIdAsync(message.PhotoId, ct);
-        if (photo == null || photo.OwnerId != message.UserId || photo.CollectionId != message.CollectionId) return;
+        if (photo == null || photo.OwnerType == OwnerType.EditorialCollection
+            || photo.OwnerId != message.UserId || photo.CollectionId != message.CollectionId) return;
         var key = photo.OriginalStorageKey ?? photo.StorageKey;
         await using var claimLock = await photoRepository.AcquireClaimLocksAsync(message.UserId, [key], ct);
         photo = (await photoRepository.GetClaimPhotosAsync(message.UserId, [key], ct)).SingleOrDefault(p => p.Id == message.PhotoId);
-        if (photo == null || photo.OwnerId != message.UserId || photo.CollectionId != message.CollectionId
+        if (photo == null || photo.OwnerType == OwnerType.EditorialCollection || photo.OwnerId != message.UserId || photo.CollectionId != message.CollectionId
             || photo.Status == PhotoStatus.Deleted) return;
         await storageService.Delete(photo.StorageKey, BucketType.CheckIn, ct);
         photo.Status = PhotoStatus.Deleted;

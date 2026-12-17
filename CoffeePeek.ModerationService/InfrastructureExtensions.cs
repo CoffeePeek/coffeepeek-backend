@@ -30,7 +30,7 @@ public static class InfrastructureExtensions
         builder.AddWolverine(
             typeof(InfrastructureExtensions).Assembly,
             [applicationAssembly, infrastructureAssembly],
-            [typeof(ModerationDbContext), typeof(IAddressGeocoder), typeof(ICityNameLookup), typeof(TelegramModerationClient)]);
+            [typeof(ModerationDbContext), typeof(IAddressGeocoder), typeof(ICityNameLookup), typeof(TelegramModerationClient), typeof(IMenuDrinkCatalog)]);
 
         builder.Services
             .AddApplication()

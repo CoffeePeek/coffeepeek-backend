@@ -11,6 +11,9 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
     public DbSet<PhotoVariantArtifact> PhotoVariantArtifacts => Set<PhotoVariantArtifact>();
     public DbSet<CheckInPhotoTombstone> CheckInPhotoTombstones => Set<CheckInPhotoTombstone>();
     public DbSet<PhotoBackfillRun> PhotoBackfillRuns => Set<PhotoBackfillRun>();
+    public DbSet<CoffeeCutoutJob> CoffeeCutoutJobs => Set<CoffeeCutoutJob>();
+    public DbSet<CoffeeCutoutBackfillRun> CoffeeCutoutBackfillRuns => Set<CoffeeCutoutBackfillRun>();
+    public DbSet<CoffeeCutoutBackfillItem> CoffeeCutoutBackfillItems => Set<CoffeeCutoutBackfillItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,6 +45,9 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
             entity.HasIndex(p => p.OwnershipClaimId);
             entity.Property(p => p.ShelfBagId);
             entity.Property(p => p.CollectionId);
+            entity.Property(p => p.EditorialUploadedById);
+            entity.Property(p => p.EditorialCropJson).HasMaxLength(255);
+            entity.Property(p => p.EditorialSourceContentType).HasMaxLength(100);
             entity.Property(p => p.ShopAttachmentId);
             entity.Property(p => p.ShopAttachmentKind).HasConversion<string>().HasMaxLength(20);
             entity.Property(p => p.ClaimedAtUtc);
@@ -70,5 +76,6 @@ public class MediaDbContext(DbContextOptions<MediaDbContext> options) : DbContex
             entity.HasOne<PhotoVariantJob>().WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Restrict);
         });
         base.OnModelCreating(modelBuilder);
+        CoffeeCutoutConfiguration.Configure(modelBuilder);
     }
 }

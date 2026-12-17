@@ -48,6 +48,11 @@ public static class RegisterUserHandler
         if (request.AnalyticsEnabled is { } analyticsEnabled)
             user.SetAnalyticsEnabled(analyticsEnabled, DateTime.UtcNow);
 
+        // Only a new account can record a signup choice. The existing sync worker
+        // requires both explicit consent and a confirmed address before enrollment.
+        if (request.NewsletterConsent is { } consent)
+            user.SetNewsletterPreference(consent, DateTime.UtcNow);
+
         var accessToken = jwtTokenService.GenerateAccessToken(user);
         var refreshToken = jwtTokenService.GenerateRefreshToken();
         var session = user.AddSession(

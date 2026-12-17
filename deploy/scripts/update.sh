@@ -3,7 +3,7 @@
 set -euo pipefail
 set +x
 requested_image_tag="${DEPLOY_IMAGE_TAG:-}"
-if [[ "${1:-}" != "" && "${1:-}" != "--images-prepared" ]]; then
+if [[ "${1:-}" != "" && "${1:-}" != "--images-prepared" && "${1:-}" != "--existing-images" ]]; then
   echo "Unsupported update argument" >&2
   exit 1
 fi
@@ -23,12 +23,27 @@ else
   require_no_pending_release
 fi
 
-bash "${SCRIPT_DIR}/ensure-secrets.sh"
 
 set -a
 # shellcheck disable=SC1091
 source .env
 set +a
+
+# Validate the selected storage before generating secrets, pulling images or stopping writers.
+python3 "${SCRIPT_DIR}/validate-storage-provider.py"
+bash "${SCRIPT_DIR}/ensure-secrets.sh"
+set -a
+# Reload generated database/application secrets after the read-only storage gate.
+# shellcheck disable=SC1091
+source .env
+set +a
+
+if [[ "${1:-}" == "--existing-images" ]]; then
+  if [[ -n "$requested_image_tag" || ! "${IMAGE_TAG:-}" =~ ^sha-[0-9a-f]{40}$ ]]; then
+    echo "Host startup requires the last verified immutable IMAGE_TAG, without an override." >&2
+    exit 1
+  fi
+fi
 
 if [[ -n "${requested_image_tag}" && "${1:-}" != "--images-prepared" ]]; then
   python3 "${SCRIPT_DIR}/persist_image_tag.py" --check .env "${requested_image_tag}"
@@ -42,7 +57,13 @@ if [[ "${USE_HTTPS:-1}" == "1" ]]; then
   COMPOSE+=(--profile https)
 fi
 
-if [[ "${1:-}" != "--images-prepared" ]]; then
+if [[ "${1:-}" == "--existing-images" ]]; then
+  # Boot must not depend on the registry or replace the last verified release.
+  existing_images="$("${COMPOSE[@]}" config --images)"
+  while IFS= read -r image; do
+    [[ -z "$image" ]] || docker image inspect "$image" >/dev/null
+  done <<< "$existing_images"
+elif [[ "${1:-}" != "--images-prepared" ]]; then
   bash "${SCRIPT_DIR}/prepare-images.sh"
 fi
 if [[ -n "${requested_image_tag}" ]]; then
@@ -76,15 +97,22 @@ wait_for_backend() {
   return 1
 }
 
-# Run the current mounted provisioning script even when the one-shot container already completed.
-echo "==> Provisioning private photo storage and the read-only reader..."
-"${COMPOSE[@]}" up -d --no-recreate minio
+# Retained MinIO stays stopped in S3 mode, including host startup and later deployments.
+if [[ "${STORAGE_PROVIDER:-minio}" == "minio" ]]; then
+  echo "==> Starting local photo storage..."
+  "${COMPOSE[@]}" up -d --no-recreate minio
+fi
 "${COMPOSE[@]}" up -d --no-recreate --wait --wait-timeout 120 postgres redis rabbitmq
 if [[ "${1:-}" != "--images-prepared" ]]; then
   bash "${SCRIPT_DIR}/prepare-wolverine-storage.sh" --verify-only
 fi
-"${COMPOSE[@]}" run --rm --no-deps --pull never minio-init
+# Run current provisioning only for the active local provider.
+if [[ "${STORAGE_PROVIDER:-minio}" == "minio" ]]; then
+  echo "==> Provisioning private photo storage and the read-only reader..."
+  "${COMPOSE[@]}" run --rm --no-deps --pull never minio-init
+fi
 "${COMPOSE[@]}" up -d --no-deps checkin-renderer
+"${COMPOSE[@]}" up -d --no-deps --no-build coffee-cutout
 
 # Start one backend at a time to avoid simultaneous initialization spikes.
 for service in account media shops moderation; do

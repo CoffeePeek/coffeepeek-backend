@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Import one real source through the regular unit and verify PostgreSQL + MinIO.
+# Import one real source through the regular unit and verify PostgreSQL + active object storage.
 set -euo pipefail
 if [[ "${EUID}" != "0" || "${1:-}" != "--source" || -z "${2:-}" || "$#" != "2" ]]; then
   echo "Usage: sudo deploy/scripts/smoke-coffee-import.sh --source roast.by" >&2
@@ -64,8 +64,9 @@ COFFEE_IMPORT_MEDIA_URL="$("${IMPORT_PYTHON}" -c 'import sys; sys.path.insert(0,
 export COFFEE_IMPORT_SHOPS_URL COFFEE_IMPORT_MEDIA_URL
 "${IMPORT_PYTHON}" "${REPO_ROOT}/dev/coffee-import/verify_deployment_smoke.py" --state /var/lib/coffeepeek-coffee-import --source "${source_key}" --rows "${work}"
 storage_key="$("${IMPORT_PYTHON}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["storageKey"])' "${work}/probe.json")"
+storage_url="$("${IMPORT_PYTHON}" -c 'import os,sys; sys.path.insert(0,sys.argv[1]); from verify_deployment_smoke import storage_probe_url; print(storage_probe_url(os.environ,sys.argv[2]))' "${REPO_ROOT}/dev/coffee-import" "${storage_key}")"
 docker compose exec -T media curl --fail --silent --show-error --max-time 30 \
-  "http://minio:9000/coffeepeek.shops/${storage_key}" > "${work}/probe.bin"
+  "${storage_url}" > "${work}/probe.bin"
 "${IMPORT_PYTHON}" - "${work}" <<'PY'
 import hashlib
 import json
@@ -74,9 +75,9 @@ from pathlib import Path
 work = Path(sys.argv[1])
 probe = json.loads((work / "probe.json").read_text())
 data = (work / "probe.bin").read_bytes()
-assert len(data) == probe["sizeBytes"], "MinIO image length differs from Media metadata"
-assert hashlib.sha256(data).hexdigest() == probe["storageKey"].split("/")[1].split(".")[0], "MinIO image content differs from its storage hash"
-print("MinIO uploaded bytes verified")
+assert len(data) == probe["sizeBytes"], "Stored image length differs from Media metadata"
+assert hashlib.sha256(data).hexdigest() == probe["storageKey"].split("/")[1].split(".")[0], "Stored image content differs from its storage hash"
+print("Active object storage uploaded bytes verified")
 PY
 "${IMPORT_PYTHON}" - "${REPO_ROOT}" "${source_key}" <<'PY'
 import json
@@ -91,4 +92,4 @@ path = Path("/etc/coffeepeek/coffee-import-smoke.json")
 path.write_text(json.dumps(record) + "\n")
 path.chmod(0o600)
 PY
-echo "Single-source PostgreSQL/MinIO smoke passed. New products remain Draft. The timer is still disabled."
+echo "Single-source PostgreSQL/object-storage smoke passed. New products remain Draft. The timer is still disabled."

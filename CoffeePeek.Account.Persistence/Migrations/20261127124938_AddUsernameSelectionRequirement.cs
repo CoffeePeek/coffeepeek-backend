@@ -17,18 +17,8 @@ namespace CoffeePeek.Account.Persistence.Migrations
                 nullable: false,
                 defaultValue: false);
 
-            // Only require confirmation; never rewrite names, addresses or rename history.
-            // Historical OAuth names without recorded edits may already be intentional:
-            // confirming the existing value completes selection without changing it.
-            migrationBuilder.Sql("""
-                UPDATE "Users"
-                SET "UsernameSelectionRequired" = TRUE
-                WHERE lower("OAuthProvider") IN ('googleprovider', 'appleprovider', 'google', 'apple')
-                  AND coalesce("ProviderId", '') <> ''
-                  AND coalesce("PasswordHash", '') = ''
-                  AND "UsernameChangedAtUtc" IS NULL
-                  AND cardinality("UsernameChangeHistoryUtc") = 0;
-                """);
+            // Existing accounts have already completed registration. New external
+            // accounts opt into selection through User.CreateExternal instead.
         }
 
         /// <inheritdoc />

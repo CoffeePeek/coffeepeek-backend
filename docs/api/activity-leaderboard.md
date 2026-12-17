@@ -1,75 +1,21 @@
-# Activity leaderboard API
+# Activity leaderboard retired — 8 December 2026
 
-## Read leaderboard
+The activity leaderboard and its points system have been retired. `GET /api/v1/leaderboard` is no longer exposed by Account or Gateway.
 
-`GET /api/v1/leaderboard?period=week&date=2026-10-26&page=1&pageSize=20`
+Check-in creation no longer accepts a location-proof field in its current contract. Legacy JSON properties are ignored by normal deserialization; they are not evaluated, collected or stored. Public, owner and moderator check-in responses no longer contain leaderboard eligibility, geo-proof, distance or manual-override fields. Normal publication moderation, helpful likes, shop ratings and check-in photo ownership remain independent features.
 
-Available anonymously through Gateway. Optional authentication adds `me` and applies bilateral author blocks. Responses use the usual `Response<LeaderboardPageDto>` envelope and `Cache-Control: no-store`.
+Moderation only decides the publication status. It no longer creates manual leaderboard inclusion/exclusion decisions. Historical audit action values remain readable so existing audit records keep their meaning.
 
-- `period`: `week` (default) or `month`.
-- `date`: optional ISO calendar date within the desired period; defaults to today in Europe/Minsk. Supported years: 2000–2100.
-- `page`: 1–10000, default 1; `pageSize`: 1–100, default 20. Invalid values return validation errors.
-- `data`: `period`, `startsOn`, `endsOnExclusive`, `timeZone`, `items`, `totalCount`, `page`, `pageSize`, `me`.
-- Each row: `rank`, public `authorId`, `username`, `avatarUrl`, optional public `address`, `points`, `additions`, `edits`, `checkIns`.
-- `me` is the caller's row even when it is outside the selected page; null for anonymous, excluded, or inactive users. Empty periods return an empty list and zero count.
+Legacy `ActivityScoreChanged` messages can still arrive from a durable outbox after deployment. Their compatibility consumer acknowledges them without reading a store or awarding points. No current producer publishes these messages.
 
-Weights are addition 3, approved edit 1, eligible check-in 2. Counts describe actions, not points. Weeks start on Monday; months are calendar months. Equal scores share a competition rank (1, 1, 3). Current Admin/Moderator roles, blocked and deleted accounts are excluded at read time, including earlier periods. No historical results are frozen.
+## Database transition
 
-## Check-in location
+Apply the retirement migration in each service before deploying the complete new service set:
 
-Existing `POST /api/v1/check-ins` accepts an optional nested `location` object:
+- Account: `RetireActivityLeaderboard`.
+- Shops: `RetireCheckInLocationAndLeaderboard`.
+- Moderation: `RetireCheckInLeaderboardDecisions`.
 
-```json
-{
-  "coffeeShopSlug": "example-coffee",
-  "visitedAt": "2026-10-26T09:00:00Z",
-  "visibility": "Public",
-  "text": "Good coffee",
-  "location": {
-    "latitude": 53.9,
-    "longitude": 27.5,
-    "accuracyMeters": 12,
-    "capturedAt": "2026-10-26T09:00:00Z"
-  }
-}
-```
+These migrations update the EF model snapshots without dropping the historical `ActivityScores` table or old geo/override columns. Those records are archived database data only; the application no longer maps, reads or writes them. Both migration directions intentionally contain no physical DDL, so rollback does not need to recreate missing historical columns. Historical migrations must remain in the repository for fresh database creation and upgrades.
 
-Obtain location at creation time. Do not use the cafe coordinates as the device location. A missing object remains compatible with old clients. Numeric coordinates outside valid ranges, poor accuracy, stale measurements, absent cafe coordinates, and distance above 50 m disable automatic credit without rejecting the check-in. Malformed JSON still follows normal API validation.
-
-The server requires distance <= 50 m, accuracy > 0 and <= 50 m, and capture time between server time minus 5 minutes and plus 1 minute. Device and cafe coordinates are frozen on creation and cannot be replaced by check-in edits. Only a public, currently approved shop check-in counts. Home check-ins never count.
-
-Public and own check-in responses add:
-
-- `countsForLeaderboard`: current eligibility (the Account projection can lag behind it).
-- `leaderboardStatus`: `Counted`, `AwaitingApproval`, `Private`, `Deleted`, `HomeCheckIn`, `ExcludedByAdministrator`, `MissingLocation`, `InvalidLocation`, `MissingShopLocation`, `InaccurateLocation`, `StaleLocation`, or `OutsideRadius`.
-
-Raw coordinates are not included in public check-in or leaderboard responses. The moderation DTO includes `leaderboardGeoStatus`, `shopDistanceMeters`, `locationAccuracyMeters`, `locationCapturedAtUtc`, `leaderboardOverride` and `leaderboardReason`.
-
-## Administrative eligibility decision
-
-The existing `PUT /api/v1/moderation/check-ins` accepts optional fields:
-
-```json
-{
-  "submissionId": "33333333-3333-4333-8333-333333333333",
-  "moderationStatus": "Approved",
-  "comment": null,
-  "rejectReason": null,
-  "countsForLeaderboard": true,
-  "leaderboardReason": "Verified visit; device GPS was inaccurate"
-}
-```
-
-`countsForLeaderboard: true` includes a location exception; `false` excludes the check-in. Both require an authenticated Admin and a trimmed reason of 1–1000 characters. A Moderator can still decide publication but cannot submit these fields. The server derives the actor and override permission from authenticated claims; JSON cannot supply them. Omit `countsForLeaderboard` to keep the current eligibility decision. There is no separate publication side effect when only eligibility changes.
-
-A manual decision is audited with actor, timestamp and reason. A newer content revision resets the override. Old or repeated moderation messages cannot change the current revision or duplicate points. An included but rejected/pending/private/deleted check-in still receives no points.
-
-## Counting and rollout
-
-The source emits a grant only after an approved shop/roaster addition is actually published or a shop change is applied. Replays, rejected changes, failed application, and unchanged content do not add points. User roaster edits are deferred; administrative edits, imports, beans and home check-ins do not score.
-
-Check-in edit/hide/delete/rejection emits a revocation. Restoring eligibility preserves the first credited timestamp and original week/month. Source timestamps are server-controlled; client `visitedAt` cannot select the score period. The journal uses a stable source key and increasing version and retains revocations to handle out-of-order delivery.
-
-Apply the Account, Shops and Moderation EF migrations before starting updated services. Deploy all three consumers/producers together; mixed versions cannot reliably propagate eligibility decisions. The new fields are nullable or have safe defaults, and migrations retain existing content. No backfill job, contest, prize, or notification campaign is included.
-
-Client work is separate: leaderboard screen, location collection and moderator controls. GPS values are supplied by the device; this check is not protection against deliberate GPS spoofing.
+Per-user administrative activity statistics use separate home-check-in, shop-check-in, added-shop, added-roaster and edit counts rather than points or geo eligibility. Their source filters and periods are described by the current admin users contract.

@@ -899,12 +899,6 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
-                    b.Property<double?>("DeviceLatitude")
-                        .HasColumnType("double precision");
-
-                    b.Property<double?>("DeviceLongitude")
-                        .HasColumnType("double precision");
-
                     b.Property<decimal?>("DoseGrams")
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
@@ -934,30 +928,6 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0);
-
-                    b.Property<DateTime?>("LeaderboardCreditedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("LeaderboardGeoStatus")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)")
-                        .HasDefaultValue("MissingLocation");
-
-                    b.Property<bool?>("LeaderboardOverride")
-                        .HasColumnType("boolean");
-
-                    b.Property<long>("LeaderboardVersion")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasDefaultValue(1L);
-
-                    b.Property<double?>("LocationAccuracyMeters")
-                        .HasColumnType("double precision");
-
-                    b.Property<DateTime?>("LocationCapturedAtUtc")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("ModerationDecisionSequence")
                         .HasColumnType("bigint");
@@ -995,9 +965,6 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<Guid?>("ShelfBagPhotoId")
                         .HasColumnType("uuid");
 
-                    b.Property<double?>("ShopDistanceMeters")
-                        .HasColumnType("double precision");
-
                     b.Property<Guid?>("ShopId")
                         .HasColumnType("uuid");
 
@@ -1016,12 +983,6 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasDefaultValue("");
-
-                    b.Property<double?>("VerifiedShopLatitude")
-                        .HasColumnType("double precision");
-
-                    b.Property<double?>("VerifiedShopLongitude")
-                        .HasColumnType("double precision");
 
                     b.Property<int>("Visibility")
                         .ValueGeneratedOnAdd()
@@ -1537,6 +1498,52 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .IsUnique();
 
                     b.ToTable("CoffeeImportRuns", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeePhotoCutout", b =>
+                {
+                    b.Property<Guid>("MediaPhotoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RecipeVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("QualityScore")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StorageKey")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Width")
+                        .HasColumnType("integer");
+
+                    b.HasKey("MediaPhotoId", "RecipeVersion");
+
+                    b.ToTable("CoffeePhotoCutouts", (string)null);
                 });
 
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct", b =>
@@ -2919,6 +2926,1077 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.ToTable("SavedCollectionPreferences", (string)null);
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DraftRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("PublishedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DraftRevisionId");
+
+                    b.HasIndex("PublishedRevisionId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "UpdatedAtUtc");
+
+                    b.ToTable("EditorialCollections", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EditorialCollections_Status", "\"Status\" IN ('Draft', 'Published', 'Hidden')");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("FromRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("ToRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CollectionId", "CreatedAtUtc");
+
+                    b.ToTable("EditorialCollectionAudits", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionOperation", b =>
+                {
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("ActorId", "RequestId");
+
+                    b.HasIndex("CollectionId");
+
+                    b.ToTable("EditorialCollectionOperations", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CoverContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("CoverPhotoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("CoverSizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CoverStorageKey")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DescriptionBe")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("DescriptionRu")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<long>("Number")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TitleBe")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("TitleRu")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CoverPhotoId");
+
+                    b.HasIndex("CollectionId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("EditorialCollectionRevisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EditorialCollectionRevisions_Order", "\"SortOrder\" >= 0 AND \"SortOrder\" <= 100000");
+
+                            t.HasCheckConstraint("CK_EditorialCollectionRevisions_Scope", "(\"Scope\" = 'Global' AND \"CityId\" IS NULL) OR (\"Scope\" = 'City' AND \"CityId\" IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevisionItem", b =>
+                {
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("NoteBe")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NoteRu")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("RevisionId", "ShopId");
+
+                    b.HasIndex("RevisionId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("EditorialCollectionRevisionItems", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyBusiness", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("LoyaltyBusinesses", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCampaign", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("DiscountPercent")
+                        .HasColumnType("numeric");
+
+                    b.PrimitiveCollection<Guid[]>("DrinkIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("IssuedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Limit")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("ProgramId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Published")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("Stopped")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("Id")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "ProgramId");
+
+                    b.ToTable("LoyaltyCampaigns", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyCampaigns_Values", "\"Limit\" > 0 AND \"IssuedCount\" >= 0 AND \"IssuedCount\" <= \"Limit\" AND \"ExpiresAtUtc\" > \"CreatedAtUtc\" AND ((\"Kind\" = 0 AND \"DiscountPercent\" IS NOT NULL AND \"DiscountPercent\" > 0 AND \"DiscountPercent\" <= 100) OR (\"Kind\" = 1 AND \"DiscountPercent\" IS NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCampaignPoint", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PointId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BusinessId", "CampaignId", "PointId");
+
+                    b.HasIndex("BusinessId", "PointId");
+
+                    b.ToTable("LoyaltyCampaignPoints", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCoupon", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CampaignId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("DiscountPercent")
+                        .HasColumnType("numeric");
+
+                    b.PrimitiveCollection<Guid[]>("DrinkIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("SourceCycle")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("SourceOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("Id")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "CampaignId", "UserId")
+                        .IsUnique()
+                        .HasFilter("\"CampaignId\" IS NOT NULL");
+
+                    b.HasIndex("BusinessId", "MembershipId", "UserId");
+
+                    b.HasIndex("BusinessId", "SourceOrderId", "MembershipId");
+
+                    b.HasIndex("BusinessId", "SourceOrderId", "SourceCycle")
+                        .IsUnique()
+                        .HasFilter("\"SourceOrderId\" IS NOT NULL");
+
+                    b.ToTable("LoyaltyCoupons", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyCoupons_Values", "\"ExpiresAtUtc\" > \"CreatedAtUtc\" AND \"Status\" BETWEEN 0 AND 3 AND ((\"CampaignId\" IS NOT NULL AND \"SourceOrderId\" IS NULL AND \"SourceCycle\" IS NULL) OR (\"CampaignId\" IS NULL AND \"SourceOrderId\" IS NOT NULL AND \"SourceCycle\" IS NOT NULL AND \"SourceCycle\" > 0)) AND (\"SourceOrderId\" IS NULL OR \"DiscountPercent\" IS NULL) AND (\"DiscountPercent\" IS NULL OR (\"DiscountPercent\" > 0 AND \"DiscountPercent\" <= 100))");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCouponRestoration", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CouponId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OriginRedemptionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("BusinessId", "CouponId");
+
+                    b.HasIndex("BusinessId", "OriginRedemptionId")
+                        .IsUnique();
+
+                    b.ToTable("LoyaltyCouponRestorations", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyGrantPoint", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GrantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PointId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BusinessId", "GrantId", "PointId");
+
+                    b.HasIndex("BusinessId", "PointId");
+
+                    b.ToTable("LoyaltyGrantPoints", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyInvitationPoint", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InvitationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PointId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BusinessId", "InvitationId", "PointId");
+
+                    b.HasIndex("BusinessId", "PointId");
+
+                    b.ToTable("LoyaltyInvitationPoints", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyLedgerEntry", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CouponId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("OriginEntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("StampDelta")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("BusinessId", "MembershipId");
+
+                    b.HasIndex("BusinessId", "CouponId", "MembershipId");
+
+                    b.HasIndex("BusinessId", "OrderId", "MembershipId");
+
+                    b.HasIndex("BusinessId", "OriginEntryId", "MembershipId");
+
+                    b.ToTable("LoyaltyLedgerEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyLedgerEntries_Values", "\"Kind\" BETWEEN 0 AND 6 AND ((\"Kind\" IN (0, 5) AND \"StampDelta\" > 0) OR (\"Kind\" = 1 AND \"StampDelta\" < 0) OR (\"Kind\" IN (2, 3, 4) AND \"StampDelta\" = 0) OR \"Kind\" = 6)");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyMembership", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProgramId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Progress")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("RuleVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("Id")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "ProgramId", "UserId")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "RuleVersionId", "ProgramId", "Threshold");
+
+                    b.ToTable("LoyaltyMemberships", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyMemberships_Values", "\"Threshold\" > 0 AND \"Progress\" >= 0 AND \"Progress\" < \"Threshold\"");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyOrder", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PointId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("QuoteRevision")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("SelectedCouponId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("State")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("Id")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "ClientOrderId")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "MembershipId")
+                        .IsUnique()
+                        .HasFilter("\"State\" = 0");
+
+                    b.HasIndex("BusinessId", "PointId");
+
+                    b.HasIndex("BusinessId", "SelectedCouponId")
+                        .IsUnique()
+                        .HasFilter("\"State\" = 0 AND \"SelectedCouponId\" IS NOT NULL");
+
+                    b.HasIndex("BusinessId", "SelectedCouponId", "MembershipId");
+
+                    b.ToTable("LoyaltyOrders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyOrders_Values", "\"ExpiresAtUtc\" > \"CreatedAtUtc\" AND \"QuoteRevision\" > 0 AND \"State\" BETWEEN 0 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPaperTransfer", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("VerifiedStampCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("BusinessId", "MembershipId")
+                        .IsUnique();
+
+                    b.ToTable("LoyaltyPaperTransfers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyPaperTransfers_Values", "\"VerifiedStampCount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPoint", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("OwnerBindingRevision")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("ShopId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = true");
+
+                    b.ToTable("LoyaltyPoints", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyPoints_Revision", "\"OwnerBindingRevision\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPresentation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CouponId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("MembershipRevision")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RuleVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "MembershipId")
+                        .IsUnique()
+                        .HasFilter("\"RevokedAtUtc\" IS NULL AND \"OrderId\" IS NULL");
+
+                    b.HasIndex("BusinessId", "OrderId")
+                        .IsUnique()
+                        .HasFilter("\"OrderId\" IS NOT NULL");
+
+                    b.HasIndex("BusinessId", "CouponId", "MembershipId");
+
+                    b.HasIndex("BusinessId", "MembershipId", "UserId");
+
+                    b.HasIndex("BusinessId", "OrderId", "MembershipId");
+
+                    b.HasIndex("BusinessId", "UserId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("LoyaltyPresentations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyPresentations_Values", "((\"Purpose\" = 'Accrual' AND \"CouponId\" IS NULL) OR (\"Purpose\" = 'Redeem' AND \"CouponId\" IS NOT NULL)) AND \"ExpiresAtUtc\" = \"CreatedAtUtc\" + interval '60 seconds' AND (\"OrderId\" IS NULL OR \"RevokedAtUtc\" IS NULL) AND length(\"TokenHash\") = 64");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyProgram", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CurrentRuleVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("BusinessId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN (1, 2, 3)");
+
+                    b.HasIndex("Id")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "CurrentRuleVersionId", "Id");
+
+                    b.ToTable("LoyaltyPrograms", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyPrograms_Values", "\"Status\" BETWEEN 0 AND 4 AND (\"Status\" NOT IN (1, 2, 3) OR \"CurrentRuleVersionId\" IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyProgramDraft", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProgramId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("DiscountedAccrual")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<Guid[]>("EligibleDrinkIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.PrimitiveCollection<Guid[]>("PointIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.PrimitiveCollection<Guid[]>("RewardDrinkIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<int>("RewardValidityDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BusinessId", "ProgramId");
+
+                    b.ToTable("LoyaltyProgramDrafts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyProgramDrafts_Terms", "\"Threshold\" > 0 AND \"RewardValidityDays\" > 0 AND cardinality(\"EligibleDrinkIds\") > 0 AND cardinality(\"RewardDrinkIds\") > 0 AND cardinality(\"PointIds\") > 0");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyReviewCase", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Resolved")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("BusinessId", "OrderId")
+                        .IsUnique();
+
+                    b.ToTable("LoyaltyReviewCases", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyRulePoint", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RuleVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PointId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BusinessId", "RuleVersionId", "PointId");
+
+                    b.HasIndex("BusinessId", "PointId");
+
+                    b.ToTable("LoyaltyRulePoints", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyRuleVersion", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("DiscountedAccrual")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<Guid[]>("EligibleDrinkIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProgramId")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<Guid[]>("RewardDrinkIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<int>("RewardValidityDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("BusinessId", "ProgramId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("LoyaltyRuleVersions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyRuleVersions_Values", "\"Number\" > 0 AND \"Threshold\" > 0 AND \"RewardValidityDays\" > 0 AND cardinality(\"EligibleDrinkIds\") > 0 AND cardinality(\"RewardDrinkIds\") > 0");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyStaffGrant", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InvitationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("RevokeRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevokedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("BusinessId", "InvitationId")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "UserId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = true");
+
+                    b.HasIndex("BusinessId", "InvitationId", "UserId");
+
+                    b.HasIndex("BusinessId", "RevokedByUserId", "RevokeRequestId")
+                        .IsUnique()
+                        .HasFilter("\"RevokeRequestId\" IS NOT NULL");
+
+                    b.ToTable("LoyaltyStaffGrants", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyStaffGrants_Revocation", "\"Revision\" >= 0 AND ((\"IsActive\" AND \"RevokedAtUtc\" IS NULL AND \"RevokedByUserId\" IS NULL AND \"RevokeRequestId\" IS NULL) OR (NOT \"IsActive\" AND \"RevokedAtUtc\" IS NOT NULL AND \"RevokedByUserId\" IS NOT NULL AND \"RevokeRequestId\" IS NOT NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyStaffInvitation", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AcceptRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AcceptedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ProtectedToken")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
+
+                    b.Property<Guid>("RecipientUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("BusinessId", "CreatorUserId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "RecipientUserId", "AcceptRequestId")
+                        .IsUnique()
+                        .HasFilter("\"AcceptRequestId\" IS NOT NULL");
+
+                    b.ToTable("LoyaltyStaffInvitations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyStaffInvitations_Validity", "\"ExpiresAtUtc\" > \"CreatedAtUtc\" AND \"ExpiresAtUtc\" <= \"CreatedAtUtc\" + interval '7 days' AND ((\"AcceptedAtUtc\" IS NULL AND \"AcceptRequestId\" IS NULL) OR (\"AcceptedAtUtc\" IS NOT NULL AND \"AcceptRequestId\" IS NOT NULL))");
+                        });
+                });
+
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.MenuAggregate.CoffeeDrinkDefinition", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3094,6 +4172,10 @@ namespace CoffeePeek.Shops.Persistance.Migrations
 
                     b.Property<Guid?>("UpdatedByUserId")
                         .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<Guid[]>("_orderedDrinkIds")
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("OrderedDrinkIds");
 
                     b.HasKey("Id");
 
@@ -3783,6 +4865,66 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.ToTable("CheckInPhotoVariantManifests", (string)null);
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Persistance.Loyalty.LoyaltyOperationReceipt", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("ActorId", "Operation", "RequestId")
+                        .IsUnique()
+                        .HasFilter("\"Operation\" = 'CreateBusiness'");
+
+                    b.HasIndex("BusinessId", "ActorId", "Operation", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("LoyaltyOperationReceipts", (string)null);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Persistance.Loyalty.LoyaltyOrderSnapshot", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("BusinessId", "OrderId");
+
+                    b.ToTable("LoyaltyOrderSnapshots", (string)null);
+                });
+
             modelBuilder.Entity("CoffeeShopBrewMethods", b =>
                 {
                     b.Property<Guid>("BrewMethodId")
@@ -4385,6 +5527,331 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevision", null)
+                        .WithMany()
+                        .HasForeignKey("DraftRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevision", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionAudit", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionOperation", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevision", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevisionItem", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevision", null)
+                        .WithMany("Items")
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCampaign", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyProgram", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCampaignPoint", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCampaign", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "CampaignId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPoint", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "PointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCoupon", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCampaign", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "CampaignId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyMembership", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "MembershipId", "UserId")
+                        .HasPrincipalKey("BusinessId", "Id", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyOrder", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "SourceOrderId", "MembershipId")
+                        .HasPrincipalKey("BusinessId", "Id", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCouponRestoration", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCoupon", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "CouponId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyLedgerEntry", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "OriginRedemptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyGrantPoint", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyStaffGrant", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "GrantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPoint", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "PointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyInvitationPoint", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyStaffInvitation", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "InvitationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPoint", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "PointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyLedgerEntry", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyMembership", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCoupon", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "CouponId", "MembershipId")
+                        .HasPrincipalKey("BusinessId", "Id", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyOrder", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "OrderId", "MembershipId")
+                        .HasPrincipalKey("BusinessId", "Id", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyLedgerEntry", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "OriginEntryId", "MembershipId")
+                        .HasPrincipalKey("BusinessId", "Id", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyMembership", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyProgram", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyRuleVersion", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "RuleVersionId", "ProgramId", "Threshold")
+                        .HasPrincipalKey("BusinessId", "Id", "ProgramId", "Threshold")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyOrder", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyMembership", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPoint", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "PointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCoupon", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "SelectedCouponId", "MembershipId")
+                        .HasPrincipalKey("BusinessId", "Id", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPaperTransfer", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyMembership", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPoint", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyBusiness", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPresentation", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyCoupon", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "CouponId", "MembershipId")
+                        .HasPrincipalKey("BusinessId", "Id", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyMembership", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "MembershipId", "UserId")
+                        .HasPrincipalKey("BusinessId", "Id", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyOrder", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "OrderId", "MembershipId")
+                        .HasPrincipalKey("BusinessId", "Id", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyProgram", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyBusiness", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyRuleVersion", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "CurrentRuleVersionId", "Id")
+                        .HasPrincipalKey("BusinessId", "Id", "ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyProgramDraft", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyProgram", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyReviewCase", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyOrder", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyRulePoint", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPoint", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "PointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyRuleVersion", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "RuleVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyRuleVersion", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyProgram", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyStaffGrant", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyStaffInvitation", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "InvitationId", "UserId")
+                        .HasPrincipalKey("BusinessId", "Id", "RecipientUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyStaffInvitation", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyBusiness", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.MenuAggregate.MenuOcrJob", b =>
                 {
                     b.HasOne("CoffeePeek.Shops.Domain.Aggregates.MenuAggregate.ShopMenu", null)
@@ -4474,6 +5941,24 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Persistance.Loyalty.LoyaltyOperationReceipt", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyBusiness", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Persistance.Loyalty.LoyaltyOrderSnapshot", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyOrder", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CoffeeShopBrewMethods", b =>
                 {
                     b.HasOne("CoffeePeek.Shops.Domain.Aggregates.BrewMethods.BrewMethod", null)
@@ -4558,6 +6043,16 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                 });
 
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollection", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection", b =>
+                {
+                    b.Navigation("Revisions");
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollectionRevision", b =>
                 {
                     b.Navigation("Items");
                 });

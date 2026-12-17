@@ -98,7 +98,7 @@ fi
 ''', encoding="utf-8", newline="\n")
         for name in ("ci-deploy.sh", "update.sh", "prepare-images.sh", "prepare-migrations.sh",
                      "apply-migrations.sh", "persist_image_tag.py", "release-lock.sh",
-                     "provision-postgres-roles.sh", "prepare-wolverine-storage.sh"):
+                     "provision-postgres-roles.sh", "prepare-wolverine-storage.sh", "validate-storage-provider.py"):
             shutil.copyfile(SCRIPTS / name, self.scripts / name)
         (self.deploy / "postgres").mkdir()
         for name in ("seed-roles.sql", "provision-service-roles.sql", "restrict-migration-history.sql", "verify-service-roles.sql"):
@@ -111,7 +111,7 @@ fi
 set -euo pipefail
 printf 'tag=%s|%s\\n' "${IMAGE_TAG:-unset}" "$*" >> "$PHOTO_TEST_EVENT_LOG"
 if [[ "${1:-}" == login ]]; then cat >/dev/null; fi
-if [[ "${PHOTO_FAIL:-}" == app && "$*" == 'compose pull account shops moderation media gateway' ]]; then exit 19; fi
+if [[ "${PHOTO_FAIL:-}" == app && "$*" == 'compose pull account shops moderation media gateway coffee-cutout' ]]; then exit 19; fi
 if [[ "${PHOTO_FAIL:-}" == sdk && "$*" == 'pull mcr.microsoft.com/dotnet/sdk:11.0' ]]; then exit 20; fi
 if [[ "$*" == 'image inspect --format {{.Id}} mcr.microsoft.com/dotnet/sdk:11.0' ]]; then
   printf 'sha256:%064d\\n' 1
@@ -192,7 +192,7 @@ exec "$target" "$@"
             ["compose stop " + service for service in ("gateway", "shops", "moderation", "account", "media")],
             [events[i].split("|", 1)[1] for i in stops],
         )
-        required = ("|login -u test-user --password-stdin", "|compose pull account shops moderation media gateway",
+        required = ("|login -u test-user --password-stdin", "|compose pull account shops moderation media gateway coffee-cutout",
                     "|pull mcr.microsoft.com/dotnet/sdk:11.0", "|compose build minio-init",
                     "|compose pull --policy missing postgres redis rabbitmq imgproxy checkin-renderer")
         for action in required:
@@ -295,7 +295,7 @@ exec "$target" "$@"
         result = self.run_script("ci-deploy.sh", DOCKER_HUB_USERNAME="", DOCKER_HUB_PASSWORD="")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         events = self.events()
-        build = next(i for i, line in enumerate(events) if "|compose build account shops moderation media gateway" in line)
+        build = next(i for i, line in enumerate(events) if "|compose build account shops moderation media gateway coffee-cutout" in line)
         stop = next(i for i, line in enumerate(events) if "|compose stop " in line)
         self.assertLess(build, stop)
         self.assertFalse(any("|compose pull account " in line or "|login " in line for line in events))
@@ -354,6 +354,17 @@ exec "$target" "$@"
         self.assertFalse((state / "pending").exists())
 
     def test_actual_ci_ssh_snippet_transports_quoted_credentials_via_stdin_without_argv_exposure(self):
+        # Keep this transport test independent of the host's systemd/root installation,
+        # but verify activation runs after release completion, without registry secrets.
+        installer = self.deploy / "scripts" / "install-stack-service.sh"
+        installer.write_text('''#!/usr/bin/env bash
+set -euo pipefail
+test ! -e .release-state/pending
+test -z "${DOCKER_HUB_PASSWORD+x}"
+test -z "${DEPLOY_IMAGE_TAG+x}"
+flock -n .release-state/lock true
+touch "$PHOTO_TEST_HOST_LIFECYCLE_LOG"
+''', encoding="utf-8", newline="\n")
         workflow = (ROOT / ".github" / "workflows" / "ci-cd.yml").read_text(encoding="utf-8")
         snippet = textwrap.dedent(workflow.split("      - name: Deploy on VPS\n", 1)[1].split("        run: |\n", 1)[1])
         # Run the actual workflow shell, replacing only the VPS absolute filesystem location.
@@ -366,10 +377,12 @@ exec bash -c "${!#}"
 ''')
         environment = self.environment | {"VPS_USER": "test", "VPS_HOST": "unused.invalid", "SSH_OPTS": "",
             "DOCKER_HUB_PASSWORD": PRIVATE + "\nsecond line", "PHOTO_TEST_DEPLOY": self.deploy.as_posix(),
-            "PHOTO_TEST_SSH_LOG": (self.root / "ssh.log").as_posix()}
+            "PHOTO_TEST_SSH_LOG": (self.root / "ssh.log").as_posix(),
+            "PHOTO_TEST_HOST_LIFECYCLE_LOG": (self.root / "host-lifecycle.log").as_posix()}
         result = subprocess.run([BASH, script.as_posix()], cwd=self.root, env=environment,
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertTrue((self.root / "host-lifecycle.log").exists())
         self.assertNotIn(PRIVATE, (self.root / "ssh.log").read_text() + result.stdout + result.stderr)
         self.assertTrue(all(line.startswith("tag=" + TAG + "|") for line in self.events()))
 

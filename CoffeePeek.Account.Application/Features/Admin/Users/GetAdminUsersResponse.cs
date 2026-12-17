@@ -5,4 +5,5 @@ public record GetAdminUsersResponse(
     int TotalItems,
     int TotalPages,
     int CurrentPage,
-    int PageSize);
+    int PageSize,
+    AdminUserActivityPeriod? ActivityPeriod = null);

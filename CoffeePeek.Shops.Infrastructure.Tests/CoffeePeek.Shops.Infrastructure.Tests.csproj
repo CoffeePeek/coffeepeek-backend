@@ -30,6 +30,9 @@
     <ItemGroup>
       <ProjectReference Include="..\CoffeePeek.Shops.Infrastructure\CoffeePeek.Shops.Infrastructure.csproj" />
       <ProjectReference Include="..\CoffeePeek.MediaService\CoffeePeek.MediaService.csproj" />
+      <ProjectReference Include="..\CoffeePeek.Gateway\CoffeePeek.Gateway.csproj" />
+      <ProjectReference Include="..\CoffeePeek.ShopsService\CoffeePeek.ShopsService.csproj" />
+      <Content Include="../CoffeePeek.Gateway/appsettings.json" Link="LoyaltyFixtures/gateway.routes.json" CopyToOutputDirectory="PreserveNewest" />
       <Content Include="../dev/imports/**/coffees.json" Link="CoffeeSnapshots/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
       <Content Include="../docs/data/approved-coffee-waves-2026-12-07.json" Link="approved-coffee-waves-2026-12-07.json" CopyToOutputDirectory="PreserveNewest" />
       <Content Include="../dev/publish-all-shelves.sql" Link="publish-all-shelves.sql" CopyToOutputDirectory="PreserveNewest" />

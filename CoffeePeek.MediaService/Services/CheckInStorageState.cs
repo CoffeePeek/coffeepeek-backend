@@ -8,17 +8,27 @@ public sealed class CheckInStorageState(TimeProvider clock)
     public static readonly TimeSpan MaximumAge = TimeSpan.FromSeconds(30);
     private long lastSuccess;
     private int verified;
+    private StorageAuditFailure? lastFailure;
 
     public bool IsReady => Volatile.Read(ref verified) == 1
         && clock.GetElapsedTime(Interlocked.Read(ref lastSuccess)) < MaximumAge;
 
+    public StorageAuditFailure? LastFailure => Volatile.Read(ref lastFailure);
+    public string SafeFailureDescription => IsReady ? "None" : (LastFailure ?? (Volatile.Read(ref verified) == 1
+        ? StorageAuditFailure.LeaseExpired : StorageAuditFailure.Unverified)).SafeDescription;
+
     public void MarkVerified(long observedAt)
     {
         Interlocked.Exchange(ref lastSuccess, observedAt);
+        Volatile.Write(ref lastFailure, null);
         Volatile.Write(ref verified, 1);
     }
 
-    public void Invalidate() => Volatile.Write(ref verified, 0);
+    public void Invalidate(StorageAuditFailure? failure = null)
+    {
+        Volatile.Write(ref lastFailure, failure ?? StorageAuditFailure.Unverified);
+        Volatile.Write(ref verified, 0);
+    }
 
     public void RequireReady()
     {

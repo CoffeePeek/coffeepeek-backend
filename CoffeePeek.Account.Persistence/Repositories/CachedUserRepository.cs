@@ -17,6 +17,10 @@ public class CachedUserRepository(
 
     public Task Add(User user, CancellationToken ct = default) => decorated.Add(user, ct);
 
+    // Availability must observe the database rather than a cached profile.
+    public Task<bool> IsUsernameTaken(string username, Guid exceptUserId, CancellationToken ct = default) =>
+        decorated.IsUsernameTaken(username, exceptUserId, ct);
+
     public async Task Delete(User user, CancellationToken ct = default)
     {
         await decorated.Delete(user, ct);

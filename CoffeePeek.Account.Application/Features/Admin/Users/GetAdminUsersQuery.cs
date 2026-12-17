@@ -8,4 +8,8 @@ public record GetAdminUsersQuery(
     [Range(1, 100)] int PageSize = 20,
     [StringLength(100)] string? Search = null,
     [StringLength(50)] string? Role = null,
-    UserActivityFilter? Activity = null);
+    UserActivityFilter? Activity = null,
+    [Required, RegularExpression("^(all|week|month)$")] string Period = "all",
+    [Required, RegularExpression("^(createdAtUtc|homeCheckIns|shopCheckIns|addedShops|addedRoasters|edits)$")] string SortBy = "createdAtUtc",
+    [Required, RegularExpression("^(asc|desc)$")] string SortDirection = "desc",
+    DateOnly? Date = null);

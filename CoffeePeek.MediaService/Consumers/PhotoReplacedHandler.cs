@@ -16,7 +16,7 @@ public class PhotoReplacedHandler(IPhotoRepository photoRepository)
         if (message.OwnerType == "User") return null;
 
         var oldPhoto = await photoRepository.GetByIdAsync(message.OldPhotoId, ct);
-        if (oldPhoto is null || oldPhoto.Id == message.NewPhotoId
+        if (oldPhoto is null || oldPhoto.OwnerType == OwnerType.EditorialCollection || oldPhoto.Id == message.NewPhotoId
             || oldPhoto.Status is PhotoStatus.PendingDeletion or PhotoStatus.Deleted) return null;
 
         oldPhoto.Status = PhotoStatus.PendingDeletion;

@@ -11,8 +11,16 @@ REPO_ROOT="$(cd "${DEPLOY_DIR}/.." && pwd)"
 cd "${DEPLOY_DIR}"
 source "${SCRIPT_DIR}/release-lock.sh"
 lock_release
+set -a
+# shellcheck disable=SC1091
+source .env
+set +a
+
+# Validate the selected storage before generating secrets, pulling images or stopping writers.
+python3 "${SCRIPT_DIR}/validate-storage-provider.py"
 bash "${SCRIPT_DIR}/ensure-secrets.sh"
 set -a
+# Reload generated database/application secrets after the read-only storage gate.
 # shellcheck disable=SC1091
 source .env
 set +a
@@ -40,7 +48,8 @@ bash "${SCRIPT_DIR}/check-coffee-import.sh"
 
 # Registry/build/network failures must occur while the old application is still running.
 bash "${SCRIPT_DIR}/prepare-images.sh"
-if [[ -z "$(docker compose ps -a -q minio)" ]] &&
+if [[ "${STORAGE_PROVIDER:-minio}" == "minio" ]] &&
+   [[ -z "$(docker compose ps -a -q minio)" ]] &&
    ! docker image inspect "${MINIO_SERVER_IMAGE:-quay.io/minio/minio:latest}" >/dev/null 2>&1; then
   echo "Preload the approved MinIO server image and set MINIO_SERVER_IMAGE." >&2
   exit 1
@@ -75,7 +84,11 @@ trap 'echo "Release unfinished. Inspect deploy/.release-state/journal before ret
 
 release_checkpoint "starting-infrastructure"
 echo "==> Ensuring infrastructure is up..."
-docker compose up -d --no-recreate postgres redis rabbitmq minio
+infrastructure=(postgres redis rabbitmq)
+if [[ "${STORAGE_PROVIDER:-minio}" == "minio" ]]; then
+  infrastructure+=(minio)
+fi
+docker compose up -d --no-recreate "${infrastructure[@]}"
 for ((attempt = 1; ; attempt++)); do
   if docker compose exec -T postgres pg_isready -U "${POSTGRES_USER}" >/dev/null 2>&1; then
     break

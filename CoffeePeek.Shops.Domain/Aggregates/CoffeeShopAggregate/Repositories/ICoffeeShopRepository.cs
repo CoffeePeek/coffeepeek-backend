@@ -4,6 +4,7 @@ namespace CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 
 public interface ICoffeeShopRepository
 {
+    Task<CoffeeShop?> LockOwnedShopForMenuAsync(Guid shopId, Guid ownerId, CancellationToken ct);
     Task<CoffeeShop?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<CoffeeShop?> GetByIdForOwnerAsync(Guid id, Guid ownerUserId, CancellationToken ct = default);
     Task<CoffeeShop?> GetByIdWithCatalogsAsync(Guid id, CancellationToken ct = default);

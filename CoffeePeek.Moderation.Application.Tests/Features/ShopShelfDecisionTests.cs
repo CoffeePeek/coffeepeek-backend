@@ -1,3 +1,4 @@
+using CoffeePeek.Moderation.Application.Abstractions;
 using CoffeePeek.Contract.Dtos.CoffeeShop;
 using CoffeePeek.Contract.Enums;
 using CoffeePeek.Contract.Events.Moderation;
@@ -46,7 +47,7 @@ public sealed class ShopShelfDecisionTests
         Assert.Equal(409, (await DecideShopChangeRequestHandler.Handle(decision with { Status = ModerationStatus.Rejected },
             repo.Object, audit, bus.Object, ct)).Item1.StatusCode);
         Assert.Equal(409, (await UpdateShopChangeRequestHandler.Handle(new(request.Id, Section.Description,
-            new(Description: "changed"), user), repo.Object, Mock.Of<IUnitOfWork>(), ct)).StatusCode);
+            new(Description: "changed"), user), repo.Object, Mock.Of<IUnitOfWork>(), Mock.Of<IMenuDrinkCatalog>(), ct)).StatusCode);
         Assert.False(request.CompleteShelfReview(Guid.NewGuid(), null, DateTime.UtcNow));
         var reason = applied ? null : "Shelf changed; please reload.";
         Assert.True(request.CompleteShelfReview(user, reason, DateTime.UtcNow));

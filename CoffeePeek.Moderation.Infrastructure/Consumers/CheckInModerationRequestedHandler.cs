@@ -43,8 +43,7 @@ public static class CheckInModerationRequestedHandler
                 CoffeeProductId = home.CoffeeProductId, BeanName = home.BeanName, RoasterName = home.RoasterName,
                 DoseGrams = home.DoseGrams,
                 BrewDurationSeconds = home.BrewDurationSeconds, TasteScore = home.TasteScore
-            } : null, message.LeaderboardGeoStatus, message.ShopDistanceMeters,
-            message.LocationAccuracyMeters, message.LocationCapturedAtUtc);
+            } : null);
         repository.Add(review);
         // Existing xmin concurrency + durable EF outbox retry the entire handler after unique-key races.
         await unitOfWork.SaveChangesAsync(ct);

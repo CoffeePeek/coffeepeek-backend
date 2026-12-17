@@ -1,10 +1,12 @@
 using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Application.Common.Options;
+using CoffeePeek.Account.Application.Features.Newsletter;
 using CoffeePeek.Account.Domain.Entities.AccountDeletionRequestAggregate;
 using CoffeePeek.Account.Domain.Entities.PhotoMetadataAggregate;
 using CoffeePeek.Account.Domain.Entities.RoleAggregate;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Persistence.Configuration;
+using CoffeePeek.Account.Persistence.Newsletter;
 using CoffeePeek.Account.Persistence.PublicAddresses;
 using CoffeePeek.Account.Persistence.Profiles;
 using CoffeePeek.Account.Persistence.Repositories;
@@ -14,6 +16,8 @@ using CoffeePeek.Shared.Persistence;
 using CoffeePeek.Shared.Persistence.Data;
 using CoffeePeek.Shared.Persistence.Extensions;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -31,7 +35,7 @@ public static class DependencyInjection
         {
             builder.AddNpgsqlDbContext<AccountDbContext>(
                 connectionName: AppResources.AccountDb,
-                configureDbContextOptions: opt => opt.AddInterceptors(new AuditInterceptor()),
+                configureDbContextOptions: ConfigureAccountDatabase,
                 configureSettings: settings => { settings.DisableRetry = true; }
             );
         }
@@ -41,7 +45,7 @@ public static class DependencyInjection
 
             services.AddDatabase<AccountDbContext>(
                 connectionString,
-                opt => opt.AddInterceptors(new AuditInterceptor())
+                ConfigureAccountDatabase
             );
         }
 
@@ -61,12 +65,16 @@ public static class DependencyInjection
         services.AddScoped<IProfileSocialStore, ProfileSocialStore>();
         services.AddScoped<IUserBlockStore, UserBlockStore>();
         services.AddScoped<IRoasterContributionStore, RoasterContributionStore>();
-        services.AddScoped<CoffeePeek.Account.Application.Features.Leaderboards.ILeaderboardStore,
-            CoffeePeek.Account.Persistence.Leaderboards.LeaderboardStore>();
         services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.IPushNotificationStore,
             CoffeePeek.Account.Persistence.Notifications.PushNotificationStore>();
+        services.AddScoped<INewsletterPreferenceStore, NewsletterPreferenceStore>();
+        services.AddScoped<INewsletterSync, NewsletterSync>();
         services.AddCacheModule();
 
         return services;
     }
+
+    internal static void ConfigureAccountDatabase(DbContextOptionsBuilder options) =>
+        options.AddInterceptors(new AuditInterceptor(), new AccountTransactionFailureLogger())
+            .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.TransactionError));
 }

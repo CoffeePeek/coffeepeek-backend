@@ -1,0 +1,165 @@
+name: Coffee import production
+
+on:
+  push:
+    branches: [codex/coffee-import-production]
+    paths: [.github/workflows/coffee-import-production.yml]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Install the collector release, or resume a stopped rollout after successful smoke verification.
+        type: choice
+        default: rollout
+        options: [rollout, resume]
+      expected_application_tag:
+        description: Exact inspected application image tag; this rollout preserves the running images.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coffeepeek-coffee-import-rollout
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+      - name: Trust deployment host
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: bash deploy/scripts/configure-vps-ssh.sh
+      - name: Inspect coffee job without changing production
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -T -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 \
+            "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          set +x
+          cd /opt/coffeepeek
+          hostname
+          df -h /
+          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
+          systemctl show coffeepeek-coffee-import.timer -p ActiveState -p UnitFileState -p NextElapseUSecRealtime
+          systemctl show coffeepeek-coffee-import.service -p ActiveState -p SubState -p Result -p ExecMainStatus
+          python3 - <<'PY'
+          import json, shlex
+          from pathlib import Path
+          for file, allowed in ((Path('deploy/.env'), {'STORAGE_PROVIDER','IMAGE_TAG','COFFEE_IMPORT_MAPPING_FILE','COFFEE_IMPORT_SHOPS_PORT','COFFEE_IMPORT_MEDIA_PORT'}),
+                                (Path('/etc/coffeepeek/coffee-import.env'), {'COFFEE_IMPORT_SOURCES','COFFEE_IMPORT_SHOPS_URL','COFFEE_IMPORT_MEDIA_URL'})):
+              if file.exists():
+                  for line in file.read_text().splitlines():
+                      key, _, value = line.partition('=')
+                      if key in allowed: print(key, shlex.split(value))
+          for file in ('/etc/coffeepeek/roaster-mapping.json','/var/lib/coffeepeek-coffee-import/last-run.json'):
+              path=Path(file)
+              if path.exists(): print(file, json.dumps(json.loads(path.read_text()), ensure_ascii=False))
+          pending=Path('deploy/.release-state/pending')
+          print('PENDING_RELEASE', pending.read_text().strip() if pending.exists() else None)
+          PY
+          REMOTE
+
+  rollout:
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate collector release
+        run: |
+          python -m pip install -r dev/coffee-import/requirements.txt
+          python -X utf8 -m unittest discover -s dev/coffee-import -p 'test_*.py' -q
+          bash -n deploy/scripts/rollout-coffee-import.sh
+          bash -n deploy/scripts/smoke-coffee-import.sh
+      - uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+      - name: Trust deployment host
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: bash deploy/scripts/configure-vps-ssh.sh
+      - name: Stage versioned collector release
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          release_dir="/opt/coffeepeek-coffee-import/releases/$GITHUB_SHA"
+          tar -czf - dev/coffee-import deploy/scripts/smoke-coffee-import.sh deploy/scripts/rollout-coffee-import.sh | \
+            ssh -T -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 \
+            "$VPS_USER@$VPS_HOST" "umask 077; mkdir -p '$release_dir'; tar -xzf - -C '$release_dir'"
+      - name: Configure roasters and start new-source import
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          EXPECTED_APPLICATION_TAG: ${{ inputs.expected_application_tag || 'sha-e9724221205d12f09ba07d1ca90d8316f780e8fc' }}
+          COFFEE_ROLLOUT_OPERATION: ${{ inputs.operation || 'resume' }}
+        run: |
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_APPLICATION_TAG" =~ ^sha-[0-9a-f]{40}$ ]]
+          [[ "$COFFEE_ROLLOUT_OPERATION" == rollout || "$COFFEE_ROLLOUT_OPERATION" == resume ]]
+          ssh -T -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            "$VPS_USER@$VPS_HOST" "bash /opt/coffeepeek-coffee-import/releases/$GITHUB_SHA/deploy/scripts/rollout-coffee-import.sh /opt/coffeepeek-coffee-import/releases/$GITHUB_SHA $EXPECTED_APPLICATION_TAG $COFFEE_ROLLOUT_OPERATION"
+
+  verify_and_enable:
+    needs: rollout
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+      - name: Trust deployment host
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: bash deploy/scripts/configure-vps-ssh.sh
+      - name: Verify seven imports and restore daily schedule
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -T -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/coffeepeek_known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          set +x
+          deadline=$((SECONDS+3300))
+          while true; do
+            state="$(systemctl show coffeepeek-coffee-import.service -p ActiveState --value)"
+            case "$state" in active|activating|deactivating) ;; *) break ;; esac
+            if (( SECONDS >= deadline )); then echo 'Import is still running; inspect the regular unit before changing its override.' >&2; exit 1; fi
+            sleep 15
+          done
+          systemctl show coffeepeek-coffee-import.service -p Result -p ExecMainStatus -p ActiveState
+          journalctl -u coffeepeek-coffee-import.service -n 40 --no-pager -o cat
+          [[ "$(systemctl show coffeepeek-coffee-import.service -p Result --value)" == success ]]
+          cd /opt/coffeepeek/deploy
+          source scripts/release-lock.sh
+          lock_release
+          require_no_pending_release
+          set -a
+          source .env
+          source /etc/coffeepeek/coffee-import.env
+          set +a
+          backup="$(cat /opt/coffeepeek-coffee-import/latest-rollout-backup)"
+          /opt/coffeepeek-coffee-import/.venv/bin/python -X utf8 ../dev/coffee-import/verify_new_roasters_production.py "$backup"
+          rm -f /run/coffeepeek/coffee-import-override.env
+          bash scripts/enable-coffee-import.sh
+          echo 'Seven-source import verified; the 22-source daily timer is enabled.'
+          REMOTE

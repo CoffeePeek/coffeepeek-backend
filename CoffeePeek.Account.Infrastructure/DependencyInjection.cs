@@ -76,6 +76,10 @@ public static class DependencyInjection
 
         services.AddHttpClient("admin-stats");
         services.AddScoped<IAdminStatsClient, AdminStatsClient>();
+        services.AddHttpClient("admin-user-activity", client => client.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllResilienceHandlers();
+        services.AddScoped<CoffeePeek.Account.Application.Features.Admin.Users.IAdminUserActivityClient, AdminUserActivityClient>();
 
         services.AddHttpClient("notification-target-shops", client =>
         {

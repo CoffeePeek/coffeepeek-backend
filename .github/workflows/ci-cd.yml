@@ -12,6 +12,7 @@ on:
       - develop
       - main
       - 'codex/photo-*'
+      - 'codex/migration-loyalty-*'
   workflow_dispatch:
     inputs:
       recover_failed_release:
@@ -89,6 +90,11 @@ jobs:
 
       - name: Test Cloudflare relay
         run: node --test deploy/cloudflare/coffeepeek-proxy.test.mjs
+
+      - name: Verify ordered host lifecycle
+        run: |
+          python3 -X utf8 -m unittest discover -s dev/deployment -p 'test_*.py' -v
+          systemd-analyze verify deploy/systemd/coffeepeek-stack.service
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
@@ -185,6 +191,11 @@ jobs:
           dotnet test CoffeePeek.MediaService.Tests/CoffeePeek.MediaService.Tests.csproj --configuration Release --no-build \
             --filter 'FullyQualifiedName~CheckInPhotoStorageLiveTests|FullyQualifiedName~PhotoVariantQueueLiveTests|FullyQualifiedName~PhotoVariantPipelineLiveTests|FullyQualifiedName~PhotoVariantOutboxLiveTests|FullyQualifiedName~OwnershipEvidenceBindingLiveTests|FullyQualifiedName~AvatarReplacementLiveTests' --verbosity normal
           mkdir -p .test-results/media-backfill
+          for class in CoffeeCutoutJobsLiveTests CoffeeCutoutOutboxLiveTests; do
+            dotnet CoffeePeek.MediaService.Tests/bin/Release/net11.0/CoffeePeek.MediaService.Tests.dll \
+              -class "CoffeePeek.MediaService.Tests.${class}" \
+              -failSkips -noAutoReporters -trx ".test-results/media-backfill/${class}.trx"
+          done
           dotnet CoffeePeek.MediaService.Tests/bin/Release/net11.0/CoffeePeek.MediaService.Tests.dll \
             -class 'CoffeePeek.MediaService.Tests.PhotoBackfillRunLiveTests' \
             -failSkips -noAutoReporters -trx .test-results/media-backfill/runs.trx
@@ -237,9 +248,15 @@ jobs:
             DiscoveryFuzzySearchLiveTests \
             DiscoveryMapQueryLiveTests \
             CoffeeImportRecoveryLiveTests \
+            RoasterCoffeeShelfLiveTests \
+            CoffeeCutoutProjectionLiveTests \
             ShopProfileWolverineLiveTests \
             ShopProfileRevisionLiveTests \
             OwnerCoffeeShelfLiveTests \
+            LoyaltyFoundationMigrationLiveTests \
+            LoyaltyFoundationLiveTests \
+            LoyaltyStaffAccessLiveTests \
+            LoyaltyProgramsLiveTests \
             BusinessOwnershipLiveTests \
             BusinessOwnershipMigrationLiveTests \
             SavedCollectionsMigrationLiveTests \
@@ -254,6 +271,7 @@ jobs:
             DrinkCatalogWriteProtocolLiveTests \
             AppDownloadRedirectDurabilityLiveTests \
             ShopMenuManualWriteLiveTests \
+            OwnerShopMenuOrderHttpLiveTests \
             MenuOcrJobLiveTests \
             ShopEquipmentLiveTests \
             ShopChangeRequestMenuLiveTests \
@@ -274,8 +292,10 @@ jobs:
             CityReferenceLiveTests \
             CityCatalogFreshReadLiveTests; do
             result=".test-results/shops-live/${class}.trx"
+            # Manual fixture waits for an interactive loopback client and is not a CI test.
             dotnet "$assembly" \
               -class "CoffeePeek.Shops.Infrastructure.Tests.LivePostgres.${class}" \
+              -nomethod "CoffeePeek.Shops.Infrastructure.Tests.LivePostgres.LoyaltyProgramsLiveTests.ManualLoyaltyApiFixtureSession" \
               -failSkips -noAutoReporters -trx "$result"
             python3 - "$result" "$class" <<'PY'
           import sys
@@ -341,7 +361,7 @@ jobs:
           PGPASSFILE="$pgpass_file" \
             dotnet test CoffeePeek.Account.Infrastructure.Tests/CoffeePeek.Account.Infrastructure.Tests.csproj \
               --configuration Release --no-build \
-              --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~AccountLiveStatsOverviewTests|FullyQualifiedName~PushNotificationsLiveTests|FullyQualifiedName~AccountAvatarLiveTests|FullyQualifiedName~RefreshTokenRotationLiveTests|FullyQualifiedName~AccountSessionLifetimeTests|FullyQualifiedName~UsernameSelectionLiveMigrationTests|FullyQualifiedName~UsernameSelectionLiveWriteTests' \
+              --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~AccountLiveStatsOverviewTests|FullyQualifiedName~PushNotificationsLiveTests|FullyQualifiedName~AccountAvatarLiveTests|FullyQualifiedName~RefreshTokenRotationLiveTests|FullyQualifiedName~AccountSessionLifetimeTests|FullyQualifiedName~UsernameSelectionLiveMigrationTests|FullyQualifiedName~UsernameSelectionLiveWriteTests|FullyQualifiedName~UsernameSelectionRepairMigrationTests' \
               --logger 'trx;LogFileName=account-live.trx' --results-directory .test-results/account-live \
               --verbosity normal
 
@@ -364,9 +384,12 @@ jobs:
         run: |
           python -m pip install -r dev/coffee-import/requirements.txt
           python -m pip install 'PyYAML==6.0.3'
+          python -m pip install 'pillow==13.0.0'
+          python -X utf8 -m unittest discover -s dev/coffee-cutout -p 'test_*.py' -v
           python -X utf8 -m unittest discover -s dev -p 'test_discovery_contract.py' -v
           python -X utf8 dev/test_ownership_smoke.py
           python -X utf8 -m unittest discover -s dev/performance -p 'test_*.py' -v
+          python -X utf8 -m unittest discover -s dev/attribution -p 'test_*.py' -v
           python -X utf8 -m unittest discover -s dev/photo-variants -p 'test_photo_*.py' -v
           python -X utf8 -m unittest discover -s dev/coffee-import -p 'test_*.py' -v
           for script in deploy/scripts/*.sh; do bash -n "$script"; done
@@ -399,6 +422,10 @@ jobs:
           - service: gateway
             dockerfile: CoffeePeek.Gateway/Gateway.Dockerfile
             image: gateway
+          - service: coffee-cutout
+            context: dev/coffee-cutout
+            dockerfile: dev/coffee-cutout/Dockerfile
+            image: coffeepeek.coffee-cutout
 
     env:
       REGISTRY: docker.io
@@ -420,7 +447,7 @@ jobs:
       - name: Build and push image
         uses: docker/build-push-action@v7
         with:
-          context: .
+          context: ${{ matrix.context || '.' }}
           file: ${{ matrix.dockerfile }}
           push: true
           tags: |
@@ -513,5 +540,8 @@ jobs:
               export DOCKER_HUB_USERNAME DOCKER_HUB_PASSWORD DEPLOY_IMAGE_TAG RECOVER_FAILED_RELEASE
               cd /opt/coffeepeek/deploy
               chmod +x scripts/*.sh
-              exec bash scripts/ci-deploy.sh
+              bash scripts/ci-deploy.sh
+              # The child has released its deployment lock before systemd starts the stack.
+              unset DOCKER_HUB_USERNAME DOCKER_HUB_PASSWORD DEPLOY_IMAGE_TAG RECOVER_FAILED_RELEASE
+              exec bash scripts/install-stack-service.sh
             '\'''

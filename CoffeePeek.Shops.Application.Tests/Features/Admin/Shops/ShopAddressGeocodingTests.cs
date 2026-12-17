@@ -1,3 +1,4 @@
+using CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate;
 using System;
 using System.Net.Http;
 using System.Threading;
@@ -131,7 +132,7 @@ public class ShopAddressGeocodingTests
             ? await UpdateOwnerCoffeeShopHandler.Handle(
                 new(_shop.Id, _ownerId, "Edited name", "Edited description", null, null, null, null,
                     location, schedules, null) { ExpectedRevision = expectedRevision },
-                _shops.Object, _cities.Object, equipment, beans, roasters, brew, _bus.Object, media, _geocoder.Object, _ct)
+                _shops.Object, _cities.Object, equipment, beans, roasters, brew, _bus.Object, media, _geocoder.Object, _ct, Mock.Of<IQueryShopTagRepository>())
             : await UpdateAdminCoffeeShopHandler.Handle(
                 new(_shop.Id, "Edited name", "Edited description", ContractPriceRange.Expensive, null,
                     location, null, schedules, null) { ExpectedRevision = expectedRevision },

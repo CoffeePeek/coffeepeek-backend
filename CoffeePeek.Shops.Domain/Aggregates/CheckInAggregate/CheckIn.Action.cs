@@ -112,7 +112,7 @@ public partial class CheckIn
     }
 
     public bool ApplyModerationDecision(int revision, Guid submissionId, long sequence,
-        CheckInModerationState state, string? reason, DateTime decidedAt, bool? leaderboardOverride = null)
+        CheckInModerationState state, string? reason, DateTime decidedAt)
     {
         if (DeletedAtUtc != null || Visibility != CheckInVisibility.Public
             || revision != ContentRevision || submissionId == Guid.Empty || sequence <= ModerationDecisionSequence
@@ -124,8 +124,6 @@ public partial class CheckIn
         ModerationState = state;
         ApprovedRevision = state == CheckInModerationState.Approved ? ContentRevision : null;
         RejectionReason = state == CheckInModerationState.Rejected ? reason : null;
-        LeaderboardOverride = leaderboardOverride;
-        if (CountsForLeaderboard) LeaderboardCreditedAtUtc ??= decidedAt;
         if (state == CheckInModerationState.Approved) FirstPublishedAtUtc ??= decidedAt;
         Touch();
         return true;
@@ -158,7 +156,6 @@ public partial class CheckIn
         ModerationSubmissionId = null;
         ModerationDecisionSequence = 0;
         RejectionReason = null;
-        LeaderboardOverride = null;
     }
 
     private void EnsureNotDeleted()
@@ -170,6 +167,5 @@ public partial class CheckIn
     {
         RowVersion = Guid.NewGuid();
         UpdatedAtUtc = DateTime.UtcNow;
-        LeaderboardVersion = checked(LeaderboardVersion + 1);
     }
 }

@@ -46,7 +46,7 @@ public class PhotoRepository(MediaDbContext dbContext) : IPhotoRepository
     {
         var expiry = DateTime.UtcNow.AddHours(-24);
         return await _repository.Where(p => p.Id == photoId && p.OwnerId == ownerId
-                && p.OwnerType != OwnerType.OwnershipEvidence && p.OwnershipClaimId == null
+                && p.OwnerType != OwnerType.OwnershipEvidence && p.OwnerType != OwnerType.EditorialCollection && p.OwnershipClaimId == null
                 && p.ShopAttachmentId == null && p.ShelfBagId == null && p.CollectionId == null
                 && !p.StorageKey.StartsWith("collection-covers/")
                 && ((p.CheckInId == null && p.Status == PhotoStatus.Pending && p.UploadedAt >= expiry)

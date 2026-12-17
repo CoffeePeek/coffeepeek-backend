@@ -21,6 +21,16 @@ loggers and outbound tracing are disabled for these requests; application logs a
 user-visible errors do not include raw upstream bodies or exception messages.
 Redirects and automatic retries of billed requests are disabled.
 
+The backend opts into streaming with `x-coffeepeek-gemini-stream: 1`. The updated
+Worker maps that request to `streamGenerateContent?alt=sse` and forwards its body
+without buffering. The parser joins non-thought text chunks and still requires a
+terminal `STOP`; interrupted or blocked streams never publish a partial menu.
+The same overall request deadline covers response headers, chunks and 429/503
+retries. Legacy clients and relays retain the ordinary JSON response during a
+rolling update. Publish `deploy/cloudflare/coffeepeek-proxy.mjs` to the existing
+Worker as well as deploying the backend; copying the file onto the VPS does not
+update Cloudflare. A 524 remains a failure and is never blindly replayed.
+
 The parser sends at most four inline images, requests structured JSON and accepts
 only a complete `STOP` response. Blocked, truncated or malformed model output is a
 failure, never an empty successful menu. Caller cancellation propagates.

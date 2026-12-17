@@ -6,6 +6,7 @@ using CoffeePeek.Shops.Application.Features.CoffeeShop.GetCoffeeShop;
 using CoffeePeek.Shops.Application.Features.Menu;
 using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 using CoffeePeek.Shops.Persistance.Configuration;
+using CoffeePeek.Shops.Persistance.Repositories;
 using CoffeePeek.Shops.Persistance.Queries;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -16,7 +17,7 @@ public sealed class CoffeeWaveQueryTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     [Fact]
-    public async Task FilterIsGlobalForDiscoveryListAndBothMaps_UnknownIsExcluded()
+    public async Task FilterIsGlobalForAdminListDiscoveryListAndBothMaps_UnknownIsExcluded()
     {
         await using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
@@ -29,14 +30,20 @@ public sealed class CoffeeWaveQueryTests
         }).ToArray();
         await db.SaveChangesAsync(Ct);
         var expected = all.Where(s => s.CoffeeWave == 3).OrderBy(s => s.Name).ToArray();
-        var discoverySlugs = new List<string>();
+        var repo = new AdminCoffeeShopQueryRepository(db);
+        var adminIds = new List<Guid>(); var discoverySlugs = new List<string>();
         var store = Store(db);
         for (var page = 1; page <= 4; page++)
         {
+            var (items, total) = await repo.GetPagedAsync(page, 4, null, null, Ct,
+                options: new() { CoffeeWave = 3, SortBy = "name", SortDirection = "asc" });
+            Assert.Equal(expected.Length, total); Assert.All(items, s => Assert.Equal(3, s.CoffeeWave));
+            adminIds.AddRange(items.Select(s => s.Id));
             var result = await store.SearchShopsAsync(new() { Page = page, PageSize = 4, Sort = "name_asc", Filters = new() { CoffeeWave = 3 } }, null, Ct);
             Assert.Equal(expected.Length, result.TotalItems); Assert.All(result.Items, s => Assert.Equal(3, s.CoffeeWave));
             discoverySlugs.AddRange(result.Items.Select(s => s.Address.Slug));
         }
+        Assert.Equal(expected.Select(s => s.Id), adminIds);
         Assert.Equal(expected.Select(s => s.PublicSlug), discoverySlugs);
         var unfiltered = await store.SearchShopsAsync(new() { PageSize = 100, Filters = new() { CoffeeWave = null } }, null, Ct);
         Assert.Equal(27, unfiltered.TotalItems);

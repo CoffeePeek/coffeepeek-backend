@@ -16,7 +16,7 @@ public sealed class PhotoVariantReader : IPhotoVariantReader, IDisposable
     {
         if (options.Value.ReadAccessKey == storage.Value.AccessKey || options.Value.ReadAccessKey == options.Value.AccessKey)
             throw new InvalidOperationException("Variant downloads require a separate read-only storage identity.");
-        client = MinioClients.Create(storage.Value.Endpoint, options.Value.ReadAccessKey, options.Value.ReadSecretKey);
+        client = MinioClients.Create(storage.Value.Endpoint, options.Value.ReadAccessKey, options.Value.ReadSecretKey, storage.Value.Region);
         bucket = options.Value.BucketName;
         this.state = state;
     }

@@ -15,7 +15,7 @@ public sealed class CheckInPhotoReader : ICheckInPhotoReader, IDisposable
     public CheckInPhotoReader(IOptions<MinIOOptions> storage, IOptions<CheckInPhotoReadOptions> credentials,
         CheckInStorageState state)
     {
-        client = MinioClients.Create(storage.Value.Endpoint, credentials.Value.AccessKey, credentials.Value.SecretKey);
+        client = MinioClients.Create(storage.Value.Endpoint, credentials.Value.AccessKey, credentials.Value.SecretKey, storage.Value.Region);
         bucket = storage.Value.CheckInBucketName;
         this.state = state;
     }

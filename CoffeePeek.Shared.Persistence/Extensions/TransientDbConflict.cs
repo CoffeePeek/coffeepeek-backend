@@ -1,3 +1,4 @@
+using CoffeePeek.Shared.Kernel.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -19,6 +20,10 @@ public static class TransientDbConflict
         {
             if (ex is DbUpdateConcurrencyException)
                 return true;
+            // The account boundary marks an explicit occupied-name choice as permanent.
+            // Raw unique violations may still be provisional OAuth/slug allocation races.
+            if (ex is ConflictException { ErrorCode: "USERNAME_TAKEN", StatusCode: null or 409 })
+                return false;
             if (ex is PostgresException { SqlState: UniqueViolation or SerializationFailure })
                 return true;
         }

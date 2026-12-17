@@ -29,6 +29,7 @@ namespace Internal.Generated.WolverineHandlers
             Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Wolverine.Runtime.ScopedMessageContextHolder>(serviceScope.ServiceProvider).Context = context;
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var shopsDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Persistance.Configuration.ShopsDbContext>(serviceScope.ServiceProvider);
+            var queryShopTagRepository = new CoffeePeek.Shops.Persistance.Repositories.QueryShopTagRepository(shopsDbContext);
             var queryBrewMethodRepository = new CoffeePeek.Shops.Persistance.Repositories.QueryBrewMethodRepository(shopsDbContext);
             var queryRoasterRepository = new CoffeePeek.Shops.Persistance.Repositories.QueryRoasterRepository(shopsDbContext);
             var queryCoffeeBeanRepository = new CoffeePeek.Shops.Persistance.Repositories.QueryCoffeeBeanRepository(shopsDbContext);
@@ -56,7 +57,7 @@ namespace Internal.Generated.WolverineHandlers
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Shops.Application.Features.Owner.UpdateOwnerCoffeeShopHandler");
 
                 // The actual message execution
-                var outgoing1 = await CoffeePeek.Shops.Application.Features.Owner.UpdateOwnerCoffeeShopHandler.Handle(updateOwnerCoffeeShopCommand, coffeeShopRepository, queryCityRepository, queryEquipmentRepository, queryCoffeeBeanRepository, queryRoasterRepository, queryBrewMethodRepository, context, _optionsOfMediaPublicUrlOptions, addressGeocoder, cancellation).ConfigureAwait(false);
+                var outgoing1 = await CoffeePeek.Shops.Application.Features.Owner.UpdateOwnerCoffeeShopHandler.Handle(updateOwnerCoffeeShopCommand, coffeeShopRepository, queryCityRepository, queryEquipmentRepository, queryCoffeeBeanRepository, queryRoasterRepository, queryBrewMethodRepository, context, _optionsOfMediaPublicUrlOptions, addressGeocoder, cancellation, queryShopTagRepository).ConfigureAwait(false);
 
 
                 // Outgoing, cascaded message

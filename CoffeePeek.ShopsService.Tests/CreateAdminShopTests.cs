@@ -46,7 +46,7 @@ public class CreateAdminShopTests
         var action = controller.GetMethod(nameof(AdminCoffeeShopsController.CreateShop))!;
         Assert.Empty(action.GetCustomAttributes(false).OfType<AllowAnonymousAttribute>());
         Assert.Single(action.GetCustomAttributes(false).OfType<HttpPostAttribute>());
-        var request = Valid();
+        var request = Valid() with { CoffeeWave = 4 };
         var result = await Run(request);
         Assert.True(result.IsSuccess);
         var shop = result.Data!;
@@ -57,6 +57,7 @@ public class CreateAdminShopTests
         Assert.Null(shop.OwnerUserId);
         Assert.Equal(actor, shop.CreatorId);
         Assert.True(shop.IsNew);
+        Assert.Equal(4, shop.CoffeeWave);
         Assert.Equal(request.TagIds, shop.TagIds);
         var bus = new Mock<IMessageBus>();
         var context = new Mock<IUserContext>();
@@ -73,6 +74,7 @@ public class CreateAdminShopTests
     {
         var request = Valid();
         Assert.Equal(400, (await Run(request with { Name = " " })).StatusCode);
+        Assert.Equal(400, (await Run(request with { CoffeeWave = 5 })).StatusCode);
         Assert.Equal(400, (await Run(request with { Location = request.Location with { Latitude = 100 } })).StatusCode);
         Assert.Equal(400, (await Run(request with { Location = request.Location with { CityId = Guid.NewGuid() } })).StatusCode);
         Assert.Equal(400, (await Run(request, false)).StatusCode);

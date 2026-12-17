@@ -10,4 +10,8 @@ public record ShopMenuItemDto(
     MenuItemAvailability Availability,
     decimal? Price,
     string Currency,
-    MenuItemSource Source);
+    MenuItemSource Source)
+{
+    /// <summary>Stable drink catalog identifier used by Loyalty rules.</summary>
+    public Guid? DrinkDefinitionId { get; init; }
+}

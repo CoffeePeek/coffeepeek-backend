@@ -118,7 +118,6 @@ public class UnifiedCheckInTests
 
         Assert.True(checkIn.DeleteByModerator(moderator, "  Duplicate  "));
         Assert.False(checkIn.IsPubliclyVisible);
-        Assert.False(checkIn.CountsForLeaderboard);
         Assert.False(checkIn.ApplyModerationDecision(revision, submission, 2,
             CheckInModerationState.Approved, null, DateTime.UtcNow));
         var deletedAt = Assert.IsType<DateTime>(checkIn.DeletedAtUtc);

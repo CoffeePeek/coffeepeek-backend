@@ -113,35 +113,6 @@ namespace CoffeePeek.Account.Persistence.Migrations
                     b.ToTable("AccountDeletionRequests");
                 });
 
-            modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.ActivityScore", b =>
-                {
-                    b.Property<int>("Kind")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("SourceId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime?>("CreditedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Points")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<long>("Version")
-                        .HasColumnType("bigint");
-
-                    b.HasKey("Kind", "SourceId");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("CreditedAtUtc", "UserId");
-
-                    b.ToTable("ActivityScores", (string)null);
-                });
-
             modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.Notifications.NotificationBroadcast", b =>
                 {
                     b.Property<Guid>("Id")
@@ -535,10 +506,22 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsBlocked")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsSoftDelete")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean");
+
+                    b.Property<bool?>("NewsletterOptIn")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("NewsletterPreferenceRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("NewsletterPreferenceUpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(20)
@@ -672,6 +655,43 @@ namespace CoffeePeek.Account.Persistence.Migrations
                     b.ToTable("UserRoasterCredits", (string)null);
                 });
 
+            modelBuilder.Entity("CoffeePeek.Account.Persistence.Newsletter.NewsletterMembership", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("ContactId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("NextAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Removing")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("Revision")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SegmentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("ContactId")
+                        .IsUnique();
+
+                    b.HasIndex("NextAttemptUtc");
+
+                    b.ToTable("NewsletterMemberships");
+                });
+
             modelBuilder.Entity("UserRoles", b =>
                 {
                     b.Property<Guid>("RoleId")
@@ -688,15 +708,6 @@ namespace CoffeePeek.Account.Persistence.Migrations
                 });
 
             modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.AccountDeletionRequestAggregate.AccountDeletionRequest", b =>
-                {
-                    b.HasOne("CoffeePeek.Account.Domain.Entities.UserAggregate.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.ActivityScore", b =>
                 {
                     b.HasOne("CoffeePeek.Account.Domain.Entities.UserAggregate.User", null)
                         .WithMany()

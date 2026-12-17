@@ -1,3 +1,4 @@
+using CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate;
 using CoffeePeek.Shared.Kernel.Geocoding;
 using CoffeePeek.Shared.Kernel.Options;
 using CoffeePeek.Shared.Kernel.Exceptions;
@@ -73,6 +74,7 @@ public sealed class ShopProfileRevisionLiveTests : IClassFixture<ShopsLiveDataba
                 services.AddScoped<IQueryCoffeeBeanRepository, QueryCoffeeBeanRepository>();
                 services.AddScoped<IQueryRoasterRepository, QueryRoasterRepository>();
                 services.AddScoped<IQueryBrewMethodRepository, QueryBrewMethodRepository>();
+                services.AddScoped<IQueryShopTagRepository, QueryShopTagRepository>();
                 services.AddSingleton(cache.Object);
                 services.AddSingleton<IOptions<MediaPublicUrlOptions>>(Options.Create(
                     new MediaPublicUrlOptions
@@ -187,7 +189,7 @@ public sealed class ShopProfileRevisionLiveTests : IClassFixture<ShopsLiveDataba
             { ExpectedRevision = 0 },
             new CoffeeShopRepository(ownerDb), Mock.Of<IQueryCityRepository>(),
             Mock.Of<IQueryEquipmentRepository>(), Mock.Of<IQueryCoffeeBeanRepository>(),
-            Mock.Of<IQueryRoasterRepository>(), Mock.Of<IQueryBrewMethodRepository>(), bus, media, Mock.Of<IAddressGeocoder>(), ct);
+            Mock.Of<IQueryRoasterRepository>(), Mock.Of<IQueryBrewMethodRepository>(), bus, media, Mock.Of<IAddressGeocoder>(), ct, Mock.Of<IQueryShopTagRepository>());
         Assert.Equal(1, admin.Data.ProfileRevision);
         Assert.Equal(1, owner.Data.ProfileRevision);
 
@@ -242,7 +244,7 @@ public sealed class ShopProfileRevisionLiveTests : IClassFixture<ShopsLiveDataba
             new CoffeeShopRepository(staleDb), Mock.Of<IQueryCityRepository>(),
             Mock.Of<IQueryEquipmentRepository>(), Mock.Of<IQueryCoffeeBeanRepository>(),
             Mock.Of<IQueryRoasterRepository>(), Mock.Of<IQueryBrewMethodRepository>(),
-            Mock.Of<IMessageBus>(), media, Mock.Of<IAddressGeocoder>(), ct));
+            Mock.Of<IMessageBus>(), media, Mock.Of<IAddressGeocoder>(), ct, Mock.Of<IQueryShopTagRepository>()));
         Assert.False(staleDb.ChangeTracker.HasChanges());
 
         await using var verify = fixture.Context();
@@ -284,7 +286,7 @@ public sealed class ShopProfileRevisionLiveTests : IClassFixture<ShopsLiveDataba
             Mock.Of<IMessageBus>(), Options.Create(new MediaPublicUrlOptions
             {
                 PublicEndpoint = "https://media.example.test", ShopBucketName = "shops"
-            }), Mock.Of<IAddressGeocoder>(), ct));
+            }), Mock.Of<IAddressGeocoder>(), ct, Mock.Of<IQueryShopTagRepository>()));
 
         await using var verify = fixture.Context();
         var persisted = await verify.Shops.AsNoTracking().SingleAsync(s => s.Id == shop.Id, ct);

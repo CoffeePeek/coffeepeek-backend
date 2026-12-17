@@ -13,6 +13,12 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
+        services.AddHttpClient("shops-menu-catalog", client =>
+        {
+            client.BaseAddress = new Uri($"http://{AppResources.ShopsService}");
+            client.Timeout = TimeSpan.FromSeconds(5);
+        }).RemoveAllResilienceHandlers();
+        services.AddScoped<IMenuDrinkCatalog, ShopsMenuDrinkCatalog>();
         services.AddOptions<TelegramModerationOptions>()
             .BindConfiguration("TelegramModeration")
             .Validate(options => string.IsNullOrWhiteSpace(options.BotToken) == string.IsNullOrWhiteSpace(options.ChatId),
@@ -21,7 +27,20 @@ public static class DependencyInjection
                 (Uri.TryCreate(options.RelayUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
                  string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment)),
                 "Telegram moderation relay URL must be an absolute HTTPS URL without credentials, query, or fragment.")
+            .Validate(options => Uri.TryCreate(options.AdminBaseUrl, UriKind.Absolute, out var uri) &&
+                uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo) &&
+                string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment),
+                "Telegram moderation admin URL must be an absolute HTTPS URL without credentials, query, or fragment.")
+            .Validate(options => options.MiniAppPath is "" or "/telegram",
+                "Telegram moderation Mini App path must be empty or /telegram.")
             .ValidateOnStart();
+        services.AddHttpClient<TelegramShopNameClient>(client =>
+            {
+                client.BaseAddress = new Uri($"http://{AppResources.ShopsService}");
+                client.Timeout = TimeSpan.FromSeconds(2);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .RemoveAllResilienceHandlers();
         services.AddHttpClient<TelegramModerationClient>(client =>
             {
                 client.BaseAddress = new Uri("https://api.telegram.org/");
@@ -57,6 +76,7 @@ public static class DependencyInjection
         services.AddScoped<ICityNameLookup, ShopsCityNameLookup>();
         services.AddScoped<CoffeePeek.Shared.Auth.PublicAddressHttpClient>();
         services.AddScoped<IShopShelfPreflight, ShopShelfPreflight>();
+        services.AddScoped<IOwnerEditorialShopPreflight, OwnerEditorialShopPreflight>();
         services.AddScoped<IPublicAddressLookup, ShopsPublicAddressLookup>();
 
 

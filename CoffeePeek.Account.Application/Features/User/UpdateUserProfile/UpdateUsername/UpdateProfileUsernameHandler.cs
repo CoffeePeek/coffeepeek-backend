@@ -18,6 +18,8 @@ public static class UpdateUsernameHandler
                    ?? throw new NotFoundException("User not found");
 
         var userName = Username.Create(command.Username);
+        if (userName != user.Username && await userRepository.IsUsernameTaken(userName.Value, user.Id, ct))
+            throw new ConflictException("Username already exists.", "USERNAME_TAKEN");
         user.UpdateUsername(userName);
 
         await userRepository.Update(user, ct);

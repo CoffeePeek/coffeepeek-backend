@@ -86,7 +86,11 @@ public class OwnerCoffeeShopsController(IMessageBus bus, IUserContext userContex
                     request.Catalogs.RoasterIds,
                     request.Catalogs.BrewMethodIds))
         {
-            ExpectedRevision = expectedRevision
+            ExpectedRevision = expectedRevision,
+            PriceRange = request.PriceRange,
+            FactualTagIds = request.FactualTagIds,
+            FactualTagScopeIds = request.FactualTagScopeIds,
+            Status = request.Status
         };
 
         try

@@ -105,6 +105,10 @@ public static class DependencyInjection
         services.AddScoped<CoffeePeek.Shops.Application.Features.Attribution.IAttributionAccountLookup,
             CoffeePeek.Shops.Infrastructure.Attribution.AttributionAccountLookup>();
         services.AddScoped<IUserExistenceLookup, AccountUserExistenceLookup>();
+        services.AddDataProtection();
+        services.AddSingleton<CoffeePeek.Shops.Application.Features.Loyalty.ILoyaltyPageCodec, CoffeePeek.Shops.Infrastructure.Loyalty.LoyaltyPageCodec>();
+        services.AddSingleton<CoffeePeek.Shops.Application.Features.Loyalty.ILoyaltyInvitationTokens, CoffeePeek.Shops.Infrastructure.Loyalty.LoyaltyInvitationTokens>();
+        services.AddSingleton<CoffeePeek.Shops.Application.Features.Loyalty.ILoyaltyPresentationTokens, CoffeePeek.Shops.Infrastructure.Loyalty.LoyaltyPresentationTokens>();
         services.AddScoped<CoffeePeek.Shared.Auth.PublicAddressHttpClient>();
         services.AddScoped<IProfileAddressLookup, AccountProfileAddressLookup>();
         services.AddScoped<IAuthorVisibilityLookup, AccountAuthorVisibilityLookup>();
@@ -114,6 +118,7 @@ public static class DependencyInjection
         services.AddScoped<OwnershipEvidenceClient>();
         services.AddScoped<CoffeePeek.Shops.Application.Features.Ownership.IOwnershipEvidencePhotos, OwnershipEvidenceClient>();
         services.AddScoped<MediaShelfBagPhotoClient>();
+        services.AddScoped<CoffeePeek.Shops.Application.Features.EditorialCollections.IEditorialCollectionCoverStore, MediaEditorialCollectionCoverClient>();
         services.AddScoped<MediaCollectionCoverClient>();
         services.AddScoped<CoffeePeek.Shops.Application.Features.Discovery.ICollectionCoverStore, MediaCollectionCoverClient>();
         services.AddScoped<CoffeePeek.Shops.Application.Features.Shelf.IShelfBagPhotoStore, MediaShelfBagPhotoClient>();

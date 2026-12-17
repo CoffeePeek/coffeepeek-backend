@@ -83,6 +83,20 @@ public sealed class ResilientForwarderHttpClientFactoryTests
         transport.Attempts.Should().Be(1);
     }
 
+    [Fact]
+    public async Task PostRequest_WhenConnectRemainsUnavailable_StopsAfterTheBoundedRetryBudget()
+    {
+        var transport = new StubTransport(failuresBeforeSuccess: int.MaxValue, SocketError.TryAgain);
+        using var handler = ResilientForwarderHttpClientFactory.CreateHandler(transport, TimeSpan.Zero);
+        using var client = new HttpMessageInvoker(handler);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "http://account/realtime/session/negotiate");
+
+        var act = () => client.SendAsync(request, CancellationToken.None);
+
+        await act.Should().ThrowAsync<HttpRequestException>();
+        transport.Attempts.Should().Be(4);
+    }
+
     private sealed class StubTransport(int failuresBeforeSuccess, SocketError socketError = SocketError.ConnectionRefused)
         : HttpMessageHandler
     {

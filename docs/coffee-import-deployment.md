@@ -62,7 +62,9 @@ For an existing Debian/Ubuntu server: `sudo apt-get install -y python3 python3-v
 
    Smoke verifies that mapped GUIDs exist in PostgreSQL, starts the regular systemd service
    with a transient one-source override, and checks the actual persisted products, prices,
-   weights, currencies, availability, coffee/Media photo links, and MinIO image bytes.
+   weights, currencies, availability, coffee/Media photo links, and actual image bytes in the
+   active object store. With `STORAGE_PROVIDER=s3`, it uses `S3_PUBLIC_READ_ENDPOINT` and the
+   configured shop bucket (default `coffeepeek.shops`); MinIO mode retains the local MinIO probe.
    Replaying the exact applied snapshot must return the same run ID and counts.
    Every new product must be `Draft`; existing publication states and protected photos are
    respected. The test imports real source data and does not fabricate or publish products.

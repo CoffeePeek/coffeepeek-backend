@@ -14,12 +14,12 @@ public sealed class UsernameSelectionLiveMigrationTests : IClassFixture<Username
     }
 
     [Fact]
-    public async Task UpgradeRequiresOnlyUnconfirmedOAuthNamesWithoutRenamingAnyUser()
+    public async Task UpgradeKeepsExistingAccountsReadyWithoutRenamingAnyUser()
     {
         await using var db = database.Context();
         var rows = await db.Users.ToDictionaryAsync(u => u.Username.Value, TestContext.Current.CancellationToken);
-        Assert.True(rows["LegacyGoogle"].UsernameSelectionRequired);
-        Assert.True(rows["LegacyApple"].UsernameSelectionRequired);
+        Assert.False(rows["LegacyGoogle"].UsernameSelectionRequired);
+        Assert.False(rows["LegacyApple"].UsernameSelectionRequired);
         Assert.False(rows["ManualOAuth"].UsernameSelectionRequired);
         Assert.False(rows["PasswordLinked"].UsernameSelectionRequired);
         Assert.False(rows["Basic"].UsernameSelectionRequired);

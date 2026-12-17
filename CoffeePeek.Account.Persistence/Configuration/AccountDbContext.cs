@@ -5,8 +5,10 @@ using CoffeePeek.Account.Domain.Entities.AccountDeletionRequestAggregate;
 using CoffeePeek.Account.Domain.Entities.RoleAggregate;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Persistence.PublicAddresses;
+using CoffeePeek.Shared.Kernel.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace CoffeePeek.Account.Persistence.Configuration;
 
@@ -20,24 +22,43 @@ public class AccountDbContext(DbContextOptions<AccountDbContext> options, IOptio
     public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
         SaveChangesAsync(acceptAllChangesOnSuccess).GetAwaiter().GetResult();
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        ChangeTracker.DetectChanges();
-        var users = ChangeTracker.Entries<User>().ToArray();
-        // Update the current slug in the same transaction as its user.
-        if (!users.Any(e => ProfileAddressWriter.NeedsClear(e) ||
-                            (PublicAddressesEnabled && ProfileAddressWriter.NeedsAddress(e))))
-            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var selectedUsernameWrite = false;
+        try
+        {
+            ChangeTracker.DetectChanges();
+            var users = ChangeTracker.Entries<User>().ToArray();
+            // Provisional OAuth names may be allocated again after a competing insert.
+            // Preserve that retry path; only explicit user-selected name writes are permanent conflicts.
+            var usernameWrites = users.Where(entry => entry.State == EntityState.Added ||
+                entry.State == EntityState.Modified && entry.Property(user => user.Username).IsModified).ToArray();
+            selectedUsernameWrite = usernameWrites.Length > 0 &&
+                usernameWrites.All(entry => !entry.Entity.UsernameSelectionRequired);
+            // Update the current slug in the same transaction as its user.
+            if (!users.Any(e => ProfileAddressWriter.NeedsClear(e) ||
+                                (PublicAddressesEnabled && ProfileAddressWriter.NeedsAddress(e))))
+                return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
 
-        return ProfileAddressTransaction.RunAsync(this,
-            () => ProfileAddressWriter.SaveAsync(this, users, acceptAllChangesOnSuccess, cancellationToken),
-            cancellationToken);
+            return await ProfileAddressTransaction.RunAsync(this,
+                () => ProfileAddressWriter.SaveAsync(this, users, acceptAllChangesOnSuccess, cancellationToken),
+                cancellationToken);
+        }
+        catch (DbUpdateException exception) when (selectedUsernameWrite && exception.InnerException is PostgresException
+               { SqlState: "23505", ConstraintName: "IX_Users_Username" })
+        {
+            // Availability checks cannot prevent a competing commit. This specific constraint is
+            // a permanent input conflict, including when initial username selection races a rename.
+            ChangeTracker.Clear();
+            throw new ConflictException("Username already exists.", "USERNAME_TAKEN");
+        }
     }
 
     /// <summary>Plain EF save for the address writer (demotion flush and final save); never re-enters the hook.</summary>
     internal Task<int> SaveCoreAsync(bool acceptAllChangesOnSuccess, CancellationToken ct) =>
         base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
 
+    public DbSet<Newsletter.NewsletterMembership> NewsletterMemberships { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<User> Users { get; set; }
@@ -46,7 +67,6 @@ public class AccountDbContext(DbContextOptions<AccountDbContext> options, IOptio
     public DbSet<UserBlock> UserBlocks { get; set; }
     public DbSet<UserFollow> UserFollows { get; set; }
     public DbSet<UserRoasterCredit> UserRoasterCredits { get; set; }
-    public DbSet<ActivityScore> ActivityScores { get; set; }
     public DbSet<CoffeePeek.Account.Domain.Entities.Notifications.PushDevice> PushDevices { get; set; }
     public DbSet<CoffeePeek.Account.Domain.Entities.Notifications.NotificationPreferences> NotificationPreferences { get; set; }
     public DbSet<CoffeePeek.Account.Domain.Entities.Notifications.PushNotification> PushNotifications { get; set; }

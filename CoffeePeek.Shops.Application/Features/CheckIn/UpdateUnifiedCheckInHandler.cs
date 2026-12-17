@@ -18,12 +18,14 @@ public static class UpdateUnifiedCheckInHandler
         IMessageBus bus, CancellationToken ct)
     {
         var checkIn = await GetOwnedAsync(repository, command.Id, command.UserId, ct);
+        CheckInGalleryEdit.Validate(checkIn, command.Request.PhotoEdits, command.Request.PhotoRevision);
         var drink = await CoffeePeek.Shared.Kernel.Drinks.DrinkSelection.ResolveAsync(command.Request.DrinkSlug, command.Request.CustomDrinkName, drinks, ct);
         var rating = command.Request.Rating;
         if (checkIn.Visibility == CheckInVisibility.Public) await EnsurePhotoBindingsAsync(checkIn,photos,ct);
         checkIn.UpdateContent(command.Request.Text, rating == null ? null : Rating.Create(rating.Place, rating.Service, rating.Coffee));
         checkIn.SetDrink(drink);
-        return await SaveAsync(checkIn, unitOfWork, bus, ct);
+        await CheckInGalleryEdit.ApplyAsync(checkIn, command.Request.PhotoEdits, repository, photos, bus, ct);
+        return await SaveAsync(checkIn, unitOfWork, bus, ct, command.Request.PhotoEdits != null);
     }
 
     public static async Task<Response<UnifiedCheckInDto>> Handle(ChangeUnifiedCheckInVisibilityCommand command,
@@ -42,7 +44,6 @@ public static class UpdateUnifiedCheckInHandler
     {
         var checkIn = await GetOwnedAsync(repository, command.Id, command.UserId, ct);
         checkIn.Delete();
-        await bus.PublishAsync(CheckInMapping.ScoreChange(checkIn));
         await bus.PublishAsync(new CoffeePeek.Contract.Events.CheckInPhotosDeletedEvent(
             checkIn.Id, checkIn.UserId, checkIn.DeletedAtUtc!.Value));
         await unitOfWork.SaveChangesAsync(ct);
@@ -71,12 +72,11 @@ public static class UpdateUnifiedCheckInHandler
     }
 
     private static async Task<Response<UnifiedCheckInDto>> SaveAsync(DomainCheckIn checkIn, IUnitOfWork unitOfWork,
-        IMessageBus bus, CancellationToken ct)
+        IMessageBus bus, CancellationToken ct, bool photoEditsApplied = false)
     {
-        await bus.PublishAsync(CheckInMapping.ScoreChange(checkIn));
         if (checkIn.Visibility == CheckInVisibility.Public) await bus.PublishAsync(CheckInMapping.ModerationRequest(checkIn));
         await unitOfWork.SaveChangesAsync(ct);
         await bus.PublishAsync(new CheckInCacheInvalidationRequested(checkIn.Id, checkIn.ShopId, checkIn.UserId));
-        return Response<UnifiedCheckInDto>.Success(CheckInMapping.ToDto(checkIn));
+        return Response<UnifiedCheckInDto>.Success(CheckInMapping.ToDto(checkIn) with { PhotoEditsApplied = photoEditsApplied ? true : null });
     }
 }

@@ -51,10 +51,6 @@ public class CreateRoasterFromModerationService(
         }
 
         roasterRepository.Add(roaster);
-        if (creatorId is { } author)
-            await bus.PublishAsync(new CoffeePeek.Contract.Events.Leaderboards.ActivityScoreChanged(
-                CoffeePeek.Shared.Kernel.Leaderboards.LeaderboardActivityKind.RoasterAdded,
-                roaster.Id, author, 1, true, DateTime.UtcNow));
 
         logger.LogInformation(
             "Roaster {RoasterId} successfully created from moderation event {ModerationId}",

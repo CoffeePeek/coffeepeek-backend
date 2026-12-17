@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from validate_deployment import read_env, selected_sources, validate_job, validate_mapping, validate_token
-from verify_deployment_smoke import applied_request, fingerprint, verify_rows
+from verify_deployment_smoke import applied_request, fingerprint, storage_probe_url, verify_rows
 
 
 IDENTIFIER = "11111111-1111-4111-8111-111111111111"
@@ -77,6 +77,18 @@ class DeploymentConfigurationTests(unittest.TestCase):
 
 
 class DeploymentSmokeTests(unittest.TestCase):
+    def test_smoke_probes_the_selected_storage_without_s3_fallback_to_minio(self):
+        key = "coffees/" + "a" * 64 + ".webp"
+        self.assertEqual("http://minio:9000/coffeepeek.shops/" + key, storage_probe_url({}, key))
+        env = {"STORAGE_PROVIDER": "s3", "S3_PUBLIC_READ_ENDPOINT": "https://storage.example.org", "S3_SHOP_BUCKET": "coffeepeek.shops"}
+        self.assertEqual("https://storage.example.org/coffeepeek.shops/" + key, storage_probe_url(env, key))
+        self.assertEqual("https://storage.example.org/coffeepeek.shops/" + key,
+                         storage_probe_url({k: v for k, v in env.items() if k != "S3_SHOP_BUCKET"}, key))
+        for bad in (env | {"S3_PUBLIC_READ_ENDPOINT": ""}, env | {"S3_PUBLIC_READ_ENDPOINT": "http://minio:9000"},
+                    env | {"S3_SHOP_BUCKET": "../other"}, env | {"STORAGE_PROVIDER": "unknown"}):
+            with self.assertRaises(ValueError):
+                storage_probe_url(bad, key)
+
     def setUp(self):
         self.key = "coffees/" + "a" * 64 + ".png"
         self.photo_id = "22222222-2222-4222-8222-222222222222"

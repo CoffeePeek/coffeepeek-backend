@@ -8,5 +8,6 @@ public enum OwnerType
     User,
     Shop,
     Coffee,
-    OwnershipEvidence
+    OwnershipEvidence,
+    EditorialCollection
 }

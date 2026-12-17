@@ -22,8 +22,7 @@ public sealed class CoffeeWaveMigrationTests
         using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>()
             .UseNpgsql("Host=localhost;Port=1;Database=model_only;Username=model_only;Password=model_only").Options);
         var migration = db.Database.GetMigrations().Single(m => m.EndsWith("_AddCoffeeWave"));
-        var previous = db.Database.GetMigrations().TakeWhile(id => id != migration).Last();
-        var sql = db.GetService<IMigrator>().GenerateScript(previous, migration);
+        var sql = db.GetService<IMigrator>().GenerateScript("20261130230131_AddEditorialCollections", migration);
         Assert.Contains("\"CoffeeWave\" BETWEEN 1 AND 4", sql);
         Assert.Contains("s.\"CoffeeWave\" IS NULL", sql);
         var slugColumn = db.Model.FindEntityType(typeof(CoffeeShop))!

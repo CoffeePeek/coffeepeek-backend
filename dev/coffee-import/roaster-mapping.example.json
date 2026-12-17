@@ -1,6 +1,13 @@
 {
   "CoffeeImportOptions": {
     "Roasters": {
+      "coffee-embassy.by": { "Embassy Roasters": "00000000-0000-0000-0000-000000000000" },
+      "lovecoffee.by": { "LoveCoffee": "00000000-0000-0000-0000-000000000000" },
+      "blancoti.by": { "BlancoTi": "00000000-0000-0000-0000-000000000000" },
+      "sbmrne.ru": { "Submarine": "00000000-0000-0000-0000-000000000000" },
+      "camcoffee.ru": { "Camera Obscura": "00000000-0000-0000-0000-000000000000" },
+      "fornax.by": { "FORNAX coffee roasters": "00000000-0000-0000-0000-000000000000" },
+      "verleshop.com": { "verlé": "00000000-0000-0000-0000-000000000000" },
       "roast.by": { "Roast.by": "00000000-0000-0000-0000-000000000000" },
       "spiritus.by": { "Spiritus Coffee": "00000000-0000-0000-0000-000000000000" },
       "espressoclub.by": { "River Roasters": "00000000-0000-0000-0000-000000000000" },

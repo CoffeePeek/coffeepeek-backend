@@ -10,5 +10,6 @@ public enum ShopChangeSection
     Equipment = 5,
     Menu = 6,
     BrewMethods = 7,
-    CoffeeShelf = 8
+    CoffeeShelf = 8,
+    OwnerEditorial = 9
 }

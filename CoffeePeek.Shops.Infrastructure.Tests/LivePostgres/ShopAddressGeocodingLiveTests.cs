@@ -8,6 +8,7 @@ using CoffeePeek.Shops.Application.Features.Admin.Shops;
 using CoffeePeek.Shops.Application.Features.CoffeeShop.ShopProfile;
 using CoffeePeek.Shops.Application.Features.Owner;
 using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
+using CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate;
 using CoffeePeek.Shops.Infrastructure.Consumers;
 using CoffeePeek.Shops.Persistance.Configuration;
 using CoffeePeek.Shops.Persistance.Repositories;
@@ -112,6 +113,7 @@ public class ShopAddressGeocodingLiveTests : IClassFixture<ShopsLiveDatabase>
             services.AddScoped<IQueryCoffeeBeanRepository, QueryCoffeeBeanRepository>();
             services.AddScoped<IQueryRoasterRepository, QueryRoasterRepository>();
             services.AddScoped<IQueryBrewMethodRepository, QueryBrewMethodRepository>();
+            services.AddScoped<IQueryShopTagRepository, QueryShopTagRepository>();
             services.AddSingleton(geocoder);
             services.AddSingleton(Mock.Of<IStrictCacheInvalidator>());
             services.AddSingleton<IOptions<MediaPublicUrlOptions>>(Options.Create(new MediaPublicUrlOptions

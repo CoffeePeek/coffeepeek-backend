@@ -15,5 +15,6 @@ public interface IQueryModerationShopRepository
         string? search,
         CoffeeFocus? coffeeFocus,
         Guid? userId = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        ModerationShopListOptions? options = null);
 }

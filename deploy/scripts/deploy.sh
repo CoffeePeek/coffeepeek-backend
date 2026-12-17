@@ -35,9 +35,9 @@ fi
 
 echo "==> Preparing application images..."
 if [[ "${PULL_IMAGES:-}" == "1" ]]; then
-  "${COMPOSE[@]}" pull account shops moderation media gateway
+  "${COMPOSE[@]}" pull account shops moderation media gateway coffee-cutout
 else
-  "${COMPOSE[@]}" build account shops moderation media gateway
+  "${COMPOSE[@]}" build account shops moderation media gateway coffee-cutout
 fi
 
 echo "==> Starting infrastructure (postgres, redis, rabbitmq, minio)..."

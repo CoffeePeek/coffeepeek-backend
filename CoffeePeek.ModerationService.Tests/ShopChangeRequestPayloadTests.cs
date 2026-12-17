@@ -76,5 +76,32 @@ public class ShopChangeRequestPayloadTests
         act.Should().Throw<ArgumentException>().WithMessage("*revision*");
     }
 
+    [Fact]
+    public void OwnerEditorial_ValidatesAndRoundTripsTypedProposal()
+    {
+        var tag = Guid.NewGuid();
+        var proposal = new OwnerEditorialShopChange(new(null, []), new(3, [tag]));
+        var json = ShopChangeRequestPayload.Serialize(ShopChangeSection.OwnerEditorial, new(OwnerEditorial: proposal));
+        ShopChangeRequestPayload.Deserialize(json).OwnerEditorial.Should().BeEquivalentTo(proposal);
+    }
+
+    [Fact]
+    public void OwnerEditorial_RejectsUnchangedDuplicateAndUnrelatedValues()
+    {
+        var tag = Guid.NewGuid();
+        var unchanged = new OwnerEditorialShopChange(new(2, [tag]), new(2, [tag]));
+        var duplicate = new OwnerEditorialShopChange(new(2, []), new(4, [tag, tag]));
+        var valid = new OwnerEditorialShopChange(new(2, []), new(4, [tag]));
+        foreach (var payload in new[] {
+            new ShopChangePayloadDto(OwnerEditorial: unchanged),
+            new ShopChangePayloadDto(OwnerEditorial: duplicate),
+            new ShopChangePayloadDto(OwnerEditorial: valid, TagIds: [tag])
+        })
+        {
+            var action = () => ShopChangeRequestPayload.Serialize(ShopChangeSection.OwnerEditorial, payload);
+            action.Should().Throw<ArgumentException>();
+        }
+    }
+
     private static UploadedPhotoDto Photo() => new("photo.jpg", "image/jpeg", Guid.NewGuid().ToString(), 42);
 }

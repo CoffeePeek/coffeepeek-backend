@@ -8,7 +8,10 @@ public interface IAdminUserQueryRepository
         string? search,
         string? role,
         UserActivityFilter? activity,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        AdminUserActivityOrdering? ordering = null);
+
+    Task<IReadOnlyDictionary<Guid, int>> GetRoasterActivityAsync(Guid[] publishedRoasterIds, CancellationToken ct);
 
     Task<AdminUserStats> GetStatsAsync(CancellationToken ct = default);
 

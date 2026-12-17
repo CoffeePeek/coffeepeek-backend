@@ -11,6 +11,8 @@ The property is exposed on the full published shop response (`GET /api/CoffeeSho
 ## Filters
 
 - `POST /api/v1/coffee-shops/search` and `POST /api/v1/coffee-shops/map`: JSON `filters.coffeeWave`.
+- `GET /api/admin/shops`: query parameter `coffeeWave`.
+- `GET /api/ModerationShops`: query parameter `coffeeWave`.
 - Active legacy map `GET /api/Map`: query parameter `coffeeWave`.
 
 Omitted or `null` JSON filters impose no restriction. A selected integer matches that exact stored wave and excludes unclassified shops. Filtering precedes counts, ordering, pagination, map bounds, clustering and zone counts. Filtered maps omit zones with no matching shops. Invalid values return 400. The deprecated coffee-shop picker `GET /api/CoffeeShops` retains its restricted parameters and rejects this advanced filter; use discovery search instead.

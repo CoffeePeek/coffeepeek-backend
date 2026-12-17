@@ -20,6 +20,9 @@ public class UserRepository(AccountDbContext dbContext) : IUserRepository
             .FirstOrDefaultAsync(c => c.Id == userId, ct);
     }
 
+    public Task<bool> IsUsernameTaken(string username, Guid exceptUserId, CancellationToken ct = default) =>
+        _repository.AnyAsync(user => user.Id != exceptUserId && user.Username == username, ct);
+
     public async Task Add(User user, CancellationToken ct = default)
     {
         await _repository.AddAsync(user, ct);

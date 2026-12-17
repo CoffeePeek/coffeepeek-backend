@@ -23,7 +23,15 @@ trap cleanup EXIT
 restic restore "$snapshot" --target "$scratch" --verify
 test -s "$scratch/config/deploy/.env"
 test -s "$scratch/image-tag"
-test -s "$scratch/objects/source-bucket-metadata.zip"
+storage_provider="$(cat "$scratch/config/storage-provider" 2>/dev/null || printf minio)"
+case "$storage_provider" in
+  minio) test -s "$scratch/objects/source-bucket-metadata.zip" ;;
+  s3)
+    python3 "$(dirname "${BASH_SOURCE[0]}")/s3-backup-metadata.py" verify \
+      --root "$scratch/objects" --manifest "$scratch/objects/object-metadata.json"
+    ;;
+  *) echo "Unsupported restored storage provider." >&2; exit 1 ;;
+esac
 for bucket in coffeepeek.shops coffeepeek.avatars coffeepeek.checkins coffeepeek.checkin-variants; do
   test -d "$scratch/objects/$bucket"
 done
@@ -54,4 +62,4 @@ for database in cpaccountdb cpshopsdb cpmoderationdb cpmediadb; do
     -c 'SELECT count(*) FROM "__EFMigrationsHistory";' >/dev/null
   echo "Restored $database."
 done
-echo "Snapshot $snapshot restored and verified. MinIO object files are readable in the restored snapshot."
+echo "Snapshot $snapshot restored and verified. Object files are readable in the restored snapshot."
