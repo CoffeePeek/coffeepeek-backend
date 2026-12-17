@@ -106,6 +106,7 @@ public class GoogleLoginHandlerTests
     {
         var user = DomainUser.CreateExternal("user@gmail.com", "google", "google-sub");
         user.AssignRole(Role.Create("User"));
+        var savedUser = conflict ? DomainUser.CreateExternal("user@gmail.com", "google", "google-sub") : user;
 
         _googleAuthMock.Setup(s => s.ValidateIdTokenAsync("id-token", _ct))
             .ReturnsAsync(new GoogleJsonWebSignature.Payload
@@ -116,9 +117,12 @@ public class GoogleLoginHandlerTests
                 Picture = "https://example.com/avatar.png"
             });
         _externalAuthMock.SetupSequence(s => s.GetOrCreate("user@gmail.com", "GoogleProvider", "google-sub", _ct))
-            .ReturnsAsync((user, created)).ReturnsAsync((user, false));
+            .ReturnsAsync((user, created)).ReturnsAsync((savedUser, false));
         if (conflict)
+        {
             _unitOfWorkMock.SetupSequence(u => u.SaveChangesAsync(_ct)).ThrowsAsync(new ConflictException("concurrent account")).ReturnsAsync(1);
+            _tokenServiceMock.Setup(s => s.GenerateAccessToken(savedUser)).Returns("access");
+        }
         _tokenServiceMock.Setup(s => s.GenerateAccessToken(user)).Returns("access");
         _tokenServiceMock.Setup(s => s.GenerateRefreshToken()).Returns("refresh");
 
@@ -129,7 +133,7 @@ public class GoogleLoginHandlerTests
         response.Data.RefreshToken.Should().Be("refresh");
         response.Data.User.Email.Should().Be("user@gmail.com");
         response.Data.AccountCreated.Should().Be(expected);
-        user.RefreshTokens.Should().Contain(t => t.IsActive && t.Token == "refresh"
+        savedUser.RefreshTokens.Should().ContainSingle(t => t.IsActive && t.Token == "refresh"
             && t.DeviceName == "Chrome" && t.IpAddress == "127.0.0.1");
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(_ct), Times.Exactly(conflict ? 2 : 1));
     }
