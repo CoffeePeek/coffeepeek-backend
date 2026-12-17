@@ -46,6 +46,37 @@ public class OwnerShopMenuHandlerTests
             response.StatusCode.Should().Be(404);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AdminRead_OpensEmptyMenuOnlyForAnExistingShop(bool shopExists)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var shopId = Guid.NewGuid();
+        var menus = new Mock<IQueryShopMenuRepository>(MockBehavior.Strict);
+        menus.Setup(x => x.GetForAdminAsync(shopId, ct)).ReturnsAsync((shopExists, (ShopMenu?)null));
+        var drinks = new Mock<IQueryCoffeeDrinkRepository>();
+        drinks.Setup(x => x.GetActiveAsync(ct)).ReturnsAsync([
+            CoffeeDrinkDefinition.CreateWithId(Guid.NewGuid(), "espresso", "Эспрессо", "Espresso", CoffeeDrinkCategory.Espresso, "espresso", 1)
+        ]);
+
+        var response = await GetAdminShopMenuHandler.Handle(
+            new GetAdminShopMenuQuery(shopId), menus.Object, drinks.Object, Media, ct);
+
+        response.IsSuccess.Should().Be(shopExists);
+        if (shopExists)
+        {
+            response.Data!.Menu.InputRevision.Should().Be(0);
+            response.Data.Menu.Photos.Should().BeEmpty();
+            response.Data.Menu.Items.Should().ContainSingle()
+                .Which.Availability.Should().Be(ContractAvailability.Unknown);
+        }
+        else
+        {
+            response.StatusCode.Should().Be(404);
+        }
+    }
+
     [Fact]
     public async Task Write_DoesNotUseAdminLookupOrApplyForNonOwner()
     {

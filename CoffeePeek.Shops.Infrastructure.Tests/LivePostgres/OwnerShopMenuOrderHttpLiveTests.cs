@@ -55,6 +55,7 @@ public sealed class OwnerShopMenuOrderHttpLiveTests : IClassFixture<ShopsLiveDat
         var city = new City("Menu order " + Guid.NewGuid().ToString("N"));
         var shop = ShopsLiveDatabase.NewShop("Owner menu order", city.Id);
         shop.AssignOwner(owner);
+        var newShop = ShopsLiveDatabase.NewShop("New shop without a menu", city.Id);
         Guid espressoId, latteId, cappuccinoId;
         await using (var seed = fixture.Context())
         {
@@ -68,7 +69,7 @@ public sealed class OwnerShopMenuOrderHttpLiveTests : IClassFixture<ShopsLiveDat
             menu.ApplyManualItems([new(espressoId, MenuItemAvailability.Present, 5m),
                 new(latteId, MenuItemAvailability.Present, 7m)], owner);
             seed.Cities.Add(city);
-            seed.Shops.Add(shop);
+            seed.Shops.AddRange(shop, newShop);
             seed.ShopMenus.Add(menu);
             await seed.SaveChangesAsync(ct);
         }
@@ -119,6 +120,29 @@ public sealed class OwnerShopMenuOrderHttpLiveTests : IClassFixture<ShopsLiveDat
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         var route = $"/api/owner/coffee-shops/{shop.Id}/menu";
 
+        async Task<HttpResponseMessage> ReadAdminMenu(Guid target, string role = RoleConsts.Admin)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/admin/shops/{target}/menu");
+            request.AddGatewayAuthHeader(Secret);
+            request.Headers.Add(GatewayHeaderConsts.XUserId, owner.ToString());
+            request.Headers.Add(GatewayHeaderConsts.XUserRole, role);
+            return await client.SendAsync(request, ct);
+        }
+
+        using var emptyRead = await ReadAdminMenu(newShop.Id);
+        Assert.Equal(HttpStatusCode.OK, emptyRead.StatusCode);
+        using var emptyDoc = JsonDocument.Parse(await emptyRead.Content.ReadAsStringAsync(ct));
+        var emptyMenu = emptyDoc.RootElement.GetProperty("data").GetProperty("menu");
+        Assert.Equal(0, emptyMenu.GetProperty("inputRevision").GetInt64());
+        Assert.Empty(emptyMenu.GetProperty("photos").EnumerateArray());
+        Assert.Contains(emptyMenu.GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("slug").GetString() == "espresso");
+
+        using var missingRead = await ReadAdminMenu(Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.NotFound, missingRead.StatusCode);
+        using var unauthorizedRead = await ReadAdminMenu(newShop.Id, RoleConsts.User);
+        Assert.Equal(HttpStatusCode.Forbidden, unauthorizedRead.StatusCode);
+
         HttpRequestMessage Request(HttpMethod method, Guid user, int? revision = null, object? body = null)
         {
             var request = new HttpRequestMessage(method, route);
@@ -166,6 +190,7 @@ public sealed class OwnerShopMenuOrderHttpLiveTests : IClassFixture<ShopsLiveDat
         }));
 
         await using var verify = fixture.Context();
+        Assert.False(await verify.ShopMenus.AnyAsync(x => x.CoffeeShopId == newShop.Id, ct));
         var saved = await verify.ShopMenus.AsNoTracking().Include(x => x.Items)
             .SingleAsync(x => x.CoffeeShopId == shop.Id, ct);
         Assert.Equal(3, saved.InputRevision);

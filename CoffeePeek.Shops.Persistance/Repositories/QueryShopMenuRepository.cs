@@ -18,6 +18,12 @@ public class QueryShopMenuRepository(ShopsDbContext dbContext) : IQueryShopMenuR
         return (menu is not null || await owned.AnyAsync(ct), menu);
     }
 
+    public async Task<(bool ShopExists, ShopMenu? Menu)> GetForAdminAsync(Guid shopId, CancellationToken ct)
+    {
+        var menu = await GetByShopIdAsync(shopId, ct);
+        return (menu is not null || await dbContext.Shops.AnyAsync(shop => shop.Id == shopId, ct), menu);
+    }
+
     public Task<ShopMenu?> GetByShopIdAsync(Guid shopId, CancellationToken ct = default) =>
         dbContext.ShopMenus
             .AsNoTracking()

@@ -37,10 +37,11 @@ public static class GetAdminShopMenuHandler
             return Response<AdminShopMenuDto>.Success(new AdminShopMenuDto(ownerDto, []));
         }
 
-        var menu = await menuRepository.GetByShopIdAsync(query.ShopId, ct);
-        var dto = ShopMenuDtoFactory.FromShopMenu(menu, catalog, mediaOptions.Value);
-        if (dto is null)
-            return Response<AdminShopMenuDto>.Error(HttpStatusCode.NotFound, "Menu not found.");
+        var (shopExists, menu) = await menuRepository.GetForAdminAsync(query.ShopId, ct);
+        if (!shopExists)
+            return Response<AdminShopMenuDto>.Error(HttpStatusCode.NotFound, "Shop not found.");
+
+        var dto = ShopMenuDtoFactory.FromShopMenu(menu ?? ShopMenu.Create(query.ShopId), catalog, mediaOptions.Value)!;
 
         var unmatched = ParseUnmatched(menu?.UnmatchedJson);
         return Response<AdminShopMenuDto>.Success(new AdminShopMenuDto(dto, unmatched));
