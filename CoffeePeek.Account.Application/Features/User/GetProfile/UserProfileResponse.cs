@@ -11,6 +11,7 @@ public record UserProfileResponse(
 )
 {
     public bool UsernameSelectionRequired { get; init; }
+    public bool EmailConfirmed { get; init; }
     public int AddedRoastersCount { get; init; }
     public int FollowersCount { get; init; }
     public CoffeePeek.Contract.Dtos.PublicAddresses.PublicAddressDto? Address { get; init; }

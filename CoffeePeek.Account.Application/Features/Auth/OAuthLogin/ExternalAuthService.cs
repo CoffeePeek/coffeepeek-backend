@@ -1,8 +1,11 @@
 using CoffeePeek.Account.Domain.Entities.RoleAggregate;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Domain.Services;
+using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Auth.Constants;
+using CoffeePeek.Shared.Auth.Options;
 using CoffeePeek.Shared.Kernel.Exceptions;
+using Microsoft.Extensions.Options;
 
 namespace CoffeePeek.Account.Application.Features.Auth.OAuthLogin;
 
@@ -10,7 +13,9 @@ using User = Domain.Entities.UserAggregate.User;
 
 public class ExternalAuthService(
     IQueryUserRepository userRepository,
-    IRoleRepository roleRepository) : IExternalAuthService
+    IRoleRepository roleRepository,
+    IRevokedUserStore? revokedUserStore = null,
+    IOptions<JWTOptions>? jwtOptions = null) : IExternalAuthService
 {
     private const int UsernameSuffixLength = 4;
     private const int MaxUsernameLength = 30;
@@ -24,12 +29,20 @@ public class ExternalAuthService(
         if (userByProvider is not null)
             return (userByProvider, false);
 
-        // H-9: email belongs to an existing account that was NOT created via this provider.
-        // Silently linking would allow account takeover — require explicit account-linking flow instead.
+        // H-9: confirmed accounts are never silently linked, preventing takeover.
+        // Unconfirmed password sign-ups never proved ownership of the email, so a verified OAuth owner reclaims it.
         var userByEmail = await userRepository.GetByEmail(email, ct);
         if (userByEmail is not null)
-            throw new UnauthorizedException(
-                "An account with this email already exists. Please log in with your email and password and link the external provider from your profile settings.");
+        {
+            if (userByEmail.Credentials.EmailConfirmed)
+                throw new UnauthorizedException(
+                    "An account with this email already exists. Please log in with your email and password and link the external provider from your profile settings.");
+
+            userByEmail.ClaimUnconfirmedByExternalProvider(provider, providerId);
+            if (revokedUserStore is not null && jwtOptions is not null)
+                await revokedUserStore.RevokeAccessTokensAsync(userByEmail.Id, jwtOptions.Value, ct);
+            return (userByEmail, false);
+        }
 
         var newUser = User.CreateExternal(email, provider, providerId);
         if (!await userRepository.IsUsernameUnique(newUser.Username, ct))

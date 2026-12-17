@@ -8,6 +8,7 @@ public static class RateLimitingExtensions
     // Policy names — used in route metadata and middleware
     public const string GlobalPolicy = "global";
     public const string AuthEndpointsPolicy = "auth-endpoints";
+    public const string AccountRegistrationPolicy = "account-registration";
     public const string AccountDeletionPolicy = "account-deletion";
     public const string SupportSubmissionPolicy = "support-submission";
     public const string MediaUploadPolicy = "media-upload";
@@ -35,6 +36,9 @@ public static class RateLimitingExtensions
 
             // Auth endpoints: brute-force protection
             options.AddPolicy(AuthEndpointsPolicy, ctx => PerClient(ctx, TimeSpan.FromMinutes(1), 6, 20));
+
+            // Account registration without mandatory email verification: tight per-IP hourly cap
+            options.AddPolicy(AccountRegistrationPolicy, ctx => PerClient(ctx, TimeSpan.FromHours(1), 12, 10));
 
             // Capability-token and authenticated account deletion: limits confirmation-token probing and email abuse
             options.AddPolicy(AccountDeletionPolicy, ctx => PerClient(ctx, TimeSpan.FromHours(1), 12, 10));

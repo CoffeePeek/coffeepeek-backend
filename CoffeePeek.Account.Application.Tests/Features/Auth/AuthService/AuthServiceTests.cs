@@ -111,19 +111,21 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task LoginAsync_WithUnconfirmedEmail_ThrowsUnauthorizedException()
+    public async Task LoginAsync_WithUnconfirmedEmail_SucceedsAndCreatesSession()
     {
-        // Arrange — Register creates user with EmailConfirmed=false
         var role = Role.Create("User");
         var user = DomainUser.Register("user@example.com", "testuser", "hashed", role);
         _userRepoMock.Setup(r => r.GetByEmail(It.IsAny<string>(), _ct)).ReturnsAsync(user);
         _hasherMock.Setup(h => h.VerifyPassword(It.IsAny<string>(), It.IsAny<string>())).Returns(true);
+        _jwtMock.Setup(j => j.GenerateAccessToken(user)).Returns("unconfirmed_access");
+        _jwtMock.Setup(j => j.GenerateRefreshToken()).Returns("unconfirmed_refresh");
 
-        // Act
-        Func<Task> act = () => CreateSut().LoginAsync("user@example.com", "password", "device", "ip");
+        var result = await CreateSut().LoginAsync("user@example.com", "password", "device", "ip", _ct);
 
-        // Assert
-        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Email is not confirmed");
+        result.AccessToken.Should().Be("unconfirmed_access");
+        result.RefreshToken.Should().Be("unconfirmed_refresh");
+        user.Credentials.EmailConfirmed.Should().BeFalse();
+        user.RefreshTokens.Should().ContainSingle(t => t.Token == "unconfirmed_refresh" && t.IsActive);
     }
 
     [Fact]

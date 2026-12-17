@@ -17,7 +17,7 @@ namespace Internal.Generated.WolverineHandlers
             System.Diagnostics.Activity.Current?.SetTag("message.handler", "CoffeePeek.Account.Infrastructure.Consumers.ActivityScoreChangedHandler");
             System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Infrastructure.Consumers.ActivityScoreChangedHandler");
             var activityScoreChangedHandler = new CoffeePeek.Account.Infrastructure.Consumers.ActivityScoreChangedHandler();
-
+            
             // The actual message execution
             await activityScoreChangedHandler.Handle(activityScoreChanged, cancellation).ConfigureAwait(false);
 
@@ -26,6 +26,7 @@ namespace Internal.Generated.WolverineHandlers
     }
 
     // END: ActivityScoreChangedHandler246502397
-
-
+    
+    
 }
+

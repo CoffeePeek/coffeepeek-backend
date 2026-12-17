@@ -44,11 +44,11 @@ namespace Internal.Generated.WolverineHandlers
 
             System.Diagnostics.Activity.Current?.SetTag("message.handler", "CoffeePeek.Account.Application.Features.Admin.Stats.GetAdminOverviewStatsHandler");
             System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Application.Features.Admin.Stats.GetAdminOverviewStatsHandler");
-
+            
             // The actual message execution
             var outgoing1 = await CoffeePeek.Account.Application.Features.Admin.Stats.GetAdminOverviewStatsHandler.Handle(getAdminOverviewStatsQuery, adminUserQueryRepository, adminStatsClient, cancellation).ConfigureAwait(false);
 
-
+            
             // Outgoing, cascaded message
             await context.EnqueueCascadingAsync(outgoing1).ConfigureAwait(false);
 
@@ -57,6 +57,7 @@ namespace Internal.Generated.WolverineHandlers
     }
 
     // END: GetAdminOverviewStatsQueryHandler565567872
-
-
+    
+    
 }
+

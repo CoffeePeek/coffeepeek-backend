@@ -32,8 +32,10 @@ public class QueryUserRepository(AccountDbContext dbContext) : IQueryUserReposit
     public Task<User?> GetByEmail(string email, CancellationToken ct)
     {
         return _repository
-            .AsNoTracking()
             .Include(x => x.Credentials)
+            .Include(x => x.Roles)
+            .Include(x => x.RefreshTokens)
+            .AsSingleQuery()
             .FirstOrDefaultAsync(x => x.Credentials.Email == email, cancellationToken: ct);
     }
 

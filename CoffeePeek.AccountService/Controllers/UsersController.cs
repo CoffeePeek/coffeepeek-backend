@@ -5,7 +5,9 @@ using CoffeePeek.Account.Application.Features.Auth.Email.ResendEmailConfirmation
 using CoffeePeek.Account.Application.Features.Auth.Password.ChangePassword;
 using CoffeePeek.Account.Application.Features.Auth.Password.ForgotPassword;
 using CoffeePeek.Account.Application.Features.Auth.Password.ResetPassword;
+using CoffeePeek.Account.Application.Features.Auth.Login;
 using CoffeePeek.Account.Application.Features.Auth.RegisterUser;
+using CoffeePeek.AccountService.Cookies;
 using CoffeePeek.Account.Application.Features.User.DeleteUser;
 using CoffeePeek.Account.Application.Features.User.GetProfile;
 using CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateAbout;
@@ -66,16 +68,45 @@ public class UsersController(IMessageBus bus, IUserContext userContext) : Contro
     }
 
     /// <summary>
-    /// Register new user
+    /// Register new user and issue browser session cookie
     /// </summary>
     [HttpPost]
-    [ProducesResponseType<CreateEntityResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<Response<LoginResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<IActionResult> Register([FromBody] RegisterUserCommand command)
+    public async Task<IActionResult> Register([FromBody] RegisterUserCommand command, CancellationToken ct)
     {
-        var response = await bus.InvokeAsync<CreateEntityResponse>(command);
+        var enriched = command with
+        {
+            DeviceName = Request.Headers.UserAgent.ToString(),
+            IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"
+        };
+        var response = await bus.InvokeAsync<Response<LoginResponse>>(enriched, ct);
+        if (response is { IsSuccess: true, Data: not null })
+            RefreshTokenCookies.Append(Response, response.Data.RefreshToken, response.Data.RefreshTokenExpiresAt);
         return Ok(response);
+    }
+
+    /// <summary>
+    /// Register new user for native clients and return access + refresh tokens in JSON
+    /// </summary>
+    [HttpPost("native")]
+    [ProducesResponseType<Response<NativeTokenResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> RegisterNative([FromBody] RegisterUserCommand command, CancellationToken ct)
+    {
+        var enriched = command with
+        {
+            DeviceName = Request.Headers.UserAgent.ToString(),
+            IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"
+        };
+        var response = await bus.InvokeAsync<Response<LoginResponse>>(enriched, ct);
+        return Ok(Response<NativeTokenResponse>.Success(new NativeTokenResponse(
+            response.Data.AccessToken,
+            response.Data.RefreshToken,
+            response.Data.AccessTokenExpiresAt,
+            response.Data.RefreshTokenExpiresAt)));
     }
 
     #region Me
