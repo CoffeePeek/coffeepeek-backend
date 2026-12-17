@@ -21,13 +21,13 @@ public class ExternalAuthService(
     private const int MaxUsernameLength = 30;
     private const int UniqueUsernameAttempts = 5;
 
-    public async Task<User> GetOrCreate(string email, string provider, string providerId,
+    public async Task<(User Account, bool AccountCreated)> GetOrCreate(string email, string provider, string providerId,
         CancellationToken ct)
     {
         // H-7/H-8: find by (provider + providerId) first — exact match
         var userByProvider = await userRepository.GetByProvider(provider, providerId, ct);
         if (userByProvider is not null)
-            return userByProvider;
+            return (userByProvider, false);
 
         // H-9: confirmed accounts are never silently linked, preventing takeover.
         // Unconfirmed password sign-ups never proved ownership of the email, so a verified OAuth owner reclaims it.
@@ -41,7 +41,7 @@ public class ExternalAuthService(
             userByEmail.ClaimUnconfirmedByExternalProvider(provider, providerId);
             if (revokedUserStore is not null && jwtOptions is not null)
                 await revokedUserStore.RevokeAccessTokensAsync(userByEmail.Id, jwtOptions.Value, ct);
-            return userByEmail;
+            return (userByEmail, false);
         }
 
         var newUser = User.CreateExternal(email, provider, providerId);
@@ -53,7 +53,7 @@ public class ExternalAuthService(
 
         newUser.AssignRole(role);
         userRepository.Add(newUser, ct);
-        return newUser;
+        return (newUser, true);
     }
 
     private async Task<User> CreateWithUniqueUsername(

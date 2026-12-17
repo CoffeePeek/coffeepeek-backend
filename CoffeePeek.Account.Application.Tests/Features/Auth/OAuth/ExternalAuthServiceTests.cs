@@ -33,7 +33,8 @@ public class ExternalAuthServiceTests
         var existingUser = DomainUser.CreateExternal("user@google.com", "google", "google_id_123");
         _queryRepoMock.Setup(r => r.GetByProvider("google", "google_id_123", _ct)).ReturnsAsync(existingUser);
         var result = await CreateSut().GetOrCreate("user@google.com", "google", "google_id_123", _ct);
-        result.Should().Be(existingUser);
+        result.Account.Should().BeSameAs(existingUser);
+        result.AccountCreated.Should().BeFalse();
         _queryRepoMock.Verify(r => r.GetByEmail(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _queryRepoMock.Verify(r => r.Add(It.IsAny<DomainUser>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -58,7 +59,9 @@ public class ExternalAuthServiceTests
         _queryRepoMock.Setup(r => r.GetByProvider("google", "google_id", _ct)).ReturnsAsync((DomainUser?)null);
         _queryRepoMock.Setup(r => r.GetByEmail("user@example.com", _ct)).ReturnsAsync(squatter);
 
-        var claimed = await CreateSut().GetOrCreate("user@example.com", "google", "google_id", _ct);
+        var (claimed, accountCreated) = await CreateSut().GetOrCreate("user@example.com", "google", "google_id", _ct);
+
+        accountCreated.Should().BeFalse();
 
         claimed.Should().BeSameAs(squatter);
         claimed.Credentials.EmailConfirmed.Should().BeTrue();
@@ -75,9 +78,10 @@ public class ExternalAuthServiceTests
         _queryRepoMock.Setup(r => r.GetByProvider(It.IsAny<string>(), It.IsAny<string>(), _ct)).ReturnsAsync((DomainUser?)null);
         _queryRepoMock.Setup(r => r.GetByEmail(It.IsAny<string>(), _ct)).ReturnsAsync((DomainUser?)null);
         var result = await CreateSut().GetOrCreate("newuser@google.com", "google", "new_id", _ct);
-        result.Credentials.Email.Value.Should().Be("newuser@google.com");
-        result.Credentials.OAuthProvider.Should().Be("google");
-        _queryRepoMock.Verify(r => r.Add(result, _ct), Times.Once);
+        result.AccountCreated.Should().BeTrue();
+        result.Account.Credentials.Email.Value.Should().Be("newuser@google.com");
+        result.Account.Credentials.OAuthProvider.Should().Be("google");
+        _queryRepoMock.Verify(r => r.Add(result.Account, _ct), Times.Once);
     }
 
     [Fact]
@@ -86,7 +90,7 @@ public class ExternalAuthServiceTests
         _queryRepoMock.Setup(r => r.GetByProvider(It.IsAny<string>(), It.IsAny<string>(), _ct)).ReturnsAsync((DomainUser?)null);
         _queryRepoMock.Setup(r => r.GetByEmail(It.IsAny<string>(), _ct)).ReturnsAsync((DomainUser?)null);
         var result = await CreateSut().GetOrCreate("newuser@google.com", "google", "id", _ct);
-        result.Roles.Should().ContainSingle(r => r.Name == RoleConsts.User);
+        result.Account.Roles.Should().ContainSingle(r => r.Name == RoleConsts.User);
     }
 
     [Fact]
@@ -105,7 +109,7 @@ public class ExternalAuthServiceTests
         _queryRepoMock.Setup(r => r.GetByProvider(It.IsAny<string>(), It.IsAny<string>(), _ct)).ReturnsAsync((DomainUser?)null);
         _queryRepoMock.Setup(r => r.GetByEmail(It.IsAny<string>(), _ct)).ReturnsAsync((DomainUser?)null);
         var result = await CreateSut().GetOrCreate("user@google.com", "google", "id", _ct);
-        result.Credentials.EmailConfirmed.Should().BeTrue();
+        result.Account.Credentials.EmailConfirmed.Should().BeTrue();
     }
 
     [Fact]
@@ -119,11 +123,11 @@ public class ExternalAuthServiceTests
 
         var result = await CreateSut().GetOrCreate("newuser@google.com", "google", "new_id", _ct);
 
-        result.Username.Value.Should().StartWith("newuser");
-        result.Username.Value.Length.Should().BeInRange(3, 30);
-        char.IsLetter(result.Username.Value[0]).Should().BeTrue();
-        result.Username.Value.Should().NotBe("newuser");
-        _queryRepoMock.Verify(r => r.Add(result, _ct), Times.Once);
+        result.Account.Username.Value.Should().StartWith("newuser");
+        result.Account.Username.Value.Length.Should().BeInRange(3, 30);
+        char.IsLetter(result.Account.Username.Value[0]).Should().BeTrue();
+        result.Account.Username.Value.Should().NotBe("newuser");
+        _queryRepoMock.Verify(r => r.Add(result.Account, _ct), Times.Once);
     }
 
     [Fact]

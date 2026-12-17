@@ -10,6 +10,7 @@ using CoffeePeek.Account.Domain.Services;
 using CoffeePeek.Shared.Auth.Options;
 using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Response;
+using CoffeePeek.Shared.Kernel.Exceptions;
 using FluentAssertions;
 using Google.Apis.Auth;
 using Microsoft.Extensions.Options;
@@ -54,7 +55,7 @@ public class GoogleLoginHandlerTests
         if (declinedBefore) user.SetAnalyticsEnabled(false, DateTime.UtcNow.AddDays(-1));
         _googleAuthMock.Setup(s => s.ValidateIdTokenAsync("token", _ct)).ReturnsAsync(
             new GoogleJsonWebSignature.Payload { Email = "user@gmail.com", EmailVerified = true, Subject = "subject" });
-        _externalAuthMock.Setup(s => s.GetOrCreate("user@gmail.com", "GoogleProvider", "subject", _ct)).ReturnsAsync(user);
+        _externalAuthMock.Setup(s => s.GetOrCreate("user@gmail.com", "GoogleProvider", "subject", _ct)).ReturnsAsync((user, false));
         _tokenServiceMock.Setup(s => s.GenerateAccessToken(user)).Returns("access");
         _tokenServiceMock.Setup(s => s.GenerateRefreshToken()).Returns("refresh");
         Assert.True((await Handle(new GoogleLoginCommand("token", AnalyticsEnabled: selected))).IsSuccess);
@@ -97,11 +98,15 @@ public class GoogleLoginHandlerTests
             Times.Never);
     }
 
-    [Fact]
-    public async Task Handle_WhenEmailVerified_CreatesSession()
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    public async Task Handle_ReportsOnlyTheRequestThatCreatedTheAccount(bool created, bool conflict, bool expected)
     {
         var user = DomainUser.CreateExternal("user@gmail.com", "google", "google-sub");
         user.AssignRole(Role.Create("User"));
+        var savedUser = conflict ? DomainUser.CreateExternal("user@gmail.com", "google", "google-sub") : user;
 
         _googleAuthMock.Setup(s => s.ValidateIdTokenAsync("id-token", _ct))
             .ReturnsAsync(new GoogleJsonWebSignature.Payload
@@ -111,8 +116,13 @@ public class GoogleLoginHandlerTests
                 Subject = "google-sub",
                 Picture = "https://example.com/avatar.png"
             });
-        _externalAuthMock.Setup(s => s.GetOrCreate("user@gmail.com", "GoogleProvider", "google-sub", _ct))
-            .ReturnsAsync(user);
+        _externalAuthMock.SetupSequence(s => s.GetOrCreate("user@gmail.com", "GoogleProvider", "google-sub", _ct))
+            .ReturnsAsync((user, created)).ReturnsAsync((savedUser, false));
+        if (conflict)
+        {
+            _unitOfWorkMock.SetupSequence(u => u.SaveChangesAsync(_ct)).ThrowsAsync(new ConflictException("concurrent account")).ReturnsAsync(1);
+            _tokenServiceMock.Setup(s => s.GenerateAccessToken(savedUser)).Returns("access");
+        }
         _tokenServiceMock.Setup(s => s.GenerateAccessToken(user)).Returns("access");
         _tokenServiceMock.Setup(s => s.GenerateRefreshToken()).Returns("refresh");
 
@@ -122,9 +132,10 @@ public class GoogleLoginHandlerTests
         response.Data!.AccessToken.Should().Be("access");
         response.Data.RefreshToken.Should().Be("refresh");
         response.Data.User.Email.Should().Be("user@gmail.com");
-        user.RefreshTokens.Should().ContainSingle(t => t.IsActive && t.Token == "refresh"
+        response.Data.AccountCreated.Should().Be(expected);
+        savedUser.RefreshTokens.Should().ContainSingle(t => t.IsActive && t.Token == "refresh"
             && t.DeviceName == "Chrome" && t.IpAddress == "127.0.0.1");
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(_ct), Times.Once);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(_ct), Times.Exactly(conflict ? 2 : 1));
     }
 
     [Fact]
@@ -139,13 +150,15 @@ public class GoogleLoginHandlerTests
                 Email = "user@gmail.com",
                 Username = "user",
                 AvatarUrl = "https://example.com/a.png"
-            }, DateTime.UtcNow.AddDays(90));
+            }, DateTime.UtcNow.AddDays(90)) { AccountCreated = true };
         var response = Response<GoogleLoginResponse>.Success(payload);
 
         var json = JsonSerializer.Serialize(response, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
         json.Should().Contain("access");
         json.Should().Contain("user@gmail.com");
+        using var document = JsonDocument.Parse(json);
+        document.RootElement.GetProperty("data").GetProperty("accountCreated").GetBoolean().Should().BeTrue();
         json.Should().NotContain("secret-refresh");
     }
 }
