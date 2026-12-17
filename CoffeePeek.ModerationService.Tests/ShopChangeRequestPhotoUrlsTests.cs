@@ -175,6 +175,114 @@ public class ShopChangeRequestPhotoUrlsTests
         response.Data.Shop!.Slug.Should().Be("test-shop");
     }
 
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Moderator")]
+    public async Task GetById_MyModeratedRoastersEditIncludesPublicSlugsAndPreservesIds(string role)
+    {
+        var roasters = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var request = Request(ShopChangeSection.Roasters, new(RoasterIds: roasters));
+        var lookup = new MultiKindLookup(request.ShopId, new()
+        {
+            ["roasters"] = new()
+            {
+                [roasters[0]] = new(roasters[0], "roaster-one", "/roasters/roaster-one", 1),
+                [roasters[1]] = new(roasters[1], "roaster-two", "/roasters/roaster-two", 1),
+                [roasters[2]] = new(roasters[2], "roaster-three", "/roasters/roaster-three", 1)
+            }
+        });
+        var controller = Controller(Response<ShopChangeRequestDto>.Success(request), request.SubmittedByUserId, lookup, role);
+
+        var result = await controller.GetById(request.Id, TestContext.Current.CancellationToken);
+
+        var response = ((OkObjectResult)result).Value.Should().BeOfType<Response<ShopChangeRequestDto>>().Subject;
+        response.Data.Shop.Should().Be(new PublicAddressDto("test-shop", "/shops/test-shop", 3));
+        response.Data.Payload.RoasterIds.Should().Equal(roasters);
+        response.Data.Payload.Roasters.Should().Equal("roaster-one", "roaster-two", "roaster-three");
+        response.Data.Payload.Tags.Should().BeNull();
+        response.Data.Payload.Equipments.Should().BeNull();
+        response.Data.Payload.BrewMethods.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetById_MyModeratedEmptySelectionReturnsEmptySlugArrayWithoutLookup()
+    {
+        var request = Request(ShopChangeSection.Roasters, new(RoasterIds: []));
+        var lookup = new MultiKindLookup(request.ShopId, new());
+        var controller = Controller(Response<ShopChangeRequestDto>.Success(request), request.SubmittedByUserId, lookup, "Admin");
+
+        var result = await controller.GetById(request.Id, TestContext.Current.CancellationToken);
+
+        var response = ((OkObjectResult)result).Value.Should().BeOfType<Response<ShopChangeRequestDto>>().Subject;
+        response.Data.Payload.Roasters.Should().NotBeNull().And.BeEmpty();
+        lookup.RequestedKinds.Should().Equal("shops");
+    }
+
+    [Fact]
+    public async Task GetById_MyModeratedRoastersEditSurvivesUnavailableLookup()
+    {
+        var roasters = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var request = Request(ShopChangeSection.Roasters, new(RoasterIds: roasters));
+        var controller = Controller(Response<ShopChangeRequestDto>.Success(request), request.SubmittedByUserId,
+            new ShopLookup(request.ShopId, unavailable: true), "Moderator");
+
+        var result = await controller.GetById(request.Id, TestContext.Current.CancellationToken);
+
+        var response = ((OkObjectResult)result).Value.Should().BeOfType<Response<ShopChangeRequestDto>>().Subject;
+        response.Data.Payload.RoasterIds.Should().Equal(roasters);
+        response.Data.Payload.Roasters.Should().BeNull();
+        response.Data.Shop.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetById_OtherAuthorsRoastersEditDoesNotEnrichPublicSlugs()
+    {
+        var roasters = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var request = Request(ShopChangeSection.Roasters, new(RoasterIds: roasters));
+        var lookup = new MultiKindLookup(request.ShopId, new());
+        var controller = Controller(Response<ShopChangeRequestDto>.Success(request), Guid.NewGuid(), lookup, "Admin");
+
+        var result = await controller.GetById(request.Id, TestContext.Current.CancellationToken);
+
+        var response = ((OkObjectResult)result).Value.Should().BeOfType<Response<ShopChangeRequestDto>>().Subject;
+        response.Data.Payload.RoasterIds.Should().Equal(roasters);
+        response.Data.Payload.Roasters.Should().BeNull();
+        lookup.RequestedKinds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Serialize_StripsPublicSlugEnrichmentFields()
+    {
+        var roasterId = Guid.NewGuid();
+        var json = ShopChangeRequestPayload.Serialize(ShopChangeSection.Roasters,
+            new ShopChangePayloadDto(RoasterIds: [roasterId]) { Roasters = ["roaster-one"] });
+
+        json.Should().Contain(roasterId.ToString());
+        json.Should().NotContain("\"roasters\"");
+    }
+
+    private sealed class MultiKindLookup(Guid shopId, Dictionary<string, Dictionary<Guid, PublicAddressMetadata>> byKind)
+        : IPublicAddressLookup
+    {
+        public List<string> RequestedKinds { get; } = [];
+
+        public Task<PublicAddressMetadata[]> GetByIdsAsync(string kind, Guid[] ids, CancellationToken ct)
+        {
+            RequestedKinds.Add(kind);
+            if (kind == "shops" && ids.SequenceEqual([shopId]))
+                return Task.FromResult<PublicAddressMetadata[]>([new(shopId, "test-shop", "/shops/test-shop", 3)]);
+            if (!byKind.TryGetValue(kind, out var map))
+                return Task.FromResult(Array.Empty<PublicAddressMetadata>());
+            return Task.FromResult(ids.Where(map.ContainsKey).Select(id => map[id]).ToArray());
+        }
+
+        public Task<PublicAddressMetadata?> ResolveAsync(string kind, string slug, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<Guid[]> ResolveIdsAsync(string kind, string[] slugs, CancellationToken ct) =>
+            throw new NotSupportedException();
+    }
+
     private sealed class ShopLookup(Guid shopId, bool unavailable = false) : IPublicAddressLookup
     {
         public Task<PublicAddressMetadata[]> GetByIdsAsync(string kind, Guid[] ids, CancellationToken ct)

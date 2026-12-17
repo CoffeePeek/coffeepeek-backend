@@ -26,6 +26,27 @@ public sealed class PublicModerationService(IPublicAddressLookup addresses)
     private async Task<Guid[]?> FilterAsync(string kind, string[]? slugs, CancellationToken ct) =>
         slugs is null ? null : await addresses.ResolveIdsAsync(kind, slugs, ct);
 
+    public async Task<ShopChangeRequestDto> TryEnrichOwnModeratorChangeAsync(ShopChangeRequestDto item, CancellationToken ct)
+    {
+        var shopTask = TryGetShopAddressAsync(item.ShopId, ct);
+        var tagsTask = TryResolveSlugsAsync("shop-tags", item.Payload.TagIds, ct);
+        var roastersTask = TryResolveSlugsAsync("roasters", item.Payload.RoasterIds, ct);
+        var equipmentsTask = TryResolveSlugsAsync("equipments", item.Payload.EquipmentIds, ct);
+        var methodsTask = TryResolveSlugsAsync("brew-methods", item.Payload.BrewMethodIds, ct);
+        await Task.WhenAll(shopTask, tagsTask, roastersTask, equipmentsTask, methodsTask);
+        return item with
+        {
+            Shop = await shopTask,
+            Payload = item.Payload with
+            {
+                Tags = await tagsTask,
+                Roasters = await roastersTask,
+                Equipments = await equipmentsTask,
+                BrewMethods = await methodsTask
+            }
+        };
+    }
+
     public async Task<PublicAddressDto?> TryGetShopAddressAsync(Guid shopId, CancellationToken ct)
     {
         try
@@ -35,6 +56,20 @@ public sealed class PublicModerationService(IPublicAddressLookup addresses)
         catch (ServiceUnavailableException) when (!ct.IsCancellationRequested)
         {
             // An optional navigation link must not prevent reviewing an existing request.
+            return null;
+        }
+    }
+
+    private async Task<string[]?> TryResolveSlugsAsync(string kind, IReadOnlyList<Guid>? ids, CancellationToken ct)
+    {
+        if (ids is null) return null;
+        if (ids.Count == 0) return [];
+        try
+        {
+            return Slugs(ids, await ReadAsync(kind, ids, ct));
+        }
+        catch (ServiceUnavailableException) when (!ct.IsCancellationRequested)
+        {
             return null;
         }
     }

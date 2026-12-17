@@ -23,7 +23,8 @@ public static class ShopChangeRequestPayload
     {
         ArgumentNullException.ThrowIfNull(payload);
         Validate(section, payload);
-        return JsonSerializer.Serialize(payload, JsonOptions);
+        var persisted = payload with { Tags = null, Roasters = null, Equipments = null, BrewMethods = null };
+        return JsonSerializer.Serialize(persisted, JsonOptions);
     }
 
     public static ShopChangePayloadDto Deserialize(string json) =>
