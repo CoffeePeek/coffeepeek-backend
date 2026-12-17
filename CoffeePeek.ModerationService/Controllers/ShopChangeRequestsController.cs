@@ -115,8 +115,8 @@ public class ShopChangeRequestsController(
             return Ok(Response<PublicShopChangeRequestDto>.Success((await discovery.ChangesAsync([response.Data], ct))[0]));
 
         if (response.Data.SubmittedByUserId != actorId) return Ok(response);
-        var shop = await discovery.TryGetShopAddressAsync(response.Data.ShopId, ct);
-        return Ok(Response<ShopChangeRequestDto>.Success(response.Data with { Shop = shop }, response.Message));
+        var enriched = await discovery.TryEnrichOwnModeratorChangeAsync(response.Data, ct);
+        return Ok(Response<ShopChangeRequestDto>.Success(enriched, response.Message));
     }
 
     [HttpPut("{id:guid}")]
