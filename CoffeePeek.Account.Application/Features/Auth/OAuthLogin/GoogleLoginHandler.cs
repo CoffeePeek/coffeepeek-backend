@@ -26,7 +26,7 @@ public static class GoogleLoginHandler
         if (payload.EmailVerified is not true)
             return Response<GoogleLoginResponse>.Error(System.Net.HttpStatusCode.BadRequest, "Google email is not verified.");
 
-        var user = await externalAuthService.GetOrCreate(
+        var (user, accountCreated) = await externalAuthService.GetOrCreate(
             payload.Email,
             ProviderConsts.GoogleProvider,
             providerId: payload.Subject,
@@ -54,7 +54,7 @@ public static class GoogleLoginHandler
         {
             // Concurrent OAuth login with the same Google account created the user first.
             // Re-fetch the saved user, issue a fresh session for this login attempt.
-            user = await externalAuthService.GetOrCreate(
+            (user, accountCreated) = await externalAuthService.GetOrCreate(
                 payload.Email, ProviderConsts.GoogleProvider, payload.Subject, ct);
             accessToken = tokenService.GenerateAccessToken(user);
             refreshToken = tokenService.GenerateRefreshToken();
@@ -74,6 +74,6 @@ public static class GoogleLoginHandler
                 AvatarUrl = payload.Picture ?? string.Empty,
                 Username = user.Username
             },
-            session.ExpiryDate));
+            session.ExpiryDate) { AccountCreated = accountCreated });
     }
 }

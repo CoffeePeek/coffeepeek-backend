@@ -32,13 +32,14 @@ public static class AppleLoginHandler
 
         // Apple may omit email on later authorizations. The stable subject is the identity.
         var user = await users.GetByProvider(ProviderConsts.AppleProvider, identity.Subject, ct);
+        var accountCreated = false;
         if (user is null)
         {
             if (!identity.EmailVerified || string.IsNullOrWhiteSpace(identity.Email))
                 return Response<AppleLoginResponse>.Error(HttpStatusCode.BadRequest,
                     "Apple did not provide a verified email. Allow email sharing and try again.");
             // Existing accounts with the same email are never silently linked.
-            user = await externalAuth.GetOrCreate(identity.Email, ProviderConsts.AppleProvider, identity.Subject, ct);
+            (user, accountCreated) = await externalAuth.GetOrCreate(identity.Email, ProviderConsts.AppleProvider, identity.Subject, ct);
         }
 
         user.EnsureCanAuthenticate();
@@ -58,6 +59,7 @@ public static class AppleLoginHandler
             // A concurrent first login may have created the same Apple account.
             user = await users.GetByProvider(ProviderConsts.AppleProvider, identity.Subject, ct);
             if (user is null) throw;
+            accountCreated = false;
             user.EnsureCanAuthenticate();
             accessToken = tokens.GenerateAccessToken(user);
             refreshToken = tokens.GenerateRefreshToken();
@@ -67,7 +69,8 @@ public static class AppleLoginHandler
             await unitOfWork.SaveChangesAsync(ct);
         }
         return Response<AppleLoginResponse>.Success(new(accessToken, refreshToken,
-            DateTime.UtcNow.AddMinutes(options.Value.AccessTokenLifetimeMinutes), session.ExpiryDate));
+            DateTime.UtcNow.AddMinutes(options.Value.AccessTokenLifetimeMinutes), session.ExpiryDate)
+        { AccountCreated = accountCreated });
     }
 
     private static Response<AppleLoginResponse> InvalidLogin() =>

@@ -7,4 +7,7 @@ public record GoogleLoginResponse(
     [property: JsonIgnore] string RefreshToken,
     DateTime AccessTokenExpiresAt,
     GoogleLoginUser User,
-    [property: JsonIgnore] DateTime RefreshTokenExpiresAt);
+    [property: JsonIgnore] DateTime RefreshTokenExpiresAt)
+{
+    public bool AccountCreated { get; init; }
+}
