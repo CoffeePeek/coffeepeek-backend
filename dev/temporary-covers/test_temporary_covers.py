@@ -30,7 +30,7 @@ class Review(unittest.TestCase):
                            evidenceUrl="https://private.example/proof", web=True, app=True,
                            requiredCredit="Photo: Author", validUntil="2027-02-01T00:00:00Z")
 
-    def run_cli(self, rows=None, covers=None, rights=None, csv_manifest=False):
+    def run_cli(self, rows=None, covers=None, rights=None, csv_manifest=False, profile="single-cover"):
         rows = [self.row] if rows is None else rows
         p = self.root / ("manifest.csv" if csv_manifest else "manifest.json")
         if csv_manifest:
@@ -47,7 +47,7 @@ class Review(unittest.TestCase):
         with redirect_stdout(out):
             self.assertEqual(main(["--batch", "pilot-79", "--manifest", str(p), "--assets", str(self.assets),
                                    "--inventory", str(inventory), "--rights", str(ledger),
-                                   "--as-of", "2026-12-18T12:00:00+03:00"]), 0)
+                                   "--as-of", "2026-12-18T12:00:00+03:00", "--profile", profile]), 0)
         return json.loads(out.getvalue())
 
     def test_csv_json_identical_deterministic_private_proof_stays_private(self):
@@ -103,6 +103,56 @@ class Review(unittest.TestCase):
             report = self.run_cli(rows=[dict(self.row,sourceUrl=url)])
             self.assertEqual(report["rows"][0]["status"], "invalid")
             self.assertIsNone(report["rows"][0]["sourceUrl"])
+
+
+class YandexThreeReview(unittest.TestCase):
+    setUp = Review.setUp
+    run_cli = Review.run_cli
+    def group(self):
+        rows, rights = [], []
+        link = "https://yandex.by/maps/org/sample/123456/"
+        for i in range(1, 4):
+            path, raw = f"synthetic-{i}.png", PHOTO + str(i).encode("ascii")
+            (self.assets / path).write_bytes(raw)
+            sha = hashlib.sha256(raw).hexdigest()
+            rows.append(dict(self.row, file=path, sha256=sha, sourceUrl=link, rightsId=f"proof-{i}",
+                             source="yandex_maps", position=i))
+            rights.append(dict(self.permit, rightsId=f"proof-{i}", sha256=sha, sourceUrl=link, source="yandex_maps"))
+        return rows, rights, dict(shopId=SID, coverState="none", published=True, existingPhotoCount=0, yandexMapsUrl=link)
+
+    def test_exact_three_provenance(self):
+        rows, rights, cafe = self.group()
+        r = self.run_cli(rows=rows+[rows[0]],covers=[cafe],rights=rights,profile="yandex-three")
+        self.assertEqual(r["profile"], "yandex-three")
+        self.assertEqual(r["summary"]["candidate"], 3)
+        self.assertEqual(r["summary"]["duplicate"], 1)
+        self.assertEqual([x["position"] for x in r["rows"] if x["status"]=="candidate"],[1,2,3])
+        self.assertEqual({x["source"] for x in r["rows"]},{"yandex_maps"})
+        self.assertNotIn("private.example",json.dumps(r))
+
+    def test_incomplete_or_unverified_group_never_candidates(self):
+        rows, rights, cafe = self.group()
+        for bad_rows, bad_rights in [(rows[:2],rights), (rows,rights[:2]), (rows,[]),
+                                     (rows[:2]+[dict(rows[2],sha256=rows[1]["sha256"])],rights),
+                                     (rows[:2]+[dict(rows[2],source="unknown")],rights),
+                                     (rows[:2]+[dict(rows[2],file="missing.png")],rights),
+                                     (rows[:2]+[dict(rows[2],position=2)],rights),
+                                     (rows[:2]+[dict(rows[2],sourceUrl="https://yandex.by/maps/org/other/98765/")],rights),
+                                     (rows[:2]+[dict(rows[2],sourceUrl="https://yandex.by.example.test/maps/org/sample/123456/")],rights),
+                                     (rows+[dict(rows[2],file="different.png")],rights)]:
+            with self.subTest(rows=bad_rows, count=len(bad_rights)):
+                r = self.run_cli(rows=bad_rows,covers=[cafe],rights=bad_rights,profile="yandex-three")
+                self.assertEqual(r["summary"]["candidate"], 0)
+
+    def test_only_confirmed_published_zero_photo_branch(self):
+        rows, rights, cafe = self.group()
+        for changes in ({"published":False}, {"published":"true"}, {"existingPhotoCount":1},
+                        {"existingPhotoCount":None}, {"existingPhotoCount":False}, {"coverState":"unknown"},
+                        {"coverState":"permanent"}, {"coverState":"temporary"},
+                        {"yandexMapsUrl":"https://yandex.by/maps/org/other/222/"}):
+            with self.subTest(changes=changes):
+                r = self.run_cli(rows=rows,covers=[dict(cafe,**changes)],rights=rights,profile="yandex-three")
+                self.assertEqual(r["summary"]["candidate"],0)
 
 
 if __name__ == "__main__":
