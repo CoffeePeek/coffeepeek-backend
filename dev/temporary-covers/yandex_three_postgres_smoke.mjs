@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 const migration = await readFile(process.argv[2], 'utf8');
 const steps = [...migration.matchAll(/migrationBuilder\.Sql\("""\n([\s\S]+?)\n\s*"""\);/g)];
 assert.equal(steps.length, 2);
+// Existing schema-upgrade tests execute GenerateScript through ExecuteSqlRaw (composite format).
+for (const [,sql] of steps) assert.doesNotMatch(sql, /[{}]/);
 const { PGlite } = await import(process.env.PGLITE_MODULE || '@electric-sql/pglite');
 const db = new PGlite();
 const id = n => '11111111-0000-0000-0000-'+n.toString(16).padStart(12,'0');
@@ -45,6 +47,21 @@ try {
     CREATE TABLE public."CheckInPhotos" ("Id" uuid PRIMARY KEY, "CanonicalCheckInId" uuid REFERENCES public."CheckIns");`);
   await db.exec(steps[0][1]);
   for (let n = 1; n <= 8; n++) await db.query('INSERT INTO public."Shops" VALUES ($1,$2,0,2)',[id(n),n===4]);
+  const batchInsert = 'INSERT INTO public."YandexShopPhotoImportBatches" VALUES ($1,$2,now())';
+  await db.query(batchInsert,['A',reviewedBy]);
+  await db.query(batchInsert,['a'+'_.-'.repeat(26)+'7',reviewedBy]); // max 80 ASCII chars
+  for (const bad of ['', '.a', 'a+z', 'a\n', 'áz', 'a'.repeat(81)]) {
+    await assert.rejects(db.query(batchInsert,[bad,reviewedBy]), {code:'23514'});
+  }
+  for (const badSha of ['a'.repeat(63), 'a'.repeat(65), 'A'+'a'.repeat(63),
+                        'é'+'a'.repeat(63), 'g'+'a'.repeat(63), 'a'.repeat(63)+'\n']) {
+    await assert.rejects(db.query(`
+      INSERT INTO public."YandexShopPhotoImportGrants"
+        ("BatchId","ShopId","Position","Source","SourceUrl","AssetId","Sha256","Credit","EvidenceId",
+         "WrittenPermissionForWeb","WrittenPermissionForApp","ValidUntilUtc","ExpiresAtUtc")
+      VALUES ('A',$1,1,'yandex_maps',$2,$3,$4,'Test author','private proof',true,true,'2099-12-31Z','2099-12-01Z')
+    `,[id(1),url,id(9999),badSha]), {code:'23514'});
+  }
   const exact = await claims('exact',1);
   assert.equal(await attach('exact',1,exact,1),'stale_revision');
   assert.equal(await attach('exact',1,[exact[1],exact[0],exact[2]]),'claim_set_mismatch');
