@@ -71,6 +71,16 @@ try {
   const visible = await status('exact',1);
   assert.deepEqual(visible.map(x=>[x.Position,x.Source,x.DisplayEligible]),[[1,'yandex_maps',true],[2,'yandex_maps',true],[3,'yandex_maps',true]]);
   assert.ok(!('EvidenceId' in visible[0]));
+  // Exercise the exact Shops endpoint projection against its migrated schema, including shop scope.
+  const endpoint = await readFile('CoffeePeek.ShopsService/Controllers/AdminShopPhotoImportsController.cs', 'utf8');
+  const projection = endpoint.match(/SqlQuery<AdminImportedPhoto>\(\$"""([\s\S]*?)"""\)/);
+  assert.ok(projection, 'admin receipt projection');
+  const list = async shop => (await db.query(projection[1].replace('{id}', '$1'), [id(shop)])).rows;
+  assert.deepEqual((await list(1)).map(x => [x.AssetId, x.BatchId, x.Position, x.Source]),
+    exact.map((asset, i) => [asset, 'exact', i + 1, 'yandex_maps']));
+  assert.deepEqual(Object.keys((await list(1))[0]).sort(),
+    ['AssetId','BatchId','DisplayEligible','EndReason','EndedAtUtc','ExpiresAtUtc','Position','Source']);
+  assert.deepEqual(await list(2), []);
   const two = await claims('two',2,2);
   assert.equal(await attach('two',2,two),'claim_set_mismatch');
   assert.deepEqual(await status('two',2),[]);
@@ -98,6 +108,7 @@ try {
   // An ordinary photo cannot be removed by a batch command; the unaffected other batch remains recorded.
   assert.equal(await withdraw('exact'),3);
   assert.equal(await withdraw('exact'),0);
+  assert.ok((await list(1)).every(x => !x.DisplayEligible && x.EndedAtUtc && x.EndReason));
   assert.equal(await attach('exact',1,exact),'batch_unavailable');
   assert.equal((await db.query('SELECT count(*)::int AS n FROM public."ShopPhotos"')).rows[0].n,1);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM public."CheckInPhotos"')).rows[0].n,1);
