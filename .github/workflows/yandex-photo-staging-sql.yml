@@ -1,0 +1,47 @@
+name: Yandex photo staging SQL tests
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/yandex-photo-staging-sql.yml'
+      - 'CoffeePeek.Shops.Persistance/Migrations/*AddYandexShopPhotoImportStaging.cs'
+      - 'dev/temporary-covers/yandex_three_postgres*.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    name: PostgreSQL 17 migration and race smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic-yandex-fixture-only
+          POSTGRES_DB: coffeepeek_yandex_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d coffeepeek_yandex_fixture"
+          --health-interval 3s
+          --health-timeout 4s
+          --health-retries 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install disposable fixture dependencies
+        run: npm install --prefix "$RUNNER_TEMP/yandex-sql-test" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.15 pg@8.16.0
+      - name: Read-only fixtures against isolated databases
+        env:
+          COFFEEPEEK_YANDEX_TEST_CI: 'true'
+        run: |
+          migration=CoffeePeek.Shops.Persistance/Migrations/20261218163000_AddYandexShopPhotoImportStaging.cs
+          PGLITE_MODULE="$RUNNER_TEMP/yandex-sql-test/node_modules/@electric-sql/pglite/dist/index.js" \
+            node dev/temporary-covers/yandex_three_postgres_smoke.mjs "$migration"
+          PG_TEST_MODULE="$RUNNER_TEMP/yandex-sql-test/node_modules/pg/lib/index.js" \
+            node dev/temporary-covers/yandex_three_postgres_races.mjs "$migration"
