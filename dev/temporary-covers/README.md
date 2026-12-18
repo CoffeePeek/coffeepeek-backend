@@ -20,3 +20,14 @@ All inputs use UTF-8. CSV files have headers; JSON files contain arrays of objec
 ## Operational boundaries
 
 Re-running the same review against identical snapshots and a fixed `--as-of` produces the same result and no writes. This is **not** transactional import idempotency. Before a future apply, the server must recheck the current shop/cover, approvals and term inside a transaction, enforce a unique batch+shop key and a persistent withdrawn/revoked history, segregate temporary assets, and audit changes. Publication requires trusted Media ingest/decoding, permanent-cover priority, expiry on every read (including cached responses), and verified object/variant removal without affecting gallery or check-in photos. Do not enable a public write route on the strength of this script.
+
+## Updated scope: three Yandex Maps photos for an empty published café
+
+For the confirmed scope use `--profile yandex-three`. The legacy `single-cover` profile remains only for older offline reports. Add these fields:
+
+- Manifest: `source: "yandex_maps"`, `position: 1|2|3` (CSV string form also accepted), and a clean canonical Yandex Maps organization link in `sourceUrl`.
+- Inventory: literal `published: true`, exact integer `existingPhotoCount: 0`, `coverState: "none"`, and a separately verified branch-specific `yandexMapsUrl`. Missing or ambiguous evidence skips the café.
+- Rights ledger: `source: "yandex_maps"` plus the original per-image rights fields. A listing is not a license; verify authorization independently before preparing a candidate.
+- Report adds top-level `profile: "yandex-three"`, and each row includes `source` and `position`. Three distinct byte hashes and complete confirmed positions are required. If one photo fails any check, none of that café's photos is a candidate. Exact duplicates don't supply missing positions. Existing photos are never modified.
+
+See [photo-set policy](yandex-three.md) for per-photo provenance storage, all-or-none transaction and batch withdrawal requirements. The dry-run and the admin preview are read-only; there is no apply mode.
