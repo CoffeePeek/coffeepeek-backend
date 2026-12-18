@@ -1,0 +1,60 @@
+name: Private Media receipt contract
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/private-media-receipts.yml'
+      - 'dev/temporary-covers/media-receipts.sql'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: synthetic-media-test-only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 4s --health-retries 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres <<'SQL'
+          BEGIN;
+          CREATE TABLE public."Photos" (id uuid PRIMARY KEY);
+          \i dev/temporary-covers/media-receipts.sql
+          CREATE ROLE synthetic_media_legacy;
+          GRANT SELECT ON public."Photos" TO synthetic_media_legacy;
+          INSERT INTO media_import_staging.receipts
+            (asset_id,shop_id,batch_id,position,content_sha256,created_at,expires_at)
+          SELECT gen_random_uuid(), '11111111-0000-0000-0000-000000000001', 'fixture', pos,
+                 lpad(pos::text,64,'0'), now()-age, now()-age+interval '1 day'
+            FROM (VALUES (1,interval '0'), (2,interval '0'), (3,interval '2 days')) AS fixture(pos,age);
+          DO $$ BEGIN
+            IF (SELECT count(*) FROM media_import_staging.active_receipts) <> 2 THEN
+              RAISE EXCEPTION 'expired receipt exposed';
+            END IF;
+            IF has_schema_privilege('synthetic_media_legacy','media_import_staging','USAGE') THEN
+              RAISE EXCEPTION 'legacy loader can see staging';
+            END IF;
+            IF EXISTS (SELECT 1 FROM public."Photos") THEN
+              RAISE EXCEPTION 'private receipt entered legacy store';
+            END IF;
+            BEGIN
+              INSERT INTO media_import_staging.receipts SELECT * FROM media_import_staging.receipts LIMIT 1;
+              RAISE EXCEPTION 'duplicate import not rejected';
+            EXCEPTION WHEN unique_violation THEN NULL;
+            END;
+            UPDATE media_import_staging.receipts SET revoked_at=now() WHERE position=1;
+            IF (SELECT count(*) FROM media_import_staging.active_receipts) <> 1 THEN
+              RAISE EXCEPTION 'revoked receipt exposed';
+            END IF;
+          END $$;
+          ROLLBACK;
+          SQL
+        env:
+          PGPASSWORD: synthetic-media-test-only
