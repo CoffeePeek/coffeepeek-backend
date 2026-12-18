@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const localSocket = process.env.COFFEEPEEK_YANDEX_TEST_SOCKET;
-assert.ok(localSocket?.startsWith('/tmp/coffeepeek-native-test79.'), 'Refusing any database except the disposable test cluster.');
+const workflow = process.env.GITHUB_ACTIONS === 'true' && process.env.COFFEEPEEK_YANDEX_TEST_CI === 'true';
+assert.ok(workflow || localSocket?.startsWith('/tmp/coffeepeek-native-test79.'), 'Refusing any database except the disposable test cluster.');
 const { Client } = await import(process.env.PG_TEST_MODULE || 'pg').then(m=>m.default ?? m);
-const opts = { host:localSocket, user:'postgres', database:'postgres', port:55479 };
+const opts = workflow
+  ? { host:'127.0.0.1', user:'postgres', database:'coffeepeek_yandex_fixture', port:5432, password:'synthetic-yandex-fixture-only' }
+  : { host:localSocket, user:'postgres', database:'postgres', port:55479 };
 const DB = new Client(opts), imp = new Client(opts), ordinary = new Client(opts), w = new Client(opts);
 const id = n => '11111111-0000-0000-0000-'+n.toString(16).padStart(12,'0');
 const url = 'https://yandex.by/maps/org/sample/123456/';
