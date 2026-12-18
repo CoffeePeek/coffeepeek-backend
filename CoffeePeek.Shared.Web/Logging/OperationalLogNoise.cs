@@ -30,6 +30,8 @@ public static class OperationalLogNoise
                 denial.Message == "Invalid attribution request.",
             ("shops", "CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedQuery", NotFoundException) =>
                 denial.Message is "Feed author not found." or "Feed filter not found.",
+            ("shops", "CoffeePeek.Shops.Application.Features.Loyalty.GetPublicLoyaltyProgramQuery", NotFoundException) =>
+                denial.Message == "Loyalty resource not found.",
             ("account", "CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserCommand", DomainException) =>
                 denial.Message is "Username already exists" or "Email already exists" or
                     "Username can only contain letters, numbers, dots, and underscores, and must start with a letter.",
