@@ -1,6 +1,8 @@
 -- Operator-applied ONLY to an isolated review database after media-receipts.sql.
 -- Run as schema owner inside a transaction. No GRANT to any application or PUBLIC.
 -- Receipts alone never authorize saving or reading bytes.
+ALTER TABLE media_import_staging.receipts
+ ADD COLUMN source text GENERATED ALWAYS AS ('yandex_maps'::text) STORED NOT NULL;
 CREATE TABLE media_import_staging.private_review_grants (
  asset_id uuid PRIMARY KEY REFERENCES media_import_staging.receipts(asset_id) ON DELETE CASCADE,
  evidence_reference text NOT NULL CHECK (length(trim(evidence_reference)) BETWEEN 1 AND 256),
@@ -14,7 +16,7 @@ CREATE TABLE media_import_staging.private_review_bytes (
 CREATE FUNCTION media_import_staging.freeze_review_binding() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
- IF (to_jsonb(NEW) - 'revoked_at') IS DISTINCT FROM (to_jsonb(OLD) - 'revoked_at')
+ IF (to_jsonb(NEW) - 'revoked_at' - 'source') IS DISTINCT FROM (to_jsonb(OLD) - 'revoked_at' - 'source')
  OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at) THEN
    RAISE EXCEPTION 'immutable receipt';
  END IF;
@@ -26,12 +28,19 @@ FOR EACH ROW EXECUTE FUNCTION media_import_staging.freeze_review_binding();
 CREATE FUNCTION media_import_staging.drop_revoked_review_bytes() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
+ IF TG_OP='DELETE' THEN
+   DELETE FROM media_import_staging.private_review_bytes WHERE asset_id IN
+    (SELECT r.asset_id FROM media_import_staging.receipts r WHERE r.shop_id=OLD.shop_id AND r.batch_id=OLD.batch_id);
+   RETURN OLD;
+ END IF;
  IF NEW.revoked_at IS NOT NULL THEN
    DELETE FROM media_import_staging.private_review_bytes
    WHERE asset_id IN (SELECT r.asset_id FROM media_import_staging.receipts r WHERE r.shop_id=NEW.shop_id AND r.batch_id=NEW.batch_id);
  END IF;
  RETURN NULL;
 END $$;
+CREATE TRIGGER drop_deleted_review BEFORE DELETE ON media_import_staging.receipts
+FOR EACH ROW EXECUTE FUNCTION media_import_staging.drop_revoked_review_bytes();
 CREATE TRIGGER drop_revoked_review AFTER UPDATE OF revoked_at ON media_import_staging.receipts
 FOR EACH ROW EXECUTE FUNCTION media_import_staging.drop_revoked_review_bytes();
 
