@@ -6,12 +6,13 @@ on:
       - 'dev/temporary-covers/media-receipts.sql'
       - 'dev/temporary-covers/*review-bytes.sql'
       - 'CoffeePeek.MediaService/Controllers/PrivateShopPhotoReviewController.cs'
+      - 'CoffeePeek.MediaService.Tests/PrivateShopPhotoReviewHttpTests.cs'
 permissions:
   contents: read
 jobs:
   synthetic:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17-alpine
@@ -64,3 +65,22 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f dev/temporary-covers/test-media-review-bytes.sql
         env:
           PGPASSWORD: synthetic-media-test-only
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - name: Test actual Kestrel upload and private read with a limited PostgreSQL login
+        env:
+          PGPASSWORD: synthetic-media-test-only
+          PRIVATE_REVIEW_HTTP_FIXTURE: '1'
+        run: |
+          createdb -h 127.0.0.1 -U postgres photo_review_fixture
+          psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d photo_review_fixture <<'SQL'
+          BEGIN;
+          \i dev/temporary-covers/media-receipts.sql
+          \i dev/temporary-covers/media-review-bytes.sql
+          CREATE ROLE fixture_review_http LOGIN PASSWORD 'fixture-review-only';
+          GRANT USAGE ON SCHEMA media_import_staging TO fixture_review_http;
+          GRANT EXECUTE ON FUNCTION media_import_staging.stage_triple(uuid,text,bytea[],text[]), media_import_staging.read_review(uuid,text,smallint) TO fixture_review_http;
+          COMMIT;
+          SQL
+          dotnet test CoffeePeek.MediaService.Tests/CoffeePeek.MediaService.Tests.csproj --filter FullyQualifiedName~PrivateShopPhotoReviewHttpTests --logger 'console;verbosity=normal'

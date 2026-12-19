@@ -22,6 +22,10 @@ public sealed class PrivateShopPhotoReviewController(IWebHostEnvironment environ
         batchId.Length is >= 1 and <= 80 && batchId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')
             ? config.GetConnectionString("PhotoImportReview") : null;
 
+    [HttpGet("capability")]
+    public IActionResult Capability(string batchId) => ReviewConnection(batchId) is {Length: > 0}
+        ? Ok(new {success = true, data = new {privateReview = true, maxFileBytes = FileLimit}}) : NotFound();
+
     [HttpPost, RequestSizeLimit(BodyLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = FileLimit, MemoryBufferThreshold = FileLimit + 1,
         ValueCountLimit = 3, MultipartHeadersLengthLimit = 2048)]
@@ -60,7 +64,7 @@ public sealed class PrivateShopPhotoReviewController(IWebHostEnvironment environ
         cmd.Parameters.Add(new NpgsqlParameter<string> {TypedValue = batchId});
         cmd.Parameters.Add(new NpgsqlParameter {NpgsqlDbType=NpgsqlDbType.Array | NpgsqlDbType.Bytea, Value=bytes});
         cmd.Parameters.Add(new NpgsqlParameter {NpgsqlDbType=NpgsqlDbType.Array | NpgsqlDbType.Text, Value=types});
-        return await cmd.ExecuteScalarAsync(ct) is true ? NoContent() : NotFound();
+        return await cmd.ExecuteScalarAsync(ct) is true ? Ok(new {success = true, data = new {staged = true}}) : NotFound();
     }
 
     [HttpGet("{position:int:range(1,3)}")]

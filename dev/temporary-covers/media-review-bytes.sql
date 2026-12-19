@@ -71,9 +71,20 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
  SELECT a.body,a.mime FROM allowed ok JOIN media_import_staging.private_review_bytes a USING(asset_id)
  WHERE ok.position=p AND (SELECT count(*) FROM allowed)=3;
 $$;
+CREATE FUNCTION media_import_staging.protect_review_grant() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+ IF TG_OP='UPDATE' THEN RAISE EXCEPTION 'immutable grant'; END IF;
+ DELETE FROM media_import_staging.private_review_bytes a
+ USING media_import_staging.receipts r,media_import_staging.receipts sibling
+ WHERE r.asset_id=OLD.asset_id AND r.shop_id=sibling.shop_id AND r.batch_id=sibling.batch_id AND a.asset_id=sibling.asset_id;
+ RETURN OLD;
+END $$;
+CREATE TRIGGER protect_review_grant BEFORE DELETE OR UPDATE ON media_import_staging.private_review_grants
+FOR EACH ROW EXECUTE FUNCTION media_import_staging.protect_review_grant();
 -- Owner/maintenance caller only: remove the entire set when a receipt has expired.
 CREATE FUNCTION media_import_staging.purge_expired_review() RETURNS bigint
-LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $
+LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 DECLARE affected bigint;
 BEGIN
  DELETE FROM media_import_staging.private_review_bytes a USING media_import_staging.receipts r
@@ -82,7 +93,7 @@ BEGIN
    (sibling.revoked_at IS NOT NULL OR sibling.expires_at <= statement_timestamp()));
  GET DIAGNOSTICS affected=ROW_COUNT;
  RETURN affected;
-END $;
+END $$;
 REVOKE ALL ON ALL TABLES IN SCHEMA media_import_staging FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA media_import_staging FROM PUBLIC;
 -- Explicitly grant the dedicated review login USAGE on the schema and EXECUTE on
