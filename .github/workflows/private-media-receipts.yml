@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/private-media-receipts.yml'
       - 'dev/temporary-covers/media-receipts.sql'
+      - 'dev/temporary-covers/*review-bytes.sql'
+      - 'CoffeePeek.MediaService/Controllers/PrivateShopPhotoReviewController.cs'
 permissions:
   contents: read
 jobs:
@@ -56,5 +58,9 @@ jobs:
           END $$;
           ROLLBACK;
           SQL
+        env:
+          PGPASSWORD: synthetic-media-test-only
+      - name: Test private bytes, per-file grants, atomic replay and batch erasure
+        run: psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f dev/temporary-covers/test-media-review-bytes.sql
         env:
           PGPASSWORD: synthetic-media-test-only
