@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using CoffeePeek.Shops.Domain.Aggregates.CheckInAggregate;
 using CoffeePeek.Shops.Persistance.Configuration;
 using CoffeePeek.Shops.Persistance.Queries;
@@ -25,8 +26,12 @@ public sealed class CheckInPhotoMigrationLiveTests : IClassFixture<CheckInPhotoM
     {
         var ct = TestContext.Current.CancellationToken;
         await using var db = fixture.Context(false);
+        var expected = JsonNode.Parse(fixture.ArchiveBefore)!;
+        // Later migrations add this flag without changing any historical photo metadata.
+        foreach (var photo in expected.AsArray())
+            photo!["NeedsReplacement"] = false;
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(fixture.ArchiveBefore, await CheckInPhotoMigrationDatabase.ArchiveAsync(db, ct));
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await CheckInPhotoMigrationDatabase.ArchiveAsync(db, ct))));
         Assert.Equal(3, await db.CheckInPhotos.CountAsync(ct));
         var visit = await db.CheckIns.Include(c => c.ShopPhotos).SingleAsync(c => c.Id == fixture.VisitId, ct);
         Assert.Equal(2, visit.ShopPhotos.Count);
@@ -49,7 +54,7 @@ public sealed class CheckInPhotoMigrationLiveTests : IClassFixture<CheckInPhotoM
         await db.Database.ExecuteSqlRawAsync(script, ct);
         await db.Database.ExecuteSqlRawAsync(script, ct);
         Assert.Equal(3, await db.CheckInPhotos.CountAsync(ct));
-        Assert.Equal(fixture.ArchiveBefore, await CheckInPhotoMigrationDatabase.ArchiveAsync(db, ct));
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await CheckInPhotoMigrationDatabase.ArchiveAsync(db, ct))));
     }
 
     [Theory]

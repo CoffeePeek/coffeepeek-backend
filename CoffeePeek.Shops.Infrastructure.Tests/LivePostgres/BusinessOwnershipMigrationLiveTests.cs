@@ -30,13 +30,17 @@ public sealed class BusinessOwnershipMigrationLiveTests
                 .UseNpgsql(connection).Options);
             await db.GetService<IMigrator>().MigrateAsync(Previous, ct);
             await SeedPreviousSchemaAsync(db, ct);
-            var before = await ArchiveAsync(db, ct);
+            var expected = JsonNode.Parse(await ArchiveAsync(db, ct))!;
+
+            // The new photo flag defaults to false for historical rows; keep every archived value in the comparison.
+            foreach (var photo in expected["shopPhotos"]!.AsArray())
+                photo!["NeedsReplacement"] = false;
 
             // Queries below use the current model, so apply every subsequent additive migration too.
             await db.Database.MigrateAsync(ct);
 
             Assert.False(db.Database.HasPendingModelChanges());
-            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(before), JsonNode.Parse(await ArchiveAsync(db, ct))));
+            Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await ArchiveAsync(db, ct))));
             var shop = await db.Shops.AsNoTracking().Include(s => s.ShopPhotos).SingleAsync(s => s.Id == ShopId, ct);
             Assert.Equal(OwnerId, shop.OwnerUserId);
             Assert.False(shop.IsNew);
@@ -77,7 +81,7 @@ public sealed class BusinessOwnershipMigrationLiveTests
             var retained = await db.BusinessOwnershipClaims.AsNoTracking().SingleAsync(ct);
             Assert.Equal(claim.Id, retained.Id);
             Assert.Equal(new[] { evidencePhotoId }, retained.EvidencePhotoIds);
-            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(before), JsonNode.Parse(await ArchiveAsync(db, ct))));
+            Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(await ArchiveAsync(db, ct))));
         }
         finally
         {

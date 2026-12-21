@@ -13,4 +13,6 @@ public record PublicUserProfileResponse(
     public int AddedRoastersCount { get; init; }
     public int FollowersCount { get; init; }
     public bool IsFollowing { get; init; }
+    /// <summary>Public check-in streak in UTC calendar days; 0 when there is none.</summary>
+    public int CurrentStreakDays { get; init; }
 }
