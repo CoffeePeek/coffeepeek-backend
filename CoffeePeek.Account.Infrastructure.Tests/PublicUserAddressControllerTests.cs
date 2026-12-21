@@ -1,5 +1,7 @@
 using System.Reflection;
 using CoffeePeek.Account.Application.Common.Interfaces;
+using CoffeePeek.Account.Application.Features.Notifications;
+using CoffeePeek.Contract.Dtos.CheckIns;
 using CoffeePeek.Account.Application.Features.User.GetProfile;
 using CoffeePeek.AccountService.Controllers;
 using CoffeePeek.Contract.Dtos.PublicAddresses;
@@ -82,7 +84,7 @@ public sealed class PublicUserAddressControllerTests
     {
         _addresses.Setup(a => a.ResolveAsync("ivan-petrov", _ct)).ReturnsAsync((PublicAddressMetadata?)null);
 
-        var result = await Controller().GetBySlug("ivan-petrov", _ct);
+        var result = await Controller().GetBySlug("ivan-petrov", null, _ct);
 
         result.Should().BeOfType<NotFoundResult>();
         _bus.Verify(b => b.InvokeAsync<Response<PublicUserProfileResponse>>(
@@ -98,7 +100,7 @@ public sealed class PublicUserAddressControllerTests
         _addresses.Setup(a => a.ResolveAsync("petr", _ct)).ReturnsAsync(Metadata(Guid.NewGuid()));
         SetupProfile().ThrowsAsync(new NotFoundException("User not found"));
 
-        var result = await Controller().GetBySlug("petr", _ct);
+        var result = await Controller().GetBySlug("petr", null, _ct);
 
         result.Should().BeOfType<NotFoundResult>();
     }
@@ -109,7 +111,7 @@ public sealed class PublicUserAddressControllerTests
         _addresses.Setup(a => a.ResolveAsync("petr", _ct)).ReturnsAsync(Metadata(Guid.NewGuid()));
         SetupProfile().ReturnsAsync(Response<PublicUserProfileResponse>.Error("x"));
 
-        var result = await Controller().GetBySlug("petr", _ct);
+        var result = await Controller().GetBySlug("petr", null, _ct);
 
         result.Should().BeOfType<NotFoundResult>();
     }
@@ -126,7 +128,7 @@ public sealed class PublicUserAddressControllerTests
             .Callback<object, CancellationToken, TimeSpan?>((m, _, _) => captured = m)
             .ReturnsAsync(Response<PublicUserProfileResponse>.Success(profile));
 
-        var result = await Controller().GetBySlug("ivan-petrov", _ct);
+        var result = await Controller().GetBySlug("ivan-petrov", null, _ct);
 
         // The profile is read for the resolved owner id, not anything derived from the request slug.
         captured.Should().BeOfType<GetPublicUserProfileCommand>().Which.UserId.Should().Be(ownerId);
@@ -139,6 +141,41 @@ public sealed class PublicUserAddressControllerTests
         // T-04-10: the public payload has no private contact data.
         typeof(PublicUserProfileResponse).GetProperty("Email").Should().BeNull();
         typeof(PublicUserProfileResponse).GetProperty("PhoneNumber").Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(null, "UTC")]
+    [InlineData("Not/AZone", "UTC")]
+    [InlineData("Europe/Minsk", "Europe/Minsk")]
+    public async Task GetBySlug_AddsStreakAndFallsBackToUtcForMissingOrUnknownZone(string? zone, string expected)
+    {
+        var ownerId = Guid.NewGuid();
+        _addresses.Setup(a => a.ResolveAsync("petr", _ct)).ReturnsAsync(Metadata(ownerId));
+        SetupProfile().ReturnsAsync(Response<PublicUserProfileResponse>.Success(new("Petr", DateTime.UtcNow, null, null, 2, 3)));
+        var streaks = new Mock<IStreakSnapshotClient>();
+        streaks.Setup(s => s.ReadAsync(ownerId, It.IsAny<string>(), _ct)).ReturnsAsync(new CheckInStreakDto(4, false, "2026-12-21", 0));
+
+        var result = await new PublicUserAddressesController(_addresses.Object, _bus.Object, Mock.Of<IUserBlockStore>(), streaks: streaks.Object)
+            .GetBySlug("petr", zone, _ct);
+
+        result.Should().BeOfType<OkObjectResult>().Which.Value.As<PublicEntityEnvelope<PublicUserProfileResponse>>()
+            .Data.CurrentStreakDays.Should().Be(4);
+        streaks.Verify(s => s.ReadAsync(ownerId, expected, _ct), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetBySlug_ShopsStreakOutage_ReturnsProfileWithZeroStreak()
+    {
+        _addresses.Setup(a => a.ResolveAsync("petr", _ct)).ReturnsAsync(Metadata(Guid.NewGuid()));
+        SetupProfile().ReturnsAsync(Response<PublicUserProfileResponse>.Success(new("Petr", DateTime.UtcNow, null, null, 2, 3)));
+        var streaks = new Mock<IStreakSnapshotClient>();
+        streaks.Setup(s => s.ReadAsync(It.IsAny<Guid>(), It.IsAny<string>(), _ct)).ThrowsAsync(new HttpRequestException("down"));
+
+        var result = await new PublicUserAddressesController(_addresses.Object, _bus.Object, Mock.Of<IUserBlockStore>(), streaks: streaks.Object)
+            .GetBySlug("petr", "Europe/Minsk", _ct);
+
+        result.Should().BeOfType<OkObjectResult>().Which.Value.As<PublicEntityEnvelope<PublicUserProfileResponse>>()
+            .Data.CurrentStreakDays.Should().Be(0);
     }
 
     [Fact]

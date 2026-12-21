@@ -15,17 +15,19 @@ namespace CoffeePeek.ShopsService.Controllers;
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 public sealed class FeedController(IMessageBus bus, IUserContext userContext) : ControllerBase
 {
-    /// <summary>Latest approved public check-ins, ordered by first publication; optional authentication personalizes helpful votes.</summary>
+    /// <summary>Latest approved public check-ins, ordered by first publication; optional authentication personalizes helpful votes.
+    /// <paramref name="timeZone"/> (IANA id) sets the calendar for <c>authorStreakDays</c>; missing or unknown falls back to UTC.</summary>
     [HttpGet]
     [ProducesResponseType<Response<CheckInFeedPageDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Get([FromQuery] string? citySlug = null,
         [FromQuery] string? coffeeShopSlug = null, [FromQuery] string? authorSlug = null,
-        [FromQuery] int pageSize = 20, [FromQuery] string? cursor = null, CancellationToken ct = default)
+        [FromQuery] int pageSize = 20, [FromQuery] string? cursor = null, [FromQuery] string? timeZone = null,
+        CancellationToken ct = default)
     {
         var response = await bus.InvokeAsync<Response<CheckInFeedPageDto>>(new GetCheckInFeedQuery(
-            userContext.GetUserId(), citySlug, coffeeShopSlug, authorSlug, pageSize, cursor), ct);
+            userContext.GetUserId(), citySlug, coffeeShopSlug, authorSlug, pageSize, cursor, timeZone), ct);
         return response.IsSuccess ? Ok(response) : StatusCode(response.StatusCode ?? 400, response);
     }
 }

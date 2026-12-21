@@ -50,6 +50,30 @@ public sealed class CheckInStreakReaderTests
         Assert.Equal(1, state.Days);
     }
 
+    [Fact]
+    public async Task BatchReadsEveryAuthorOnceAndKeepsYesterdayStreakAlive()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var now = new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
+        Guid alive = Guid.NewGuid(), today = Guid.NewGuid(), broken = Guid.NewGuid(), none = Guid.NewGuid();
+        db.CheckIns.AddRange(
+            Shop(alive, now.AddDays(-1).UtcDateTime), Home(alive, now.AddDays(-2).UtcDateTime), Shop(alive, now.AddDays(-3).UtcDateTime),
+            Home(today, now.UtcDateTime), Shop(today, now.AddDays(-2).UtcDateTime),
+            Shop(broken, now.AddDays(-2).UtcDateTime), Home(broken, now.AddDays(-3).UtcDateTime));
+        await db.SaveChangesAsync(ct);
+
+        var streaks = await new CheckInStreakReader(db, new FixedTime(now)).ReadManyAsync([alive, today, broken, none, alive], TimeZoneInfo.Utc, ct);
+
+        Assert.Equal(4, streaks.Count);
+        Assert.Equal(3, streaks[alive].Days);
+        Assert.False(streaks[alive].CheckedInToday);
+        Assert.Equal(1, streaks[today].Days);
+        Assert.Equal(0, streaks[broken].Days);
+        Assert.Equal(0, streaks[none].Days);
+    }
+
     private static CheckIn Shop(Guid user, DateTime created)
     {
         var c = CheckIn.CreateUnified(user, Guid.NewGuid(), "author", "visit", Rating.Create(4,4,4), created.AddDays(-10));

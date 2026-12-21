@@ -3,7 +3,8 @@ using CoffeePeek.Shared.Kernel.Exceptions;
 namespace CoffeePeek.Shops.Application.Features.Feed;
 
 public sealed record GetCheckInFeedQuery(Guid? ReaderId, string? CitySlug = null,
-    string? CoffeeShopSlug = null, string? AuthorSlug = null, int PageSize = 20, string? Cursor = null)
+    string? CoffeeShopSlug = null, string? AuthorSlug = null, int PageSize = 20, string? Cursor = null,
+    string? TimeZone = null)
 {
     public void Validate()
     {
