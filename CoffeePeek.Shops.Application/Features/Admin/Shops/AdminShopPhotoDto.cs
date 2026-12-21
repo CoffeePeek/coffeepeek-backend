@@ -8,4 +8,5 @@ public record AdminShopPhotoDto(
     string StorageKey,
     string FullUrl,
     long SizeBytes,
-    int SortIndex);
+    int SortIndex,
+    bool NeedsReplacement = false);

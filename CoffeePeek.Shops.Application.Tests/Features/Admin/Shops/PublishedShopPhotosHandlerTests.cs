@@ -244,4 +244,20 @@ public class PublishedShopPhotosHandlerTests
         shop.ProfileRevision.Should().Be(0);
         _bus.Verify(b => b.PublishAsync(It.IsAny<ShopProfileCacheInvalidationRequested>()), Times.Never);
     }
+
+    [Fact]
+    public void MapPhotos_PreservesNeedsReplacementFlag()
+    {
+        var ownerId = Guid.NewGuid();
+        var normal = new ShopPhoto("normal.jpg", "image/jpeg", "key-normal", 100, ownerId, sortIndex: 0);
+        var temporary = new ShopPhoto("yandex.jpg", "image/jpeg", "key-yandex", 200, ownerId, sortIndex: 1, needsReplacement: true);
+
+        var mapped = AdminPublishedShopMapper.MapPhotos([temporary, normal], _media.Value);
+
+        mapped.Should().HaveCount(2);
+        mapped[0].StorageKey.Should().Be("key-normal");
+        mapped[0].NeedsReplacement.Should().BeFalse();
+        mapped[1].StorageKey.Should().Be("key-yandex");
+        mapped[1].NeedsReplacement.Should().BeTrue();
+    }
 }
