@@ -22,6 +22,8 @@ namespace Internal.Generated.WolverineHandlers
             await using var serviceScope = _serviceScopeFactory.CreateAsyncScope();
             Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Wolverine.Runtime.ScopedMessageContextHolder>(serviceScope.ServiceProvider).Context = context;
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
+            var checkInStreakReader = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.CheckIn.ICheckInStreakReader>(serviceScope.ServiceProvider);
+            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var publicCheckInProjector = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.PublicAddresses.IPublicCheckInProjector>(serviceScope.ServiceProvider);
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var profileAddressLookup = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Abstractions.IProfileAddressLookup>(serviceScope.ServiceProvider);
@@ -36,7 +38,7 @@ namespace Internal.Generated.WolverineHandlers
             System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedHandler");
 
             // The actual message execution
-            var outgoing1 = await CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedHandler.Handle(getCheckInFeedQuery, checkInFeedReader, publicAddressService, profileAddressLookup, publicCheckInProjector, cancellation).ConfigureAwait(false);
+            var outgoing1 = await CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedHandler.Handle(getCheckInFeedQuery, checkInFeedReader, publicAddressService, profileAddressLookup, publicCheckInProjector, checkInStreakReader, cancellation).ConfigureAwait(false);
 
 
             // Outgoing, cascaded message

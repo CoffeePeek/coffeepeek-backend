@@ -56,11 +56,13 @@ public sealed class CheckInPhotoMigrationDatabase : LiveDatabase<ShopsDbContext>
         foreach (var parent in new[] { visit, visit, deleted })
         {
             var photo = new ShopPhoto("legacy.jpg", "image/jpeg", "check-ins/" + Guid.NewGuid(), 42, parent.UserId);
-            db.ShopPhotos.Add(photo);
-            db.Entry(photo).Property("CanonicalCheckInId").CurrentValue = parent.Id;
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "ShopPhotos" ("Id", "FileName", "ContentType", "StorageKey", "SizeBytes", "OwnerId", "SortIndex",
+                    "CanonicalCheckInId", "CreatedAtUtc")
+                VALUES ({photo.Id}, {photo.FileName}, {photo.ContentType}, {photo.StorageKey}, {photo.SizeBytes},
+                    {photo.OwnerId}, {photo.SortIndex}, {parent.Id}, '2024-01-01T00:00:00Z')
+                """, ct);
         }
-        await db.SaveChangesAsync(ct);
-        await db.Database.ExecuteSqlRawAsync("UPDATE \"ShopPhotos\" SET \"CreatedAtUtc\"='2024-01-01T00:00:00Z'", ct);
     }
 
     internal static async Task<string> ArchiveAsync(ShopsDbContext db, CancellationToken ct)

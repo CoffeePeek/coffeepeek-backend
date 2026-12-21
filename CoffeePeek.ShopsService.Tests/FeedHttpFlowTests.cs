@@ -7,6 +7,7 @@ using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Web.Extensions;
 using CoffeePeek.Shared.Web.Handlers;
 using CoffeePeek.Shops.Application.Abstractions;
+using CoffeePeek.Shops.Application.Features.CheckIn;
 using CoffeePeek.Shops.Application.Features.Feed;
 using CoffeePeek.Shops.Application.PublicAddresses;
 using CoffeePeek.ShopsService.Controllers;
@@ -40,6 +41,10 @@ public class FeedHttpFlowTests
         profiles.Setup(x => x.GetProfilesByIdsAsync(It.IsAny<Guid[]>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([new PublicProfileSummaryDto(new(authorId, "example-author", "/users/example-author", 1), avatarUrl)]);
 
+        var streaks = new Mock<ICheckInStreakReader>();
+        streaks.Setup(x => x.ReadManyAsync(It.IsAny<IReadOnlyCollection<Guid>>(), TimeZoneInfo.Utc, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, CheckInStreakDto> { [authorId] = new(5, true, "", 0) });
+
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.Services.AddControllersModule();
         builder.Services.AddControllers().AddApplicationPart(typeof(FeedController).Assembly);
@@ -47,7 +52,7 @@ public class FeedHttpFlowTests
         builder.Services.AddExceptionHandler<GlobalExceptionHandler>(); builder.Services.AddProblemDetails();
         builder.Services.AddSingleton(Mock.Of<IUserContext>());
         builder.Services.AddSingleton(reader.Object); builder.Services.AddSingleton(addresses.Object);
-        builder.Services.AddSingleton(profiles.Object);
+        builder.Services.AddSingleton(profiles.Object); builder.Services.AddSingleton(streaks.Object);
         builder.Services.AddScoped<IPublicCheckInProjector, PublicCheckInProjector>();
         builder.Host.UseWolverine(options =>
         {
@@ -56,7 +61,7 @@ public class FeedHttpFlowTests
             options.Discovery.IncludeType(typeof(GetCheckInFeedHandler));
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
             foreach (var port in new[] { typeof(ICheckInFeedReader), typeof(IPublicCheckInProjector),
-                         typeof(IPublicAddressService), typeof(IProfileAddressLookup) })
+                         typeof(IPublicAddressService), typeof(IProfileAddressLookup), typeof(ICheckInStreakReader) })
                 options.CodeGeneration.AlwaysUseServiceLocationFor(port);
         });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -82,6 +87,7 @@ public class FeedHttpFlowTests
             Assert.Equal("Approved", card.GetProperty("moderationState").GetString());
             Assert.Equal("example-shop", card.GetProperty("shop").GetProperty("slug").GetString());
             Assert.Equal(avatarUrl, card.GetProperty("authorAvatarUrl").GetString());
+            Assert.Equal(5, card.GetProperty("authorStreakDays").GetInt32());
             Assert.DoesNotContain(shopId.ToString(), json); Assert.DoesNotContain(authorId.ToString(), json);
             using var invalid = await client.GetAsync("/api/v1/feed?pageSize=0", ct);
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);

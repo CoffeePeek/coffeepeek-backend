@@ -15,7 +15,8 @@ namespace CoffeePeek.ShopsService.Controllers;
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 public sealed class FeedController(IMessageBus bus, IUserContext userContext) : ControllerBase
 {
-    /// <summary>Latest approved public check-ins, ordered by first publication; optional authentication personalizes helpful votes.</summary>
+    /// <summary>Latest approved public check-ins, ordered by first publication; optional authentication personalizes helpful votes.
+    /// Each check-in carries <c>authorStreakDays</c> counted in UTC calendar days.</summary>
     [HttpGet]
     [ProducesResponseType<Response<CheckInFeedPageDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]

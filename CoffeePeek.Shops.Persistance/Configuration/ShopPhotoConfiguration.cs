@@ -15,6 +15,10 @@ public class ShopPhotoConfiguration : IEntityTypeConfiguration<ShopPhoto>
             .IsRequired()
             .HasDefaultValue(0);
 
+        builder.Property(p => p.NeedsReplacement)
+            .IsRequired()
+            .HasDefaultValue(false);
+
         // CoffeeShopId is a shadow FK on ShopPhotos
         builder.HasIndex("CoffeeShopId", nameof(ShopPhoto.SortIndex))
             .HasDatabaseName("IX_ShopPhotos_CoffeeShopId_SortIndex");

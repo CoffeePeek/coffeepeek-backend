@@ -1,11 +1,13 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CoffeePeek.Contract.Dtos.CheckIns;
 using CoffeePeek.Contract.Dtos.PublicAddresses;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shops.Application.Abstractions;
+using CoffeePeek.Shops.Application.Features.CheckIn;
 using CoffeePeek.Shops.Application.Features.Feed;
 using CoffeePeek.Shops.Application.PublicAddresses;
 using Moq;
@@ -40,10 +42,16 @@ public class GetCheckInFeedTests
         profiles.Setup(x => x.GetProfilesByIdsAsync(It.Is<Guid[]>(ids => ids.SequenceEqual(new[] { user1, user2 })), ct))
             .ReturnsAsync([new(new(user1, "author-one", "/users/author-one", 1), avatarUrl),
                 new(new(user2, "author-two", "/users/author-two", 1), null)]);
+        var streaks = new Mock<ICheckInStreakReader>();
+        // Public streaks are read once per page, in UTC.
+        streaks.Setup(x => x.ReadManyAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { user1, user2 })), TimeZoneInfo.Utc, ct))
+            .ReturnsAsync(new Dictionary<Guid, CheckInStreakDto> { [user1] = new(3, true, "", 0), [user2] = new(0, false, "", 0) });
         var response = await GetCheckInFeedHandler.Handle(new(readerId, PageSize: 2), reader.Object,
-            addresses.Object, profiles.Object, new PublicCheckInProjector(addresses.Object, profiles.Object), ct);
+            addresses.Object, profiles.Object, new PublicCheckInProjector(addresses.Object, profiles.Object), streaks.Object, ct);
 
         Assert.True(response.IsSuccess);
+        Assert.Equal(new int?[] { 3, 0 }, response.Data.Items.Select(x => x.CheckIn.AuthorStreakDays));
+        streaks.Verify(x => x.ReadManyAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<TimeZoneInfo>(), ct), Times.Once);
         Assert.Equal(new[] { "author-one", "author-two" }, response.Data.Items.Select(x => x.CheckIn.Author!.Slug));
         Assert.Equal(avatarUrl, response.Data.Items[0].CheckIn.AuthorAvatarUrl);
         Assert.Null(response.Data.Items[1].CheckIn.AuthorAvatarUrl);
@@ -70,7 +78,7 @@ public class GetCheckInFeedTests
         var reader = new Mock<ICheckInFeedReader>();
         reader.Setup(x => x.ReadAsync(scope, 20, position, null, ct)).ReturnsAsync(new CheckInFeedReadPage([], false));
         var response = await GetCheckInFeedHandler.Handle(new(null, "city", "old-shop-alias", "author", Cursor: CheckInFeedCursor.Encode(position, scope)),
-            reader.Object, addresses.Object, profiles.Object, new PublicCheckInProjector(addresses.Object, profiles.Object), ct);
+            reader.Object, addresses.Object, profiles.Object, new PublicCheckInProjector(addresses.Object, profiles.Object), EmptyStreaks(), ct);
         Assert.Empty(response.Data.Items);
         Assert.Null(response.Data.NextCursor);
         reader.VerifyAll();
@@ -87,7 +95,7 @@ public class GetCheckInFeedTests
         var query = new GetCheckInFeedQuery(null, CitySlug: filter == "city" ? "missing" : null,
             CoffeeShopSlug: filter == "shop" ? "missing" : null, AuthorSlug: filter == "author" ? "missing" : null);
         await Assert.ThrowsAsync<NotFoundException>(() => GetCheckInFeedHandler.Handle(query, reader.Object,
-            Mock.Of<IPublicAddressService>(), Mock.Of<IProfileAddressLookup>(), Mock.Of<IPublicCheckInProjector>(), TestContext.Current.CancellationToken));
+            Mock.Of<IPublicAddressService>(), Mock.Of<IProfileAddressLookup>(), Mock.Of<IPublicCheckInProjector>(), Mock.Of<ICheckInStreakReader>(), TestContext.Current.CancellationToken));
         reader.VerifyNoOtherCalls();
     }
 
@@ -99,6 +107,14 @@ public class GetCheckInFeedTests
     {
         await Assert.ThrowsAsync<ValidationException>(() => GetCheckInFeedHandler.Handle(new(null, CitySlug: city, PageSize: pageSize),
             Mock.Of<ICheckInFeedReader>(MockBehavior.Strict), Mock.Of<IPublicAddressService>(MockBehavior.Strict),
-            Mock.Of<IProfileAddressLookup>(MockBehavior.Strict), Mock.Of<IPublicCheckInProjector>(MockBehavior.Strict), TestContext.Current.CancellationToken));
+            Mock.Of<IProfileAddressLookup>(MockBehavior.Strict), Mock.Of<IPublicCheckInProjector>(MockBehavior.Strict), Mock.Of<ICheckInStreakReader>(MockBehavior.Strict), TestContext.Current.CancellationToken));
+    }
+
+    private static ICheckInStreakReader EmptyStreaks()
+    {
+        var streaks = new Mock<ICheckInStreakReader>();
+        streaks.Setup(x => x.ReadManyAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<TimeZoneInfo>(), It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, CheckInStreakDto>());
+        return streaks.Object;
     }
 }
