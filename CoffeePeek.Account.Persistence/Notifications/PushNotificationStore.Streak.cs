@@ -28,6 +28,10 @@ public sealed partial class PushNotificationStore
         }
         ValidateStreak(registration);
         var language = registration.Language.Split('-', '_')[0].ToLowerInvariant();
+        var calendarChanged = device.StreakTimeZone != registration.TimeZone || device.StreakLanguage != language;
+        if (calendarChanged && device.StreakLastStage != (int)StreakStage.Cancel && device.StreakLastDay ==
+            CalendarClock.Date(time.GetUtcNow(), CalendarClock.Zone(registration.TimeZone)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+            device.StreakLastStage = 0;
         var changed = device.StreakPlatform != registration.Platform || device.StreakTimeZone != registration.TimeZone
             || device.StreakLanguage != language || device.StreakStartToken != registration.PushToStartToken
             || (registration.ActivityToken is not null && (device.StreakActivityToken != registration.ActivityToken || device.StreakActivityDate != registration.ActivityDate));

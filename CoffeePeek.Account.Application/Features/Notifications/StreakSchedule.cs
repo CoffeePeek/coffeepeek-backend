@@ -14,7 +14,7 @@ public static class StreakSchedule
     {
         var zone = CalendarClock.Zone(device.TimeZone);
         var date = CalendarClock.Date(now, zone);
-        var day = date.ToString("yyyy-MM-dd");
+        var day = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var tomorrow = CalendarClock.At(date.AddDays(1), Morning, zone);
         var priorActive = device.LastStage is >= StreakStage.Morning and <= StreakStage.LastMinutes;
         if (state.LocalDate != day) return new(StreakStage.None, now.AddMinutes(1), device.LastDay ?? day, device.LastStage, device.StartedActivityDay);

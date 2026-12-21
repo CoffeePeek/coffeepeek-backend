@@ -23,6 +23,6 @@ public sealed class CheckInStreakCounter(DateOnly today, TimeZoneInfo zone)
         return true;
     }
 
-    public CheckInStreakDto Snapshot() => new(days, checkedInToday, today.ToString("yyyy-MM-dd"),
+    public CheckInStreakDto Snapshot() => new(days, checkedInToday, today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
         CalendarClock.At(today.AddDays(1), TimeOnly.MinValue, zone).ToUnixTimeSeconds());
 }
