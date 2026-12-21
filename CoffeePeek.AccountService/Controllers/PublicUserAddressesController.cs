@@ -4,7 +4,6 @@ using CoffeePeek.Account.Application.Features.User.GetProfile;
 using CoffeePeek.Contract.Dtos.PublicAddresses;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shared.Kernel.Response;
-using CoffeePeek.Shared.Kernel.Time;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
 using CoffeePeek.Shared.Auth;
@@ -27,7 +26,7 @@ public sealed class PublicUserAddressesController(IProfileAddressService address
 {
     /// <summary>
     /// Resolves the current profile slug (case-insensitive) to the public profile and its address.
-    /// <paramref name="timeZone"/> (IANA id) sets the calendar for <c>currentStreakDays</c>; missing or unknown falls back to UTC.
+    /// <c>currentStreakDays</c> is counted in UTC calendar days.
     /// </summary>
     [HttpGet("by-slug/{slug}")]
     [HttpGet("{slug}")]
@@ -35,7 +34,7 @@ public sealed class PublicUserAddressesController(IProfileAddressService address
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
-    public async Task<IActionResult> GetBySlug(string slug, [FromQuery] string? timeZone, CancellationToken ct)
+    public async Task<IActionResult> GetBySlug(string slug, CancellationToken ct)
     {
         var address = await addresses.ResolveAsync(slug, ct);
         if (address is null) return NotFound();
@@ -54,7 +53,7 @@ public sealed class PublicUserAddressesController(IProfileAddressService address
             var response = await bus.InvokeAsync<Response<PublicUserProfileResponse>>(
                 new GetPublicUserProfileCommand(address.EntityId) { ViewerId = userContext?.GetUserId() }, ct);
             if (response is not { IsSuccess: true, Data: not null }) return NotFound();
-            var profile = response.Data with { CurrentStreakDays = await StreakDaysAsync(address.EntityId, timeZone, ct) };
+            var profile = response.Data with { CurrentStreakDays = await StreakDaysAsync(address.EntityId, ct) };
             return Ok(new PublicEntityEnvelope<PublicUserProfileResponse>(profile, PublicAddressDto.From(address)));
         }
         catch (NotFoundException)
@@ -66,10 +65,10 @@ public sealed class PublicUserAddressesController(IProfileAddressService address
     }
 
     /// <summary>The streak is decoration: a Shops outage shows no flame instead of failing the profile.</summary>
-    private async Task<int> StreakDaysAsync(Guid userId, string? timeZone, CancellationToken ct)
+    private async Task<int> StreakDaysAsync(Guid userId, CancellationToken ct)
     {
         if (streaks is null) return 0;
-        try { return (await streaks.ReadAsync(userId, CalendarClock.ZoneOrUtc(timeZone).Id, ct)).Days; }
+        try { return (await streaks.ReadAsync(userId, "UTC", ct)).Days; }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {
             log?.LogWarning(ex, "Public profile streak is unavailable.");

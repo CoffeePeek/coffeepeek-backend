@@ -43,10 +43,10 @@ public class GetCheckInFeedTests
             .ReturnsAsync([new(new(user1, "author-one", "/users/author-one", 1), avatarUrl),
                 new(new(user2, "author-two", "/users/author-two", 1), null)]);
         var streaks = new Mock<ICheckInStreakReader>();
-        // An unknown zone must not fail the public feed: the batch is read once, in UTC.
+        // Public streaks are read once per page, in UTC.
         streaks.Setup(x => x.ReadManyAsync(It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { user1, user2 })), TimeZoneInfo.Utc, ct))
             .ReturnsAsync(new Dictionary<Guid, CheckInStreakDto> { [user1] = new(3, true, "", 0), [user2] = new(0, false, "", 0) });
-        var response = await GetCheckInFeedHandler.Handle(new(readerId, PageSize: 2, TimeZone: "Not/AZone"), reader.Object,
+        var response = await GetCheckInFeedHandler.Handle(new(readerId, PageSize: 2), reader.Object,
             addresses.Object, profiles.Object, new PublicCheckInProjector(addresses.Object, profiles.Object), streaks.Object, ct);
 
         Assert.True(response.IsSuccess);

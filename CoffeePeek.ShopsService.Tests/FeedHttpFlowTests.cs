@@ -71,7 +71,7 @@ public class FeedHttpFlowTests
         try
         {
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
-            using var response = await client.GetAsync("/api/v1/feed?timeZone=Not%2FAZone", ct);
+            using var response = await client.GetAsync("/api/v1/feed", ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.True(response.Headers.CacheControl!.NoStore);
             var json = await response.Content.ReadAsStringAsync(ct);

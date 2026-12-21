@@ -27,8 +27,8 @@ public class FeedControllerTests
             new(time, new PublicCheckInDto { Id = Guid.NewGuid(), Text = "Good coffee", IsHelpfulByCurrentUser = true, AuthorStreakDays = 0 })], "opaque-cursor"));
         var user = new Mock<IUserContext>(); user.Setup(x => x.GetUserId()).Returns(readerId);
         var controller = new FeedController(bus, user.Object);
-        var result = Assert.IsType<OkObjectResult>(await controller.Get("city", "shop", "author", 25, "cursor", "Europe/Minsk", ct));
-        Assert.Equal(new GetCheckInFeedQuery(readerId, "city", "shop", "author", 25, "cursor", "Europe/Minsk"), recorder.LastMessage);
+        var result = Assert.IsType<OkObjectResult>(await controller.Get("city", "shop", "author", 25, "cursor", ct));
+        Assert.Equal(new GetCheckInFeedQuery(readerId, "city", "shop", "author", 25, "cursor"), recorder.LastMessage);
         var response = Assert.IsType<Response<CheckInFeedPageDto>>(result.Value);
         Assert.Equal(time, Assert.Single(response.Data.Items).PublishedAtUtc);
         var json = JsonSerializer.Serialize(response, new JsonSerializerOptions(JsonSerializerDefaults.Web));

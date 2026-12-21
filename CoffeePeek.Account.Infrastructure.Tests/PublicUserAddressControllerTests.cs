@@ -84,7 +84,7 @@ public sealed class PublicUserAddressControllerTests
     {
         _addresses.Setup(a => a.ResolveAsync("ivan-petrov", _ct)).ReturnsAsync((PublicAddressMetadata?)null);
 
-        var result = await Controller().GetBySlug("ivan-petrov", null, _ct);
+        var result = await Controller().GetBySlug("ivan-petrov", _ct);
 
         result.Should().BeOfType<NotFoundResult>();
         _bus.Verify(b => b.InvokeAsync<Response<PublicUserProfileResponse>>(
@@ -100,7 +100,7 @@ public sealed class PublicUserAddressControllerTests
         _addresses.Setup(a => a.ResolveAsync("petr", _ct)).ReturnsAsync(Metadata(Guid.NewGuid()));
         SetupProfile().ThrowsAsync(new NotFoundException("User not found"));
 
-        var result = await Controller().GetBySlug("petr", null, _ct);
+        var result = await Controller().GetBySlug("petr", _ct);
 
         result.Should().BeOfType<NotFoundResult>();
     }
@@ -111,7 +111,7 @@ public sealed class PublicUserAddressControllerTests
         _addresses.Setup(a => a.ResolveAsync("petr", _ct)).ReturnsAsync(Metadata(Guid.NewGuid()));
         SetupProfile().ReturnsAsync(Response<PublicUserProfileResponse>.Error("x"));
 
-        var result = await Controller().GetBySlug("petr", null, _ct);
+        var result = await Controller().GetBySlug("petr", _ct);
 
         result.Should().BeOfType<NotFoundResult>();
     }
@@ -128,7 +128,7 @@ public sealed class PublicUserAddressControllerTests
             .Callback<object, CancellationToken, TimeSpan?>((m, _, _) => captured = m)
             .ReturnsAsync(Response<PublicUserProfileResponse>.Success(profile));
 
-        var result = await Controller().GetBySlug("ivan-petrov", null, _ct);
+        var result = await Controller().GetBySlug("ivan-petrov", _ct);
 
         // The profile is read for the resolved owner id, not anything derived from the request slug.
         captured.Should().BeOfType<GetPublicUserProfileCommand>().Which.UserId.Should().Be(ownerId);
@@ -143,11 +143,8 @@ public sealed class PublicUserAddressControllerTests
         typeof(PublicUserProfileResponse).GetProperty("PhoneNumber").Should().BeNull();
     }
 
-    [Theory]
-    [InlineData(null, "UTC")]
-    [InlineData("Not/AZone", "UTC")]
-    [InlineData("Europe/Minsk", "Europe/Minsk")]
-    public async Task GetBySlug_AddsStreakAndFallsBackToUtcForMissingOrUnknownZone(string? zone, string expected)
+    [Fact]
+    public async Task GetBySlug_AddsStreakCountedInUtc()
     {
         var ownerId = Guid.NewGuid();
         _addresses.Setup(a => a.ResolveAsync("petr", _ct)).ReturnsAsync(Metadata(ownerId));
@@ -156,11 +153,11 @@ public sealed class PublicUserAddressControllerTests
         streaks.Setup(s => s.ReadAsync(ownerId, It.IsAny<string>(), _ct)).ReturnsAsync(new CheckInStreakDto(4, false, "2026-12-21", 0));
 
         var result = await new PublicUserAddressesController(_addresses.Object, _bus.Object, Mock.Of<IUserBlockStore>(), streaks: streaks.Object)
-            .GetBySlug("petr", zone, _ct);
+            .GetBySlug("petr", _ct);
 
         result.Should().BeOfType<OkObjectResult>().Which.Value.As<PublicEntityEnvelope<PublicUserProfileResponse>>()
             .Data.CurrentStreakDays.Should().Be(4);
-        streaks.Verify(s => s.ReadAsync(ownerId, expected, _ct), Times.Once);
+        streaks.Verify(s => s.ReadAsync(ownerId, "UTC", _ct), Times.Once);
     }
 
     [Fact]
@@ -172,7 +169,7 @@ public sealed class PublicUserAddressControllerTests
         streaks.Setup(s => s.ReadAsync(It.IsAny<Guid>(), It.IsAny<string>(), _ct)).ThrowsAsync(new HttpRequestException("down"));
 
         var result = await new PublicUserAddressesController(_addresses.Object, _bus.Object, Mock.Of<IUserBlockStore>(), streaks: streaks.Object)
-            .GetBySlug("petr", "Europe/Minsk", _ct);
+            .GetBySlug("petr", _ct);
 
         result.Should().BeOfType<OkObjectResult>().Which.Value.As<PublicEntityEnvelope<PublicUserProfileResponse>>()
             .Data.CurrentStreakDays.Should().Be(0);

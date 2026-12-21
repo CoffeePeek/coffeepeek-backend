@@ -37,7 +37,7 @@ public sealed record PublicCheckInDto
     public CheckInPhotoDto[] Photos { get; init; } = [];
     public int HelpfulCount { get; init; }
     public bool IsHelpfulByCurrentUser { get; init; }
-    /// <summary>The author's current check-in streak in the reader's time zone; set by the feed (0 = none), omitted elsewhere.</summary>
+    /// <summary>The author's current check-in streak in UTC calendar days; set by the feed (0 = none), omitted elsewhere.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? AuthorStreakDays { get; init; }
 }

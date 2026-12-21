@@ -1,7 +1,6 @@
 using CoffeePeek.Contract.Dtos.Feed;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shared.Kernel.Response;
-using CoffeePeek.Shared.Kernel.Time;
 using CoffeePeek.Shops.Application.Abstractions;
 using CoffeePeek.Shops.Application.Features.CheckIn;
 using CoffeePeek.Shops.Application.PublicAddresses;
@@ -26,7 +25,7 @@ public static class GetCheckInFeedHandler
         var after = query.Cursor is null ? null : CheckInFeedCursor.Decode(query.Cursor, scope);
         var page = await reader.ReadAsync(scope, query.PageSize, after, query.ReaderId, ct);
         var checkIns = await projector.ProjectAsync(page.Items.Select(x => x.CheckIn).ToArray(), ct);
-        var streak = await streaks.ReadManyAsync(page.Items.Select(x => x.CheckIn.UserId).ToArray(), CalendarClock.ZoneOrUtc(query.TimeZone), ct);
+        var streak = await streaks.ReadManyAsync(page.Items.Select(x => x.CheckIn.UserId).ToArray(), TimeZoneInfo.Utc, ct); // public streaks use UTC days
         var items = checkIns.Select((checkIn, i) => new CheckInFeedItemDto(page.Items[i].PublishedAtUtc,
             checkIn with { AuthorStreakDays = streak[page.Items[i].CheckIn.UserId].Days })).ToArray();
         var cursor = page.HasMore && page.Items.Length > 0

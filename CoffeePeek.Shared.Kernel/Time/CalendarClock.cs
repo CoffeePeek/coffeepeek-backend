@@ -11,10 +11,6 @@ public static class CalendarClock
         return zone;
     }
 
-    /// <summary>Lenient variant for public reads: a missing or unknown zone falls back to UTC instead of failing.</summary>
-    public static TimeZoneInfo ZoneOrUtc(string? id) =>
-        id is { Length: > 0 and <= 100 } && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone : TimeZoneInfo.Utc;
-
     public static DateOnly Date(DateTimeOffset utc, TimeZoneInfo zone) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utc, zone).DateTime);
 
