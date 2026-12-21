@@ -54,6 +54,32 @@ public class HomeCheckInQueriesTests
     }
 
     [Fact]
+    public async Task OwnerHistoryAndDetailCarryHelpfulCountAndReaderVote()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = Database();
+        var author = Guid.NewGuid();
+        var day = new DateOnly(2026, 9, 21);
+        var liked = Home(author, day, "espresso");
+        var notLiked = Home(author, day, "batch_drip");
+        liked.SetHelpfulCount(2);
+        notLiked.SetHelpfulCount(1);
+        db.CheckIns.AddRange(liked, notLiked);
+        db.CheckInHelpfulVotes.AddRange(new CheckInHelpfulVote(liked.Id, author, September20Utc),
+            new CheckInHelpfulVote(liked.Id, Guid.NewGuid(), September20Utc),
+            new CheckInHelpfulVote(notLiked.Id, Guid.NewGuid(), September20Utc));
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        var queries = new CheckInQueries(db, Moq.Mock.Of<CoffeePeek.Shops.Application.Abstractions.IAuthorVisibilityLookup>());
+        var history = (await queries.GetHomeByUserAsync(author, 1, 20, ct: ct)).Items.ToDictionary(c => c.Id);
+        foreach (var item in new[] { history[liked.Id], (await queries.GetHomeByIdAsync(liked.Id, author, ct))! })
+        { Assert.Equal(2, item.HelpfulCount); Assert.True(item.IsHelpfulByCurrentUser); }
+        foreach (var item in new[] { history[notLiked.Id], (await queries.GetHomeByIdAsync(notLiked.Id, author, ct))! })
+        { Assert.Equal(1, item.HelpfulCount); Assert.False(item.IsHelpfulByCurrentUser); }
+    }
+
+    [Fact]
     public async Task PrivateHomeRowsStayOutOfPublicFeedsAndShopRatingAggregates()
     {
         var ct = TestContext.Current.CancellationToken;
