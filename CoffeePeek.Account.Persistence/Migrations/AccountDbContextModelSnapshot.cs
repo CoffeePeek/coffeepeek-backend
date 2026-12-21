@@ -253,6 +253,47 @@ namespace CoffeePeek.Account.Persistence.Migrations
                     b.Property<Guid>("Revision")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("StreakActivityDate")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("StreakActivityToken")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("StreakClaimId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StreakLanguage")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StreakLastDay")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("StreakLastStage")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("StreakNextAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("StreakPlatform")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("StreakStartToken")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("StreakStartedActivityDay")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("StreakTimeZone")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(4096)
@@ -270,6 +311,8 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("StreakNextAtUtc");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();

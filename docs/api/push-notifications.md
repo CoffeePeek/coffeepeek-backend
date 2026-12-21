@@ -330,3 +330,17 @@ corrected before the passing runs. The first codegen attempt stopped on an unset
 Redis port; the corrected isolated configuration succeeded. No test case failed.
 Live PostgreSQL migration/concurrency tests, running-service OpenAPI, real accounts and
 FCM/APNs delivery were not exercised. No database update, provider request or deployment ran.
+
+## Daily check-in streak notifications
+
+Mobile registers optional `streak` metadata on the existing authenticated `PUT /api/v1/me/notifications/devices/{installationId}` body.
+
+```json
+{"token":"FCM_TOKEN","streak":{"platform":"ios","timeZone":"Europe/Minsk","language":"ru","pushToStartToken":"ACTIVITYKIT_HEX","activityToken":null,"activityDate":null}}
+```
+
+Android omits ActivityKit tokens. On iOS 17.2+ the app registers the push-to-start token and later the live activity's update token and date. The ordinary push preference and installation ownership still apply. The authenticated `GET /api/v1/me/notifications/streak?timeZone=Europe%2FMinsk` returns `days`, `checkedInToday`, `localDate`, and `deadlineUnixSeconds`. Shops counts distinct **creation dates** of non-deleted home and shop check-ins in the installation's calendar zone. Private check-ins count for their owner; the response never contains individual check-ins.
+
+Account schedules 09:00, 20:00, 23:00 and 23:55 local time, with an expiry at local midnight. Successful check-in events wake the registered devices so the server can cancel the ongoing notification. Android uses data-only FCM payloads with type `check_in_streak` and stage 1–5. iOS uses an alert with category `CHECK_IN_STREAK` then ActivityKit start/update/end payloads where supported. Devices without a start token receive ordinary alerts. The existing `PushNotifications__Enabled` controls delivery and `PushNotifications__StreakEnabled=false` independently pauses the sequence. Apply the Account migration and deploy the Shops internal read endpoint before enabling delivery on updated clients.
+
+ActivityKit requires a mobile widget extension and APNs/Firebase delivery configuration. Remote notification processing, locked-device delivery, account transfer and second-device cancellation require a real test installation with authorization; mock sender tests do not certify delivery.

@@ -19,6 +19,7 @@ public interface IPushNotificationStore
     Task<Guid?> QueueNewShopBatchAsync(Guid shopId, string name, DateTime publishedAtUtc, Guid? afterUserId, CancellationToken ct,
         Guid? cityId = null);
     Task RegisterDeviceAsync(Guid userId, Guid installationId, string token, CancellationToken ct);
+    Task RegisterDeviceWithStreakAsync(Guid userId, Guid installationId, string token, StreakDeviceRegistration registration, CancellationToken ct);
     Task RemoveDeviceAsync(Guid userId, Guid installationId, CancellationToken ct);
     Task<NotificationPreferencesDto> GetPreferencesAsync(Guid userId, CancellationToken ct);
     Task SetPreferencesAsync(Guid userId, NotificationPreferencesDto preferences, CancellationToken ct);

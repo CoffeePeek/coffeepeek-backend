@@ -67,7 +67,9 @@ public sealed class NotificationsController(IPushNotificationStore store, IUserC
     [HttpPut("devices/{installationId:guid}")]
     public async Task<IActionResult> RegisterDevice(Guid installationId, RegisterPushDeviceRequest request, CancellationToken ct)
     {
-        await store.RegisterDeviceAsync(user.GetUserIdOrThrow(), installationId, request.Token, ct);
+        var userId = user.GetUserIdOrThrow();
+        if (request.Streak is { } streak) await store.RegisterDeviceWithStreakAsync(userId, installationId, request.Token, streak, ct);
+        else await store.RegisterDeviceAsync(userId, installationId, request.Token, ct);
         return NoContent();
     }
 
