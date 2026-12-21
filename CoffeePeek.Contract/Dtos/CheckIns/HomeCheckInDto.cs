@@ -32,4 +32,6 @@ public sealed record HomeCheckInDto
     public CheckInPhotoDto? DrinkPhoto { get; init; }
     /// <summary>Copy of the shelf-bag card, when the author chose to show the bag.</summary>
     public CheckInPhotoDto? ShelfBagPhoto { get; init; }
+    public int HelpfulCount { get; init; }
+    public bool IsHelpfulByCurrentUser { get; init; }
 }

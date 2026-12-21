@@ -73,6 +73,40 @@ public class HomeCheckInControllerTests
     }
 
     [Fact]
+    public async Task HistoryAndDetailSerializeHelpfulCountAndReaderVote()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = Guid.NewGuid();
+        var liked = new HomeCheckInDto { Id = Guid.NewGuid(), HelpfulCount = 3, IsHelpfulByCurrentUser = true };
+        var notLiked = new HomeCheckInDto { Id = Guid.NewGuid() };
+        var user = new Mock<IUserContext>();
+        user.Setup(u => u.GetUserIdOrThrow()).Returns(owner);
+        user.Setup(u => u.GetUserId()).Returns(owner);
+        var queries = new Mock<ICheckInQueries>();
+        queries.Setup(q => q.GetHomeByUserAsync(owner, 1, 20, null, null, null, ct))
+            .ReturnsAsync(new HomeCheckInPage([liked, notLiked], 2));
+        queries.Setup(q => q.GetHomeByIdAsync(liked.Id, owner, ct)).ReturnsAsync(liked);
+        queries.Setup(q => q.GetHomeByIdAsync(notLiked.Id, owner, ct)).ReturnsAsync(notLiked);
+        var controller = new HomeCheckInsController(Mock.Of<IMessageBus>(), user.Object, queries.Object)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+        static JsonElement Data(IActionResult result) => JsonSerializer.SerializeToElement(
+            Assert.IsType<OkObjectResult>(result).Value, new JsonSerializerOptions(JsonSerializerDefaults.Web)).GetProperty("data");
+        static void AssertLikes(JsonElement item, int count, bool mine)
+        {
+            Assert.Equal(count, item.GetProperty("helpfulCount").GetInt32());
+            Assert.Equal(mine, item.GetProperty("isHelpfulByCurrentUser").GetBoolean());
+        }
+
+        var items = Data(await controller.Mine(ct: ct)).GetProperty("items");
+        AssertLikes(items[0], 3, true);
+        AssertLikes(items[1], 0, false);
+        AssertLikes(Data(await controller.Get(liked.Id, ct)), 3, true);
+        AssertLikes(Data(await controller.Get(notLiked.Id, ct)), 0, false);
+    }
+
+    [Fact]
     public async Task HistoryUsesInclusiveLocalDateBoundsAndReturnsPaginationHeaders()
     {
         var ct = TestContext.Current.CancellationToken;

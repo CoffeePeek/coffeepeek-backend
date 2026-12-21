@@ -30,7 +30,8 @@ public static class HomeCheckInMapping
             Drink = shared.Drink,
             Photos = shared.Photos,
             DrinkPhoto = shared.DrinkPhoto,
-            ShelfBagPhoto = shared.ShelfBagPhoto
+            ShelfBagPhoto = shared.ShelfBagPhoto,
+            HelpfulCount = checkIn.HelpfulCount
         };
     }
 }

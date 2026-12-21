@@ -73,11 +73,15 @@ Example `200` response (identifiers and timestamps shown for illustration):
     "drink": null,
     "photos": [],
     "drinkPhoto": null,
-    "shelfBagPhoto": null
+    "shelfBagPhoto": null,
+    "helpfulCount": 2,
+    "isHelpfulByCurrentUser": false
   },
   "statusCode": null
 }
 ```
+
+`helpfulCount` is the entry's helpful-vote (like) count; `isHelpfulByCurrentUser` is whether the signed-in reader voted it helpful. History (`GET /home`) and detail (`GET /home/{id}`) return both; create and update return the stored count and `false`.
 
 `PUT` sends the same editable fields as `POST`, including a required `preparedAt`. It is a replacement: omitted optional note, bean, method, dose, duration, score, and drink values are cleared. It does not replace or remove existing photos. To change a preparation date, send the intended `preparedAt` and `preparedOn` again. To **retain an existing catalog bean and its historical name snapshot**, send the `coffeeProductId` returned by this entry and omit `coffeeProductSlug` and `customBeanName`. This works after the product is renamed or archived. A different ID is rejected; a new published slug selects a new product. Sending the same currently published slug also keeps the entry's original name snapshot. Omit all three bean selectors to clear the bean. To **keep the entry's bag**, send its `shelfBagId` again without other bean selectors: the entry keeps its snapshots even if the bag has since been edited or deleted. A different `shelfBagId` selects that bag, which must exist and be yours. An update without `shelfBagId` clears the link (keeping `coffeeProductId` keeps the product and roaster snapshots).
 

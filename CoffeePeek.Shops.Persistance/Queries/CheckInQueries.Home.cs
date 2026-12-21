@@ -15,7 +15,7 @@ public partial class CheckInQueries
                 && c.DeletedAtUtc == null && !excluded.Contains(c.UserId) && (c.UserId == readerId || eligible.Any(p => p.Id == c.Id)))
             .Include(c => c.ShopPhotos)
             .SingleOrDefaultAsync(c => c.Id == id, ct);
-        return row is null ? null : (await WithHomeVariantsAsync([HomeCheckInMapping.ToDto(row)], ct))[0];
+        return row is null ? null : (await WithHomeVariantsAsync([HomeCheckInMapping.ToDto(row)], readerId, ct))[0];
     }
 
     public async Task<HomeCheckInPage> GetHomeByUserAsync(Guid userId, int pageNumber, int pageSize,
@@ -30,11 +30,14 @@ public partial class CheckInQueries
             .OrderByDescending(c => c.PreparedOn).ThenByDescending(c => c.VisitedAt).ThenByDescending(c => c.Id)
             .Skip((Math.Clamp(pageNumber, 1, 10000) - 1) * Math.Clamp(pageSize, 1, 100))
             .Take(Math.Clamp(pageSize, 1, 100)).ToArrayAsync(ct);
-        return new HomeCheckInPage(await WithHomeVariantsAsync(rows.Select(HomeCheckInMapping.ToDto).ToArray(), ct), total);
+        return new HomeCheckInPage(await WithHomeVariantsAsync(rows.Select(HomeCheckInMapping.ToDto).ToArray(), userId, ct), total);
     }
 
-    private async Task<HomeCheckInDto[]> WithHomeVariantsAsync(HomeCheckInDto[] items, CancellationToken ct)
+    private async Task<HomeCheckInDto[]> WithHomeVariantsAsync(HomeCheckInDto[] items, Guid? readerId, CancellationToken ct)
     {
+        var ids = items.Select(c => c.Id).ToArray();
+        var helpful = readerId == null ? [] : (await _db.CheckInHelpfulVotes.AsNoTracking()
+            .Where(v => v.UserId == readerId && ids.Contains(v.CheckInId)).Select(v => v.CheckInId).ToArrayAsync(ct)).ToHashSet();
         var slugs = await CoffeeProductSlugs.ReadAsync(_db, items.Select(c => c.CoffeeProductId), ct);
         var variants = await CheckInPhotoVariantBatch.ReadAsync(_db, items.SelectMany(c =>
             CheckInPhotoVariantBatch.Photos(c.Photos, c.DrinkPhoto, c.ShelfBagPhoto).Select(p => (c.Id, p))),
@@ -42,6 +45,7 @@ public partial class CheckInQueries
         return items.Select(c => c with
         {
             CoffeeProductSlug = c.CoffeeProductId is { } productId ? slugs.GetValueOrDefault(productId) : null,
+            IsHelpfulByCurrentUser = helpful.Contains(c.Id),
             Photos = c.Photos.Select(p => CheckInPhotoVariantBatch.WithVariants(p, variants)).ToArray(),
             DrinkPhoto = c.DrinkPhoto is null ? null : CheckInPhotoVariantBatch.WithVariants(c.DrinkPhoto, variants),
             ShelfBagPhoto = c.ShelfBagPhoto is null ? null : CheckInPhotoVariantBatch.WithVariants(c.ShelfBagPhoto, variants)
