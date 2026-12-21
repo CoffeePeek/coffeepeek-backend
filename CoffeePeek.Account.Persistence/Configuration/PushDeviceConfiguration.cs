@@ -14,6 +14,15 @@ public sealed class PushDeviceConfiguration : IEntityTypeConfiguration<PushDevic
         b.Property(x => x.TokenHash).HasMaxLength(64);
         b.HasIndex(x => x.TokenHash).IsUnique();
         b.HasIndex(x => x.UserId);
+        b.HasIndex(x => x.StreakNextAtUtc);
+        b.Property(x => x.StreakPlatform).HasMaxLength(10);
+        b.Property(x => x.StreakTimeZone).HasMaxLength(100);
+        b.Property(x => x.StreakLanguage).HasMaxLength(20);
+        b.Property(x => x.StreakStartToken).HasMaxLength(512);
+        b.Property(x => x.StreakActivityToken).HasMaxLength(512);
+        b.Property(x => x.StreakActivityDate).HasMaxLength(10);
+        b.Property(x => x.StreakLastDay).HasMaxLength(10);
+        b.Property(x => x.StreakStartedActivityDay).HasMaxLength(10);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
