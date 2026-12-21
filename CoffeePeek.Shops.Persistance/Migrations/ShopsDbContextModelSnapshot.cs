@@ -4812,6 +4812,11 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<bool>("NeedsReplacement")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
 

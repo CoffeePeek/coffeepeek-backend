@@ -76,6 +76,7 @@ public static class AdminPublishedShopMapper
                     mediaOptions.ShopBucketName,
                     p.StorageKey) ?? string.Empty,
                 p.SizeBytes,
-                p.SortIndex))
+                p.SortIndex,
+                p.NeedsReplacement))
             .ToList();
 }
