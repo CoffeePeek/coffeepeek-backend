@@ -16,6 +16,7 @@ public static class CommunityModule
     {
         services.AddScoped<ICheckInQueries, CheckInQueries>();
         services.AddScoped<ICurrentCheckInsReader, CurrentCheckInsReader>();
+        services.AddScoped<ICheckInStreakReader, CheckInStreakReader>();
         services.AddScoped<ICheckInPhotoAccessQueries, CheckInPhotoAccessQueries>();
         services.AddScoped<ICheckInPhotoBackfillCandidates, CheckInPhotoBackfillCandidates>();
         services.AddScoped<ICheckInPhotoVariantProjection, Community.CheckInPhotoVariantProjection>();

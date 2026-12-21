@@ -44,6 +44,10 @@ public static class DependencyInjection
         services.AddHostedService<Notifications.NewsletterWorker>();
         services.AddScoped<ISessionTerminationNotifier, SignalRSessionTerminationNotifier>();
         services.AddHostedService<CoffeePeek.AccountService.Notifications.PushNotificationWorker>();
+        services.AddHostedService<Notifications.StreakNotificationWorker>();
+        services.AddHttpClient<IStreakPushSender, FcmStreakSender>(client => client.Timeout = TimeSpan.FromSeconds(20))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers().RemoveAllResilienceHandlers();
         services.AddHttpClient<IPushSender, FcmPushSender>(client => client.Timeout = TimeSpan.FromSeconds(20))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
             .RemoveAllLoggers()

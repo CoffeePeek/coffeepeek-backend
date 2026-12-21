@@ -14,7 +14,13 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
-    public async Task RegisterDeviceAsync(Guid userId, Guid installationId, string token, CancellationToken ct)
+    public Task RegisterDeviceAsync(Guid userId, Guid installationId, string token, CancellationToken ct) =>
+        RegisterDeviceCoreAsync(userId, installationId, token, null, ct);
+
+    public Task RegisterDeviceWithStreakAsync(Guid userId, Guid installationId, string token, StreakDeviceRegistration registration, CancellationToken ct) =>
+        RegisterDeviceCoreAsync(userId, installationId, token, registration, ct);
+
+    private async Task RegisterDeviceCoreAsync(Guid userId, Guid installationId, string token, StreakDeviceRegistration? streak, CancellationToken ct)
     {
         if (installationId == Guid.Empty || string.IsNullOrWhiteSpace(token) || token.Length > 4096
             || token.Any(char.IsWhiteSpace)) throw new ValidationException("A valid installation ID and FCM token are required.");
@@ -39,7 +45,9 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
                     device = new PushDevice { Id = installationId };
                     db.PushDevices.Add(device);
                 }
-                if (device.UserId != userId) device.Revision = Guid.NewGuid();
+                var accountChanged = device.UserId != userId;
+                if (accountChanged) device.Revision = Guid.NewGuid();
+                ConfigureStreak(device, streak, accountChanged);
                 device.UserId = userId;
                 device.Token = token;
                 device.TokenHash = hash;
@@ -79,6 +87,7 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
         if (!await ActiveUserAsync(userId, ct)) return;
         if (atUtc > Now) atUtc = Now;
         (await PreferencesAsync(userId, ct)).RecordActivity(atUtc, checkIn);
+        if (checkIn) await WakeStreakDevicesAsync(userId, ct);
         await db.SaveChangesAsync(ct);
     }, ct);
 
