@@ -343,4 +343,23 @@ Android omits ActivityKit tokens. On iOS 17.2+ the app registers the push-to-sta
 
 Account schedules 09:00, 20:00, 23:00 and 23:55 local time, with an expiry at local midnight. Successful check-in events wake the registered devices so the server can cancel the ongoing notification. Android uses data-only FCM payloads with type `check_in_streak` and stage 1–5. iOS uses an alert with category `CHECK_IN_STREAK` then ActivityKit start/update/end payloads where supported. Devices without a start token receive ordinary alerts. The existing `PushNotifications__Enabled` controls delivery and `PushNotifications__StreakEnabled=false` independently pauses the sequence. Apply the Account migration and deploy the Shops internal read endpoint before enabling delivery on updated clients.
 
+Reminder titles and bodies follow a distinct sequence in Russian (`ru`), Belarusian (`be`) and English (`en`, also the fallback). They use the actual `days` from the device-zone Shops snapshot, with localized day plurals; the morning reminder also calculates the next day as `days + 1`. Reminders are sent only for an active streak without a check-in today. These server texts apply to Android data payloads, ordinary iOS alerts and the alert that starts an iOS Live Activity. ActivityKit updates retain their existing `days`, `deadline`, `stage` and `language` state for the native widget.
+
+The following examples use a seven-day streak; the count and next day are not fixed values.
+
+| Time | Language | Title | Body |
+| --- | --- | --- | --- |
+| 09:00 | ru | У твоей серии большие планы ☕ | Уже 7 дней подряд! Сегодняшняя чашка — повод начать 8-й день. Добавь чекин. |
+| 09:00 | be | У тваёй серыі вялікія планы ☕ | Ужо 7 дзён запар! Сённяшні кубак — нагода пачаць дзень №8. Дадай чэк-ін. |
+| 09:00 | en | Your streak has big plans ☕ | 7 days in a row! Today's cup is your chance to start day 8. Add a check-in. |
+| 20:00 | ru | Кофе сегодня был? 👀 | Осталось добавить его в историю. До продолжения твоей серии — один чекин. |
+| 20:00 | be | Сёння ўжо была кава? 👀 | Засталося дадаць яе ў гісторыю. Каб працягнуць серыю, патрэбны адзін чэк-ін. |
+| 20:00 | en | Had coffee today? 👀 | Add it to your story. You're one check-in away from keeping your streak going. |
+| 23:00 | ru | 7 дней подряд. Продолжим? 🔥 | Полночь всё ближе. Добавь сегодняшний чекин, чтобы огонёк горел и завтра. |
+| 23:00 | be | 7 дзён запар. Працягнем? 🔥 | Поўнач усё бліжэй. Дадай сённяшні чэк-ін, каб агеньчык гарэў і заўтра. |
+| 23:00 | en | 7 days in a row. Keep it going? 🔥 | Midnight is getting closer. Add today's check-in to keep your flame burning tomorrow. |
+| 23:55 | ru | Огонёк ещё можно спасти 🔥 | Последние минуты до полуночи. Успей добавить чекин и сохранить серию! |
+| 23:55 | be | Агеньчык яшчэ можна выратаваць 🔥 | Апошнія хвіліны да поўначы. Паспей дадаць чэк-ін і захаваць серыю! |
+| 23:55 | en | There's still time to save your flame 🔥 | Just minutes until midnight. Add a check-in before the day ends to save your streak! |
+
 ActivityKit requires a mobile widget extension and APNs/Firebase delivery configuration. Remote notification processing, locked-device delivery, account transfer and second-device cancellation require a real test installation with authorization; mock sender tests do not certify delivery.
