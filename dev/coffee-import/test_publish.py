@@ -48,17 +48,31 @@ class PublisherCheck(unittest.TestCase):
                 photos = [{"sourceUrl": good}, HTTPError(missing, code, "Unavailable", None, None), {"sourceUrl": other}]
                 self.addCleanup(photos[1].close)
                 with patch.object(publisher, "photo", side_effect=photos), patch.object(publisher, "api", return_value={"status": "Applied"}) as api:
-                    if code == 500:
-                        with self.assertRaises(HTTPError):
-                            publisher.publish(snapshot)
-                        api.assert_not_called()
-                        continue
                     self.assertEqual("Applied", publisher.publish(snapshot)["status"])
                     products = json.loads(api.call_args.args[2])["snapshot"]["products"]
                     self.assertEqual([], products[0]["storedPhotos"])
                     self.assertEqual([good, missing], products[0]["imageUrls"])
                     self.assertIn(f"photo_unavailable:{code}", products[0]["reviewWarnings"])
                     self.assertEqual([{"sourceUrl": other}], products[1]["storedPhotos"])
+
+    def test_unavailable_media_is_not_retried_for_every_gallery(self):
+        data = b"\x89PNG\r\n\x1a\nphoto"
+        with tempfile.TemporaryDirectory() as folder:
+            publisher = Publisher(folder, "http://localhost:5243", "http://localhost:5025", "a" * 32)
+            snapshot = {"source": "https://roast.by/", "products": [
+                {"sourceUrl": "https://roast.by/one/", "imageUrls": ["/first.png"]},
+                {"sourceUrl": "https://roast.by/two/", "imageUrls": ["/second.png"]}]}
+            def api(base, path, body, content_type):
+                if path == "/internal/coffee-photos":
+                    raise TimeoutError("Media timeout")
+                request = json.loads(body)
+                self.assertTrue(all(not p["storedPhotos"] for p in request["snapshot"]["products"]))
+                return {"status": "Applied"}
+            with patch.object(publisher, "image", return_value=data) as image, patch.object(publisher, "api", side_effect=api) as calls:
+                self.assertEqual("Applied", publisher.publish(snapshot)["status"])
+                self.assertEqual(2, calls.call_count)
+                self.assertEqual(1, image.call_count)
+                self.assertTrue(all("photo_import_failed:MediaUnavailable" in p["reviewWarnings"] for p in snapshot["products"]))
 
     def test_photos_are_uploaded_before_catalogue_and_keep_source_provenance(self):
         data = b"\x89PNG\r\n\x1a\nphoto"

@@ -8,13 +8,14 @@ import socket
 import time
 import uuid
 from datetime import datetime, timezone
+from http.client import HTTPException
 from ipaddress import ip_address
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from roast_by import ParseError, normalize_image
+from roast_by import ParseError, normalize_image, suppress_partial_reconciliation
 
 MAX_IMAGE = 8 * 1024 * 1024
 IMAGE_HOSTS = {"roast.by", "spiritus.by", "espressoclub.by", "theweldercatherine.ru",
@@ -27,6 +28,10 @@ IMAGE_HOSTS = {"roast.by", "spiritus.by", "espressoclub.by", "theweldercatherine
 
 class ImportApplyError(ParseError):
     stage = "apply"
+
+
+class MediaUnavailable(ParseError):
+    """Stop repeated Media upload retries for the remainder of this daily job."""
 
 
 def image_format(data):
@@ -78,6 +83,7 @@ class Publisher:
         self.services = build_opener(NoServiceRedirects())
         self.last_image_request = 0.0
         self.photo_cache = {}
+        self.media_unavailable = False
 
     @classmethod
     def from_environment(cls, output):
@@ -113,7 +119,7 @@ class Publisher:
                         exc.close()
                     suffix = f": {detail}" if detail else ""
                     raise ParseError(f"Private API {path} rejected the request (HTTP {exc.code}){suffix}") from exc
-            except (URLError, TimeoutError, ConnectionError):
+            except (URLError, HTTPException, TimeoutError, ConnectionError):
                 if attempt == 2:
                     raise
             time.sleep(2 ** attempt)
@@ -161,7 +167,7 @@ class Publisher:
                     return data
                 if exc.code not in (429, 500, 502, 503, 504) or attempt == 2:
                     raise
-            except (URLError, TimeoutError, ConnectionError):
+            except (URLError, HTTPException, TimeoutError, ConnectionError):
                 if attempt == 2:
                     raise
             time.sleep(2 ** attempt)
@@ -169,33 +175,60 @@ class Publisher:
     def photo(self, url):
         if url in self.photo_cache:
             return {**self.photo_cache[url], "sourceUrl": url}
+        if self.media_unavailable:
+            raise MediaUnavailable("Media upload unavailable earlier in this run")
         data = self.image(url)
         content_type, extension = image_format(data)
         boundary = "coffeepeek-" + uuid.uuid4().hex
         head = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="coffee.{extension}"\r\n'
                 f"Content-Type: {content_type}\r\n\r\n").encode()
-        result = self.api(self.media_url, "/internal/coffee-photos", head + data + f"\r\n--{boundary}--\r\n".encode(),
-                          "multipart/form-data; boundary=" + boundary)
+        try:
+            result = self.api(self.media_url, "/internal/coffee-photos", head + data + f"\r\n--{boundary}--\r\n".encode(),
+                              "multipart/form-data; boundary=" + boundary)
+        except (URLError, HTTPException, TimeoutError, ConnectionError, OSError) as exc:
+            self.media_unavailable = True
+            raise MediaUnavailable("Media upload transport failed") from exc
+        except json.JSONDecodeError as exc:
+            self.media_unavailable = True
+            raise MediaUnavailable("Media returned invalid JSON") from exc
+        except ParseError as exc:
+            # Validation failures may be scoped to the image, not the service.
+            if any(f"(HTTP {code})" in str(exc) for code in (401, 403, 429, 500, 502, 503, 504)):
+                self.media_unavailable = True
+                raise MediaUnavailable("Media upload endpoint unavailable") from exc
+            raise
         expected = "coffees/" + hashlib.sha256(data).hexdigest() + "." + extension
-        if result.get("storageKey") != expected or result.get("contentType") != content_type or result.get("sizeBytes") != len(data):
+        if not isinstance(result, dict) or result.get("storageKey") != expected or result.get("contentType") != content_type or result.get("sizeBytes") != len(data):
             raise ParseError("Media returned unexpected image metadata")
         self.photo_cache[url] = result
         return {**result, "sourceUrl": url}
 
     def publish(self, snapshot):
+        if "excluded" in snapshot:
+            suppress_partial_reconciliation(snapshot)
         source = urlsplit(snapshot["source"]).hostname.encode("idna").decode("ascii")
         for product in snapshot["products"]:
-            urls = list(dict.fromkeys(normalize_image(url, product["sourceUrl"]) for url in product["imageUrls"]))
-            product["imageUrls"] = urls
+            try:
+                urls = list(dict.fromkeys(normalize_image(url, product["sourceUrl"]) for url in product["imageUrls"]))
+                if any(len(url) > 2048 for url in urls) or len(urls) > 64:
+                    raise ParseError("Image URLs exceed the Shops limits")
+                product["imageUrls"] = urls
+            except (ValueError, UnicodeError):
+                product["imageUrls"] = []
+                product["storedPhotos"] = []
+                product["reviewWarnings"] = sorted(set(product.get("reviewWarnings", []) + ["photo_import_failed:InvalidImageUrl"]))
+                continue
             try:
                 product["storedPhotos"] = [self.photo(url) for url in urls]
-            except HTTPError as exc:
-                if exc.code not in (404, 410):
-                    raise
-                exc.close()
-                # ponytail: preserve the whole gallery; add partial gallery merging if needed.
+            except (ValueError, HTTPError, URLError, HTTPException, TimeoutError, ConnectionError, OSError) as exc:
+                # Never replace a working gallery with a partial one. Prices and
+                # availability can still be applied, even when Media is down.
+                warning = f"photo_unavailable:{exc.code}" if isinstance(exc, HTTPError) else f"photo_import_failed:{type(exc).__name__}"
+                if isinstance(exc, HTTPError):
+                    exc.close()
                 product["storedPhotos"] = []
-                product["reviewWarnings"] = sorted(set(product.get("reviewWarnings", []) + [f"photo_unavailable:{exc.code}"]))
+                product["reviewWarnings"] = sorted(set(product.get("reviewWarnings", []) + [warning]))
+                print(f"PHOTO FAILED {product['sourceUrl']}: {warning}", flush=True)
         payload = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
         identity = hashlib.sha256(payload).hexdigest()
         request = {"sourceKey": source, "snapshotId": identity, "snapshot": snapshot}

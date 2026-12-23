@@ -9,7 +9,7 @@ from urllib.parse import urlencode, urlsplit
 
 from bs4 import BeautifulSoup
 
-from roast_by import ParseError, clean, money, origins, property_labels, property_value, split_values, weight_grams
+from roast_by import ParseError, clean, money, origins, property_labels, property_value, split_values, weight_grams, product_observation, validate_observations
 
 
 SPIRITUS_URL = "https://spiritus.by/catalog"
@@ -41,6 +41,7 @@ def quantity(value, *, unlimited=False):
 
 
 def snapshot(fetcher, source, products, excluded, expected, pages, *, discovered=None):
+    validate_observations(products, excluded)
     ids = [v["externalVariantId"] for p in products for v in p["variants"]]
     if len(ids) != len(set(ids)):
         raise ParseError("Duplicate variants across exported products")
@@ -135,15 +136,16 @@ def collect_tilda(fetcher, url=SPIRITUS_URL, product_parser=spiritus_product, *,
             if not uid.isdigit() or uid in seen:
                 raise ParseError("Duplicate or invalid Tilda product UID")
             seen.add(uid)
-            product = product_parser(item)
-            if product and product["availableForPurchase"]:
-                products.append(product)
-            else:
-                excluded.append({"sourceUrl": item["url"], "name": clean(unescape(item["title"])),
-                                 "reason": "not_purchasable" if product else "not_whole_beans",
-                                 "sourceProductId": uid})
-                if product:
-                    excluded[-1]["variants"] = product["variants"]
+            with product_observation(fetcher, excluded, uid, item.get("url", url), item.get("title", uid)):
+                product = product_parser(item)
+                if product and product["availableForPurchase"]:
+                    products.append(product)
+                else:
+                    excluded.append({"sourceUrl": item["url"], "name": clean(unescape(item["title"])),
+                                     "reason": "not_purchasable" if product else "not_whole_beans",
+                                     "sourceProductId": uid})
+                    if product:
+                        excluded[-1]["variants"] = product["variants"]
         slices.add(cursor)
         cursor = data.get("nextslice")
         if not cursor:

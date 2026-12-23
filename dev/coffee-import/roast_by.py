@@ -10,6 +10,7 @@ import json
 import re
 import sys
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
@@ -30,7 +31,7 @@ CATALOGUES = {
 }
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / "imports" / "roast-by"
 ADAPTER_VERSION = "1.0"
-NON_COFFEE = re.compile(r"\b(?:набор|бокс|дрип|капсул|растворим)\w*|\b(?:drip|capsule|box|set)\b", re.I)
+NON_COFFEE = re.compile(r"\b(?:набор|бокс|дрип|капсул|растворим|адвент[-\s]?календар)\w*|\b(?:drip|capsule|box|set)\b", re.I)
 COUNTRIES = {
     "CO": ("Колумбия", r"колумби[яиюе]|колумбийск[а-я]+|colombia"),
     "ET": ("Эфиопия", r"эфиопи[яиюе]|ethiopia"),
@@ -68,6 +69,40 @@ COUNTRIES = {
 
 class ParseError(ValueError):
     pass
+
+
+# Only product-scoped failures are recoverable. Catalogue pagination, duplicate
+# identities and cross-product SKU conflicts must still fail the whole source.
+@contextmanager
+def product_observation(fetcher, excluded, uid, url, name):
+    try:
+        yield
+    except (ValueError, KeyError, AttributeError, TypeError, IndexError, InvalidOperation,
+            URLError, HTTPException, TimeoutError, ConnectionError, EOFError) as exc:
+        if not getattr(fetcher, "allow_partial", False):
+            raise
+        error = f"{type(exc).__name__}: {exc}"
+        excluded.append({"sourceProductId": str(uid), "sourceUrl": url, "name": clean(name),
+                         "reason": "parse_error", "error": clean(error)[:1000]})
+        print(f"PRODUCT FAILED {uid} {url}: {error}", file=sys.stderr, flush=True)
+
+
+def validate_observations(products, excluded):
+    # A source with only parser errors/non-coffee products is not an observation
+    # of an empty catalogue. Never apply or advertise that as a successful run.
+    errors = [row for row in excluded if row["reason"] == "parse_error"]
+    if errors and not products and not any(row["reason"] == "not_purchasable" for row in excluded):
+        raise ParseError(f"No valid coffee observations ({len(errors)} product failures): {errors[0]['error']}")
+    return errors
+
+
+def suppress_partial_reconciliation(snapshot):
+    if any(e["reason"] == "parse_error" for e in snapshot["excluded"]):
+        for coverage in snapshot["coverage"]:
+            coverage.setdefault("reportedExpectedProducts", coverage.get("expectedProducts"))
+            coverage["expectedProducts"] = None
+            coverage.pop("paginationVerified", None)
+    return snapshot
 
 
 def clean(value: object) -> str:
@@ -397,10 +432,11 @@ def parse_product(html, url, kind):
 
 
 class Fetcher:
-    def __init__(self, cache: Path, *, offline=False, refresh=False, delay=3.0, hosts=("roast.by",)):
+    def __init__(self, cache: Path, *, offline=False, refresh=False, delay=3.0, hosts=("roast.by",), allow_partial=False):
         self.cache = cache
         self.offline = offline
         self.refresh = refresh
+        self.allow_partial = allow_partial
         self.delay = max(3.0, delay)
         self.last_request = 0.0
         self.sources = {}
@@ -453,6 +489,9 @@ class Fetcher:
                         headers = {key: response.headers[key] for key in ("X-WP-Total", "X-WP-TotalPages")
                                    if response.headers.get(key) is not None}
                         data = response.read(4 * 1024 * 1024 + 1)
+                        length = response.headers.get("Content-Length")
+                        if length and length.isdigit() and len(data) < int(length):
+                            raise HTTPException("Incomplete source response body")
                         if len(data) > 4 * 1024 * 1024:
                             raise ParseError("Source page exceeds 4 MiB")
                         if data[:2] == b"\x1f\x8b":
@@ -465,7 +504,7 @@ class Fetcher:
                     if exc.code not in (429, 500, 502, 503, 504) or attempt == 2:
                         raise
                     time.sleep(3 * (attempt + 1))
-                except (URLError, HTTPException, TimeoutError, ConnectionError):
+                except (URLError, HTTPException, TimeoutError, ConnectionError, EOFError, gzip.BadGzipFile):
                     if attempt == 2:
                         raise
                     time.sleep(3 * (attempt + 1))
@@ -515,19 +554,21 @@ def collect(fetcher, categories=CATALOGUES):
                 excluded.append({"sourceUrl": item["url"], "name": item["name"], "reason": "not_whole_beans",
                                  "sourceProductId": item["selectedId"]})
                 continue
-            product = parse_product(fetcher.fetch(item["url"]), item["url"], kind)
-            listing_ids = {v["externalVariantId"] for v in item["variants"]}
-            detail_ids = {v["externalVariantId"] for v in product["variants"]}
-            if listing_ids != detail_ids:
-                raise ParseError(f"Offer group changed between catalogue and detail: {item['url']}")
-            if product["productForm"] not in ("whole_beans", "ground_only"):
-                raise ParseError(f"Unknown coffee product form: {item['url']}")
-            if product["availableForPurchase"]:
-                products.append(product)
-            else:
-                excluded.append({"sourceUrl": item["url"], "name": product["name"], "reason": "not_purchasable",
-                                 "sourceProductId": product["sourceProductId"], "variants": product["variants"]})
-            print(f"{kind}: {index}/{len(grouped)} {product['name']}", flush=True)
+            with product_observation(fetcher, excluded, item["selectedId"], item["url"], item["name"]):
+                product = parse_product(fetcher.fetch(item["url"]), item["url"], kind)
+                listing_ids = {v["externalVariantId"] for v in item["variants"]}
+                detail_ids = {v["externalVariantId"] for v in product["variants"]}
+                if listing_ids != detail_ids:
+                    raise ParseError(f"Offer group changed between catalogue and detail: {item['url']}")
+                if product["productForm"] not in ("whole_beans", "ground_only"):
+                    raise ParseError(f"Unknown coffee product form: {item['url']}")
+                if product["availableForPurchase"]:
+                    products.append(product)
+                else:
+                    excluded.append({"sourceUrl": item["url"], "name": product["name"], "reason": "not_purchasable",
+                                     "sourceProductId": product["sourceProductId"], "variants": product["variants"]})
+                print(f"{kind}: {index}/{len(grouped)} {product['name']}", flush=True)
+    validate_observations(products, excluded)
     variant_ids = [v["externalVariantId"] for p in products for v in p["variants"]]
     if len(variant_ids) != len(set(variant_ids)):
         raise ParseError("Duplicate variants across exported products")
@@ -562,7 +603,14 @@ def write_exports(snapshot, output):
     if snapshot.get("sourceSnapshots"):
         snapshot["collectedAtUtc"] = max(datetime.fromisoformat(s["fetchedAtUtc"]) for s in snapshot["sourceSnapshots"]).isoformat()
     for product in products:
-        product["imageUrls"] = list(dict.fromkeys(normalize_image(u, product["sourceUrl"]) for u in product["imageUrls"]))
+        try:
+            urls = list(dict.fromkeys(normalize_image(u, product["sourceUrl"]) for u in product["imageUrls"]))
+            if len(urls) > 64 or any(len(u) > 2048 for u in urls):
+                raise ParseError("Image URLs exceed the Shops limits")
+            product["imageUrls"] = urls
+        except (ValueError, UnicodeError):
+            product["imageUrls"] = []
+            product["reviewWarnings"] = sorted(set(product.get("reviewWarnings", []) + ["photo_import_failed:InvalidImageUrl"]))
     columns = ["sourceProductId", "name", "productKind", "productForm", "countryCodes", "countryNames", "roasterName",
                "processing", "roastLevel", "qGraderScoreRaw", "tasteDescriptors", "variants", "reviewWarnings", "sourceUrl"]
     with (output / "coffees.csv").open("w", encoding="utf-8-sig", newline="") as file:
