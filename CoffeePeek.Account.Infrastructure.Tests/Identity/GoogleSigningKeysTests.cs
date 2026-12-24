@@ -113,6 +113,37 @@ public sealed class GoogleSigningKeysTests : IDisposable
     }
 
     [Fact]
+    public async Task ConnectTimeoutIsRetriedDuringSignIn()
+    {
+        var handler = new ReplyHandler((attempt, _) => attempt == 1
+            ? throw ConnectTimeout() : Task.FromResult(KeysResponse()));
+        var service = new GoogleAuthService(Microsoft.Extensions.Options.Options.Create(new OAuthGoogleOptions { ClientId = "coffeepeek-test" }),
+            NullLogger<GoogleAuthService>.Instance, new GoogleIdTokenValidator(Cache(handler)));
+        Assert.NotNull(await service.ValidateIdTokenAsync(Token(), TestContext.Current.CancellationToken));
+        Assert.Equal(2, handler.Count);
+    }
+
+    [Fact]
+    public async Task ConnectTimeoutDoesNotFaultTheRefreshService()
+    {
+        var handler = new ReplyHandler((_, _) => throw ConnectTimeout());
+        using var service = new GoogleSigningKeysRefreshService(Cache(handler),
+            Microsoft.Extensions.Options.Options.Create(new OAuthGoogleOptions { ClientId = "coffeepeek-test" }),
+            NullLogger<GoogleSigningKeysRefreshService>.Instance);
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        // The loop must still be waiting for its next tick; a fault here would stop the Account host.
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            service.ExecuteTask!.WaitAsync(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken));
+        Assert.False(service.ExecuteTask!.IsCompleted);
+        Assert.Equal(1, handler.Count);
+        await service.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    // SocketsHttpHandler.ConnectTimeout surfaces as a cancellation although no caller token was cancelled.
+    private static TaskCanceledException ConnectTimeout() =>
+        new("The operation was canceled.", new TimeoutException("A connection could not be established within the configured ConnectTimeout."));
+
+    [Fact]
     public async Task FailedProactiveRefreshKeepsUnexpiredKeys_ButExpiredKeysAreNeverUsed()
     {
         var clock = new MutableClock();
