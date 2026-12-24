@@ -139,7 +139,6 @@ public class CreateShopFromModerationService(
 
     private static ShopMenuSnapshot ToSnapshot(ShopMenuDto menu) =>
         new(
-            menu.CapturedAtUtc,
             menu.Currency,
             menu.SuggestedPriceRange,
             menu.Items

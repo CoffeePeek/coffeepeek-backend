@@ -13,11 +13,11 @@ public sealed class ShopMenuApprovedSnapshotTests
         var menu = ShopMenu.Create(Guid.NewGuid());
         var moderator = Guid.NewGuid();
         menu.ApplyApprovedManualSnapshot(
-            [Item(drink, 3), Item(removedDrink, 4)], DateTime.UtcNow, moderator);
+            [Item(drink, 3), Item(removedDrink, 4)], moderator);
         var originalId = menu.Items.Single(x => x.DrinkDefinitionId == drink).Id;
 
         menu.ApplyApprovedManualSnapshot(
-            [Item(drink, 5), Item(addedDrink, 6)], DateTime.UtcNow, moderator);
+            [Item(drink, 5), Item(addedDrink, 6)], moderator);
 
         Assert.Equal(2, menu.InputRevision);
         Assert.Equal(2, menu.Items.Count);

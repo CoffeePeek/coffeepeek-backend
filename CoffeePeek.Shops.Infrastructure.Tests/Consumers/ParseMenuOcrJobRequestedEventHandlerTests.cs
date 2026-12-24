@@ -120,7 +120,7 @@ public sealed class ParseMenuOcrJobRequestedEventHandlerTests
                 It.IsAny<Guid>(), It.IsAny<IReadOnlyList<ParsedMenuItemDto>>(),
                 It.IsAny<IReadOnlyList<UnmatchedMenuItemDto>>(),
                 It.IsAny<CoffeePeek.Contract.Enums.PriceRange?>(),
-                It.IsAny<IReadOnlyList<ShopMenuPhotoSnapshot>>(), It.IsAny<DateTime>(),
+                It.IsAny<IReadOnlyList<ShopMenuPhotoSnapshot>>(),
                 It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .Returns(() => ++applyCalls == 1
                 ? Task.FromException(new InvalidOperationException("apply commit failed"))
@@ -171,7 +171,7 @@ public sealed class ParseMenuOcrJobRequestedEventHandlerTests
             It.IsAny<Guid>(), It.IsAny<IReadOnlyList<ParsedMenuItemDto>>(),
             It.IsAny<IReadOnlyList<UnmatchedMenuItemDto>>(),
             It.IsAny<CoffeePeek.Contract.Enums.PriceRange?>(),
-            It.IsAny<IReadOnlyList<ShopMenuPhotoSnapshot>>(), It.IsAny<DateTime>(),
+            It.IsAny<IReadOnlyList<ShopMenuPhotoSnapshot>>(),
             It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
         await using var verify = services.CreateAsyncScope();
         var job = await verify.ServiceProvider.GetRequiredService<ShopsDbContext>()
@@ -225,7 +225,7 @@ public sealed class ParseMenuOcrJobRequestedEventHandlerTests
             It.IsAny<Guid>(), It.IsAny<IReadOnlyList<ParsedMenuItemDto>>(),
             It.IsAny<IReadOnlyList<UnmatchedMenuItemDto>>(),
             It.IsAny<CoffeePeek.Contract.Enums.PriceRange?>(),
-            It.IsAny<IReadOnlyList<ShopMenuPhotoSnapshot>>(), It.IsAny<DateTime>(),
+            It.IsAny<IReadOnlyList<ShopMenuPhotoSnapshot>>(),
             It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
         await using var verifyScope = services.CreateAsyncScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ShopsDbContext>();

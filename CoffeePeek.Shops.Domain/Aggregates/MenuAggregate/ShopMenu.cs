@@ -5,10 +5,13 @@ using FluentResults;
 
 namespace CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
 
-public sealed class ShopMenu : Entity<Guid>
+/// <summary>
+/// <see cref="IAuditableEntity.UpdatedAtUtc"/> is the public menu date: it moves only when drinks, prices,
+/// availability or photos really change, never on an identical save or when OCR is queued, fails or finds nothing new.
+/// </summary>
+public sealed class ShopMenu : Entity<Guid>, IContentTimestamped
 {
     public Guid CoffeeShopId { get; private set; }
-    public DateTime? CapturedAtUtc { get; private set; }
     public Guid? UpdatedByUserId { get; private set; }
     public string Currency { get; private set; } = BusinessConstants.DefaultMenuCurrency;
     public MenuParseStatus ParseStatus { get; private set; } = MenuParseStatus.None;
@@ -46,18 +49,14 @@ public sealed class ShopMenu : Entity<Guid>
         };
     }
 
-    public void MarkParsePending(DateTime capturedAtUtc)
+    public void MarkParsePending()
     {
         ParseStatus = MenuParseStatus.Pending;
         ParseError = null;
-        CapturedAtUtc ??= capturedAtUtc;
     }
 
-    public void MarkManuallyCaptured(DateTime capturedAtUtc)
-    {
-        CapturedAtUtc = capturedAtUtc;
-        InputRevision++;
-    }
+    /// <summary>Every accepted snapshot invalidates older OCR work, including empty and parsed-only snapshots.</summary>
+    public void AcceptSnapshot() => InputRevision++;
 
     public void MarkParseRunning()
     {
@@ -80,6 +79,7 @@ public sealed class ShopMenu : Entity<Guid>
         Guid? updatedByUserId)
     {
         var prepared = items.ToArray();
+        var before = Offers();
         if (prepared.Any(i => i.Source == MenuItemSource.Manual))
             InputRevision++;
         var byDrink = prepared.GroupBy(i => i.DrinkDefinitionId).ToDictionary(g => g.Key, g => g.Last());
@@ -91,6 +91,7 @@ public sealed class ShopMenu : Entity<Guid>
             if (existing is null) _items.Add(candidate);
             else existing.ApplySnapshot(candidate);
         }
+        MarkUpdatedIfOffersChanged(before);
         UnmatchedJson = unmatchedJson;
         SuggestedPriceRange = suggestedPriceRange;
         UpdatedByUserId = updatedByUserId;
@@ -100,7 +101,6 @@ public sealed class ShopMenu : Entity<Guid>
 
     public void ApplyApprovedManualSnapshot(
         IEnumerable<ShopMenuItem> items,
-        DateTime capturedAtUtc,
         Guid updatedByUserId)
     {
         var prepared = items.ToArray();
@@ -109,6 +109,7 @@ public sealed class ShopMenu : Entity<Guid>
         if (prepared.Select(item => item.DrinkDefinitionId).Distinct().Count() != prepared.Length)
             throw new DomainException("Approved menu snapshot contains a repeated coffee drink.");
         var byDrink = prepared.ToDictionary(item => item.DrinkDefinitionId);
+        var before = Offers();
 
         // Preserve the persisted row for a drink already present. Replacing it with another GUID
         // in one SaveChanges can violate the unique (ShopMenuId, DrinkDefinitionId) constraint.
@@ -122,7 +123,7 @@ public sealed class ShopMenu : Entity<Guid>
                 existing.ApplyManual(candidate.Availability, candidate.Price);
         }
 
-        CapturedAtUtc = capturedAtUtc;
+        MarkUpdatedIfOffersChanged(before);
         UpdatedByUserId = updatedByUserId;
         InputRevision++;
         ParseStatus = MenuParseStatus.Ready;
@@ -140,6 +141,7 @@ public sealed class ShopMenu : Entity<Guid>
         PriceRange? suggestedPriceRange,
         Guid? updatedByUserId)
     {
+        var before = Offers();
         foreach (var item in parsed.GroupBy(i => i.DrinkDefinitionId).Select(g => g.Last()))
         {
             var existing = _items.FirstOrDefault(i => i.DrinkDefinitionId == item.DrinkDefinitionId);
@@ -148,6 +150,7 @@ public sealed class ShopMenu : Entity<Guid>
             else if (existing.Source != MenuItemSource.Manual)
                 existing.ApplyParsed(item.Price);
         }
+        MarkUpdatedIfOffersChanged(before);
 
         CompleteParse(unmatchedJson, suggestedPriceRange, updatedByUserId);
     }
@@ -166,7 +169,10 @@ public sealed class ShopMenu : Entity<Guid>
     {
         var replacement = photos.ToArray();
         if (MenuOcrPhotoSet.Hash(_photos) != MenuOcrPhotoSet.Hash(replacement))
+        {
             InputRevision++;
+            MarkContentUpdated();
+        }
         _photos.Clear();
         _photos.AddRange(replacement);
     }
@@ -182,7 +188,10 @@ public sealed class ShopMenu : Entity<Guid>
             changed = true;
         }
         if (changed)
+        {
             InputRevision++;
+            MarkContentUpdated();
+        }
     }
 
     public Result RemovePhotos(IReadOnlyList<Guid> photoIds)
@@ -204,6 +213,7 @@ public sealed class ShopMenu : Entity<Guid>
             _photos.Remove(byId[photoId]);
 
         InputRevision++;
+        MarkContentUpdated();
 
         return Result.Ok();
     }
@@ -214,12 +224,14 @@ public sealed class ShopMenu : Entity<Guid>
         decimal? price,
         Guid? updatedByUserId)
     {
+        var before = Offers();
         var existing = _items.FirstOrDefault(i => i.DrinkDefinitionId == drinkDefinitionId);
         if (existing is null)
             _items.Add(ShopMenuItem.Create(drinkDefinitionId, availability, price, MenuItemSource.Manual));
         else
             existing.ApplyManual(availability, price);
 
+        MarkUpdatedIfOffersChanged(before);
         MarkManualUpdate(updatedByUserId);
     }
 
@@ -227,6 +239,7 @@ public sealed class ShopMenu : Entity<Guid>
     {
         ManualShopMenuItemUpdateValidator.Validate(updates);
 
+        var before = Offers();
         foreach (var update in updates)
         {
             var existing = _items.FirstOrDefault(item => item.DrinkDefinitionId == update.DrinkDefinitionId);
@@ -236,6 +249,7 @@ public sealed class ShopMenu : Entity<Guid>
             else
                 existing.ApplyManual(update.Availability, update.Price);
         }
+        MarkUpdatedIfOffersChanged(before);
         MarkManualUpdate(updatedByUserId);
     }
 
@@ -274,6 +288,7 @@ public sealed class ShopMenu : Entity<Guid>
         _orderedDrinkIds = order.DrinkIds.ToArray();
     }
 
+    /// <summary>Advances the revision for every accepted manual save, even one that repeats the current offers.</summary>
     public void MarkManualUpdate(Guid? updatedByUserId)
     {
         InputRevision++;
@@ -287,7 +302,19 @@ public sealed class ShopMenu : Entity<Guid>
         var job = MenuOcrJob.CreatePublished(this, inputPhotos, nowUtc);
         _ocrJobs.Add(job);
         ActiveOcrJobId = job.Id;
-        MarkParsePending(nowUtc);
+        MarkParsePending();
         return job;
     }
+
+    private (Guid, MenuItemAvailability, decimal?)[] Offers() =>
+        _items.OrderBy(item => item.DrinkDefinitionId)
+            .Select(item => (item.DrinkDefinitionId, item.Availability, item.Price)).ToArray();
+
+    private void MarkUpdatedIfOffersChanged((Guid, MenuItemAvailability, decimal?)[] before)
+    {
+        if (!before.SequenceEqual(Offers()))
+            MarkContentUpdated();
+    }
+
+    private void MarkContentUpdated() => UpdatedAtUtc = DateTime.UtcNow;
 }

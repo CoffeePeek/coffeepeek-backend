@@ -221,7 +221,7 @@ public class DiscoveryQueryStoreTests
         var espresso = CoffeeDrinkDefinition.CreateWithId(Guid.NewGuid(), "espresso", "Эспрессо", "Espresso", CoffeeDrinkCategory.Espresso, "", 10);
         var filter = CoffeeDrinkDefinition.CreateWithId(Guid.NewGuid(), "batch_brew", "Фильтр", "Filter", CoffeeDrinkCategory.Filter, "", 20);
         db.CoffeeDrinkDefinitions.AddRange(espresso, filter);
-        var menu = ShopMenu.Create(shop.Id); menu.MarkManuallyCaptured(DateTime.UtcNow);
+        var menu = ShopMenu.Create(shop.Id);
         menu.ApplyManualItem(espresso.Id, MenuItemAvailability.Present, 3, null);
         menu.ApplyManualItem(filter.Id, MenuItemAvailability.Present, 10, null); db.ShopMenus.Add(menu);
         await db.SaveChangesAsync(Ct);

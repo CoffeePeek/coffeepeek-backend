@@ -511,7 +511,7 @@ public sealed class DiscoveryQueryLiveTests : IClassFixture<ShopsLiveDatabase>
         var espresso = CoffeeDrinkDefinition.CreateWithId(Guid.NewGuid(), Key(), "Эспрессо live", "Espresso live", CoffeeDrinkCategory.Espresso, "", 10);
         var filter = CoffeeDrinkDefinition.CreateWithId(Guid.NewGuid(), Key(), "Фильтр live", "Filter live", CoffeeDrinkCategory.Filter, "", 20);
         db.CoffeeDrinkDefinitions.AddRange(espresso, filter);
-        var menu = ShopMenu.Create(near.Id); menu.MarkManuallyCaptured(DateTime.UtcNow);
+        var menu = ShopMenu.Create(near.Id);
         menu.ApplyManualItem(espresso.Id, MenuItemAvailability.Present, 3, null);
         menu.ApplyManualItem(filter.Id, MenuItemAvailability.Present, 10, null); db.ShopMenus.Add(menu);
         await db.SaveChangesAsync(Ct); db.ChangeTracker.Clear();

@@ -66,7 +66,11 @@ public sealed class ShopsSchemaUpgradeLiveTests
             // The new column is additive and must remain NULL for pre-existing menus.
             // Compare every archived value; do not strip the new column or relax equality.
             foreach (var legacyMenu in expected["menus"]!.AsArray())
+            {
                 legacyMenu!["OrderedDrinkIds"] = null;
+                // The seeded menu has only the retired capture date: it becomes the update date and is itself preserved.
+                legacyMenu["UpdatedAtUtc"] = legacyMenu["CapturedAtUtc"]!.DeepClone();
+            }
 
             await db.Database.MigrateAsync(ct);
             Assert.False(db.Database.HasPendingModelChanges());
@@ -116,8 +120,8 @@ public sealed class ShopsSchemaUpgradeLiveTests
         VALUES ('00000000-0000-0000-0000-000000000004','Legacy','Shared','Legacy Shared',500,false,true,0,'2024-01-01T00:00:00Z');
         INSERT INTO "CoffeeShopEquipments" ("CoffeeShopId","EquipmentId")
         SELECT "Id",'00000000-0000-0000-0000-000000000004' FROM "Shops";
-        INSERT INTO "ShopMenus" ("Id","CoffeeShopId","Currency","ParseStatus","CreatedAtUtc")
-        VALUES ('00000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-000000000002','BYN',0,'2024-01-01T00:00:00Z');
+        INSERT INTO "ShopMenus" ("Id","CoffeeShopId","Currency","ParseStatus","CapturedAtUtc","CreatedAtUtc")
+        VALUES ('00000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-000000000002','BYN',0,'2024-01-02T00:00:00Z','2024-01-01T00:00:00Z');
         INSERT INTO "ShopMenuItems" ("Id","ShopMenuId","DrinkDefinitionId","Availability","Source","Kind","Price","VolumeMl","CreatedAtUtc")
         SELECT '00000000-0000-0000-0000-000000000007','00000000-0000-0000-0000-000000000006',"Id",1,0,0,8,200,'2024-01-01T00:00:00Z'
         FROM "CoffeeDrinkDefinitions" ORDER BY "Id" LIMIT 1;

@@ -952,8 +952,6 @@ namespace CoffeeShop.Moderation.Persistence.Migrations
                         {
                             b1.Property<Guid>("ModerationShopId");
 
-                            b1.Property<DateTime?>("CapturedAtUtc");
-
                             b1.Property<string>("Currency")
                                 .IsRequired();
 
@@ -1200,8 +1198,6 @@ namespace CoffeeShop.Moderation.Persistence.Migrations
                     b.OwnsOne("CoffeePeek.Moderation.Domain.Aggregates.MenuDraftAggregate.MenuDraft", "Menu", b1 =>
                         {
                             b1.Property<Guid>("ShopImportCandidateId");
-
-                            b1.Property<DateTime?>("CapturedAtUtc");
 
                             b1.Property<string>("Currency")
                                 .IsRequired();

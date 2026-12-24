@@ -62,7 +62,6 @@ public static class MenuDraftMapper
         }).ToArray();
 
         return new ShopMenuDto(
-            draft.CapturedAtUtc,
             draft.UpdatedAtUtc,
             draft.Currency,
             (MenuParseStatus)draft.ParseStatus,
@@ -78,7 +77,6 @@ public static class MenuDraftMapper
             return null;
 
         return new ShopMenuSnapshot(
-            draft.CapturedAtUtc,
             draft.Currency,
             draft.SuggestedPriceRange is null ? null : (PriceRange)draft.SuggestedPriceRange.Value,
             draft.Items.Select(i => new ShopMenuItemSnapshot(
