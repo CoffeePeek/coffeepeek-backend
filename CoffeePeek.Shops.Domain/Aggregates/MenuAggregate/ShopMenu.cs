@@ -5,10 +5,13 @@ using FluentResults;
 
 namespace CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
 
-public sealed class ShopMenu : Entity<Guid>
+/// <summary>
+/// <see cref="IAuditableEntity.UpdatedAtUtc"/> is the public menu date: it moves only when drinks, prices,
+/// availability or photos are updated, never when OCR is queued, fails or finds nothing new.
+/// </summary>
+public sealed class ShopMenu : Entity<Guid>, IContentTimestamped
 {
     public Guid CoffeeShopId { get; private set; }
-    public DateTime? CapturedAtUtc { get; private set; }
     public Guid? UpdatedByUserId { get; private set; }
     public string Currency { get; private set; } = BusinessConstants.DefaultMenuCurrency;
     public MenuParseStatus ParseStatus { get; private set; } = MenuParseStatus.None;
@@ -46,18 +49,14 @@ public sealed class ShopMenu : Entity<Guid>
         };
     }
 
-    public void MarkParsePending(DateTime capturedAtUtc)
+    public void MarkParsePending()
     {
         ParseStatus = MenuParseStatus.Pending;
         ParseError = null;
-        CapturedAtUtc ??= capturedAtUtc;
     }
 
-    public void MarkManuallyCaptured(DateTime capturedAtUtc)
-    {
-        CapturedAtUtc = capturedAtUtc;
-        InputRevision++;
-    }
+    /// <summary>Every accepted snapshot invalidates older OCR work, including empty and parsed-only snapshots.</summary>
+    public void AcceptSnapshot() => InputRevision++;
 
     public void MarkParseRunning()
     {
@@ -91,6 +90,7 @@ public sealed class ShopMenu : Entity<Guid>
             if (existing is null) _items.Add(candidate);
             else existing.ApplySnapshot(candidate);
         }
+        MarkContentUpdated();
         UnmatchedJson = unmatchedJson;
         SuggestedPriceRange = suggestedPriceRange;
         UpdatedByUserId = updatedByUserId;
@@ -100,7 +100,6 @@ public sealed class ShopMenu : Entity<Guid>
 
     public void ApplyApprovedManualSnapshot(
         IEnumerable<ShopMenuItem> items,
-        DateTime capturedAtUtc,
         Guid updatedByUserId)
     {
         var prepared = items.ToArray();
@@ -122,7 +121,7 @@ public sealed class ShopMenu : Entity<Guid>
                 existing.ApplyManual(candidate.Availability, candidate.Price);
         }
 
-        CapturedAtUtc = capturedAtUtc;
+        MarkContentUpdated();
         UpdatedByUserId = updatedByUserId;
         InputRevision++;
         ParseStatus = MenuParseStatus.Ready;
@@ -140,14 +139,24 @@ public sealed class ShopMenu : Entity<Guid>
         PriceRange? suggestedPriceRange,
         Guid? updatedByUserId)
     {
+        var changed = false;
         foreach (var item in parsed.GroupBy(i => i.DrinkDefinitionId).Select(g => g.Last()))
         {
             var existing = _items.FirstOrDefault(i => i.DrinkDefinitionId == item.DrinkDefinitionId);
             if (existing is null)
+            {
                 _items.Add(item);
+                changed = true;
+            }
             else if (existing.Source != MenuItemSource.Manual)
+            {
+                var previous = (existing.Availability, existing.Price);
                 existing.ApplyParsed(item.Price);
+                changed |= previous != (existing.Availability, existing.Price);
+            }
         }
+        if (changed)
+            MarkContentUpdated();
 
         CompleteParse(unmatchedJson, suggestedPriceRange, updatedByUserId);
     }
@@ -166,7 +175,10 @@ public sealed class ShopMenu : Entity<Guid>
     {
         var replacement = photos.ToArray();
         if (MenuOcrPhotoSet.Hash(_photos) != MenuOcrPhotoSet.Hash(replacement))
+        {
             InputRevision++;
+            MarkContentUpdated();
+        }
         _photos.Clear();
         _photos.AddRange(replacement);
     }
@@ -182,7 +194,10 @@ public sealed class ShopMenu : Entity<Guid>
             changed = true;
         }
         if (changed)
+        {
             InputRevision++;
+            MarkContentUpdated();
+        }
     }
 
     public Result RemovePhotos(IReadOnlyList<Guid> photoIds)
@@ -204,6 +219,7 @@ public sealed class ShopMenu : Entity<Guid>
             _photos.Remove(byId[photoId]);
 
         InputRevision++;
+        MarkContentUpdated();
 
         return Result.Ok();
     }
@@ -277,6 +293,7 @@ public sealed class ShopMenu : Entity<Guid>
     public void MarkManualUpdate(Guid? updatedByUserId)
     {
         InputRevision++;
+        MarkContentUpdated();
         UpdatedByUserId = updatedByUserId;
         if (ParseStatus == MenuParseStatus.None)
             ParseStatus = MenuParseStatus.Ready;
@@ -287,7 +304,9 @@ public sealed class ShopMenu : Entity<Guid>
         var job = MenuOcrJob.CreatePublished(this, inputPhotos, nowUtc);
         _ocrJobs.Add(job);
         ActiveOcrJobId = job.Id;
-        MarkParsePending(nowUtc);
+        MarkParsePending();
         return job;
     }
+
+    private void MarkContentUpdated() => UpdatedAtUtc = DateTime.UtcNow;
 }

@@ -640,7 +640,7 @@ public sealed class ShopsDirectWriteBoundaryLiveTests : IClassFixture<ShopsLiveD
         try
         {
             var message = new ApplyShopMenuSnapshotEvent(shop.Id,
-                new ShopMenuSnapshot(DateTime.UtcNow, "BYN", null,
+                new ShopMenuSnapshot("BYN", null,
                     [new ShopMenuItemSnapshot(slug, CoffeePeek.Contract.Enums.MenuItemAvailability.Present, 8m,
                         CoffeePeek.Contract.Enums.MenuItemSource.Manual)], []), false, Guid.NewGuid(), expected);
             var bus = host.Services.GetRequiredService<IMessageBus>();

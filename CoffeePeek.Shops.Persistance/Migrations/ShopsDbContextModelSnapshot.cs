@@ -4134,9 +4134,6 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<Guid?>("ActiveOcrJobId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime?>("CapturedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<Guid>("CoffeeShopId")
                         .HasColumnType("uuid");
 

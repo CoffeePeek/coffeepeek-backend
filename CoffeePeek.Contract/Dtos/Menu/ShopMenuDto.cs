@@ -4,7 +4,6 @@ using CoffeePeek.Contract.Enums;
 namespace CoffeePeek.Contract.Dtos.Menu;
 
 public record ShopMenuDto(
-    DateTime? CapturedAtUtc,
     DateTime? UpdatedAtUtc,
     string Currency,
     MenuParseStatus ParseStatus,

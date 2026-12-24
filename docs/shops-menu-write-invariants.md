@@ -6,4 +6,10 @@
 
 Миграция `RemoveDrinkVolumeFromMenus` заменяет `CK_ShopMenuItems_Values` и удаляет столбец объёма. Она не меняет ID, цены, наличие и фотографии. Перед выпуском остановить старых Shops/Moderation writers и сохранить backup; rollback требует восстановления удалённых значений из backup. Исторические миграции сохранены.
 
+## Одна дата меню
+
+У меню одна публичная дата — `updatedAtUtc`; `capturedAtUtc` удалён из ответов и снимков. Дату меняет `ShopMenu` при правке позиций, цен, наличия или фотографий, а также при применении одобренного снимка. Постановка OCR в очередь, его ошибка и результат без изменений дату не двигают: `AuditInterceptor` не трогает `UpdatedAtUtc` у `IContentTimestamped`. Черновик модерации следует тому же правилу. `checkedAtUtc` позиций в поиске кофеен берётся из этой же даты.
+
+Миграция `UseSingleMenuUpdatedDate` переносит `CapturedAtUtc` в пустой `UpdatedAtUtc`. Сам столбец больше не читается и не пишется, но сохранён: его удаление — отдельная согласованная очистка после backup. Админ-панель должна быть обновлена раньше backend: прежняя версия скрывает строку с датой, если `capturedAtUtc` отсутствует.
+
 Проверки: `MenuHttpValidationTests`, `MenuDraftTests`, `ShopMenuItemValidationTests`, `ShopMenuManualWriteLiveTests`, `ShopChangeRequestMenuLiveTests`, `MenuOcrJobLiveTests`, `ShopsSchemaUpgradeLiveTests`. HTTP проверяет запрос без объёма, старое лишнее поле и ошибочные пакеты; live PostgreSQL проверяет SQL, конкуренцию и миграции.

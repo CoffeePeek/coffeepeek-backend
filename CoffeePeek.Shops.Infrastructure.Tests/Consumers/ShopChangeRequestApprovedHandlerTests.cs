@@ -204,7 +204,7 @@ public class ShopChangeRequestApprovedHandlerTests
             .SingleAsync(x => x.CoffeeShopId == shop.Id, TestContext.Current.CancellationToken);
         menu.Items.Should().ContainSingle(x => x.DrinkDefinitionId == drink.Id && x.Price == 5);
         menu.Photos.Should().ContainSingle(x => x.StorageKey == "menus/new");
-        menu.CapturedAtUtc.Should().NotBeNull();
+        menu.UpdatedAtUtc.Should().NotBeNull();
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public class ShopChangeRequestApprovedHandlerTests
         {
             var menu = await manual.ShopMenus.SingleAsync(x => x.CoffeeShopId == shopId,
                 TestContext.Current.CancellationToken);
-            menu.MarkManuallyCaptured(DateTime.UtcNow);
+            menu.MarkManualUpdate(null);
             await manual.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 

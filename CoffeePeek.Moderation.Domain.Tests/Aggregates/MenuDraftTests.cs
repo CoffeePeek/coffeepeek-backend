@@ -40,6 +40,21 @@ public class MenuDraftTests
     }
 
     [Fact]
+    public void UpdatedDate_MovesForContentButNotForParseRequestOrFailure()
+    {
+        var attached = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var menu = MenuDraft.CreateEmpty();
+        menu.AttachPhotos([("menu.jpg", "image/jpeg", "menus/one", 100)], attached);
+
+        menu.ApplyParseResult(false, "failed", null, [], [], attached.AddDays(1), menu.ParseRequestId).Should().BeTrue();
+        menu.MarkParsePending();
+        menu.UpdatedAtUtc.Should().Be(attached);
+
+        menu.ApplyParseResult(true, null, null, [], [], attached.AddDays(2), menu.ParseRequestId).Should().BeTrue();
+        menu.UpdatedAtUtc.Should().Be(attached.AddDays(2));
+    }
+
+    [Fact]
     public void ManualEdit_AbsentItemWithPrice_IsRejected()
     {
         var menu = MenuDraft.CreateEmpty();
