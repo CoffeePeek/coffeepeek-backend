@@ -51,7 +51,31 @@ public class MenuDraftTests
         menu.UpdatedAtUtc.Should().Be(attached);
 
         menu.ApplyParseResult(true, null, null, [], [], attached.AddDays(2), menu.ParseRequestId).Should().BeTrue();
-        menu.UpdatedAtUtc.Should().Be(attached.AddDays(2));
+        menu.UpdatedAtUtc.Should().Be(attached);
+
+        menu.MarkParsePending();
+        menu.ApplyParseResult(true, null, null, [new() { Slug = "latte", Availability = 1, Price = 7 }], [],
+            attached.AddDays(3), menu.ParseRequestId).Should().BeTrue();
+        menu.UpdatedAtUtc.Should().Be(attached.AddDays(3));
+    }
+
+    [Fact]
+    public void UpdatedDate_StaysWhenSameContentIsSavedAgain()
+    {
+        var saved = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var menu = MenuDraft.CreateEmpty();
+        menu.AttachPhotos([("menu.jpg", "image/jpeg", "menus/one", 100)], saved);
+        menu.ApplyManualItems([new() { Slug = "latte", Availability = 1, Price = 7 }], saved);
+
+        menu.AttachPhotos([("menu.jpg", "image/jpeg", "menus/one", 100)], saved.AddDays(1));
+        menu.ApplyParseResult(true, null, null, [new() { Slug = "latte", Availability = 1, Price = 9 }], [],
+            saved.AddDays(2), menu.ParseRequestId).Should().BeTrue();
+        menu.ApplyManualItems([new() { Slug = " LATTE ", Availability = 1, Price = 7 }], saved.AddDays(3));
+        menu.ApplyManualItems([], saved.AddDays(4));
+        menu.UpdatedAtUtc.Should().Be(saved);
+
+        menu.ApplyManualItems([new() { Slug = "latte", Availability = 1, Price = 8 }], saved.AddDays(5));
+        menu.UpdatedAtUtc.Should().Be(saved.AddDays(5));
     }
 
     [Fact]
