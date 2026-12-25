@@ -7,7 +7,7 @@ namespace CoffeePeek.Shops.Infrastructure.Attribution;
 public static class AttributionCapturePayload
 {
     private static readonly HashSet<string> Ids = ["event_id", "campaign_id", "publisher_account_id", "link_id", "share_id", "click_id", "touch_id", "installation_id", "conversion_id"];
-    private static readonly HashSet<string> Codes = ["placement", "entry_point"];
+    private static readonly HashSet<string> Codes = ["placement", "entry_point", "campaign_code"];
     public static bool TryRead(AttributionDeliveryItem item, out JsonObject? payload)
     {
         payload = null;

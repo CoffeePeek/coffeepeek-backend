@@ -121,9 +121,9 @@ public sealed partial class AttributionStore
                 }
                 catch (AttributionException) {/* Owner identity/export remains unavailable. */}
             }
-            Event("acquisition_touch_observed", "touch:" + touch.Id, observer, request.Context, source, method, call.UserId, extra);
+            await EventAsync("acquisition_touch_observed", "touch:" + touch.Id, observer, request.Context, source, method, call.UserId, extra, ct);
             if (request.Entry.Kind == "tracked_link" && clickId.HasValue)
-                Event("link_opened", "click:" + clickId, observer, request.Context, source, method, call.UserId, extra);
+                await EventAsync("link_opened", "click:" + clickId, observer, request.Context, source, method, call.UserId, extra, ct);
             // A signed-in touch is not automatically an acquisition claim; self-referral is checked by ClaimAsync.
             return new AttributionTouchDto(touch.Id, clickId, link?.Id, share?.Id, now, source, method, receipt, touch.ReceiptExpiresAtUtc, token, observer.AllowedUntilUtc);
         }, ct, true, keys.ToArray());
@@ -177,13 +177,13 @@ public sealed partial class AttributionStore
                     state.LastNonDirectTouchId = touch.Id;
             }
             state.UpdatedAtUtc = Now;
-            Event("attribution_attached", "claim:" + actor + ":" + touch.Id, observer, request.Context, source, touch.Method, actor, new()
+            await EventAsync("attribution_attached", "claim:" + actor + ":" + touch.Id, observer, request.Context, source, touch.Method, actor, new()
             {
                 ["touch_id"] = touch.Id.ToString(),
                 ["link_id"] = touch.LinkId?.ToString(),
                 ["click_id"] = touch.ClickId?.ToString(),
                 ["association"] = association
-            });
+            }, ct);
             return new AttributionClaimDto("attached", touch.Id, association, state.Revision);
         }, ct, true, keys);
         return result with
@@ -226,7 +226,7 @@ public sealed partial class AttributionStore
                 ReportedStoreInstallStartedAtUtc = request.ReportedStoreInstallStartedAtUtc?.ToUniversalTime()
             };
             db.Add(row);
-            Event("installation_observed", "installation:" + row.Id, observer, request.Context, source, touch?.Method ?? "unknown", call.UserId,
+            await EventAsync("installation_observed", "installation:" + row.Id, observer, request.Context, source, touch?.Method ?? "unknown", call.UserId,
                 new()
                 {
                     ["installation_id"] = request.InstallationId.ToString(),
@@ -235,7 +235,7 @@ public sealed partial class AttributionStore
                     ["touch_id"] = touch?.Id.ToString(),
                     ["link_id"] = touch?.LinkId?.ToString(),
                     ["click_id"] = touch?.ClickId?.ToString()
-                });
+                }, ct);
             return new AttributionInstallationDto(row.Id, row.ObservedAtUtc, row.FirstRunObserved, source.Source == "unknown" ? "unknown" : "known");
         }, ct, true, "installation:" + request.InstallationId, "observer:" + origin?.ObserverId);
         return existed ? result with

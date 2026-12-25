@@ -187,8 +187,12 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
         var json = await db.Set<AttributionTouch>().AsNoTracking().Where(x => x.ObserverId == observer).OrderByDescending(x => x.ObservedAtUtc).ThenByDescending(x => x.Id).Select(x => new { x.SourceJson, x.Method }).FirstOrDefaultAsync(ct);
         return json is null ? (AttributionRules.Unknown, "unknown") : (Read<AttributionSourceDto>(json.SourceJson), json.Method);
     }
-    private void Event(string name, string key, AttributionObserver observer, AttributionClientContext context, AttributionSourceDto source, string method, Guid? actor, Dictionary<string, object?>? extra = null)
+    private async Task EventAsync(string name, string key, AttributionObserver observer, AttributionClientContext context, AttributionSourceDto source, string method, Guid? actor, Dictionary<string, object?> extra, CancellationToken ct)
     {
+        // Reports are read by people: the registered code goes next to the identifier.
+        var campaignCode = source.CampaignId is { } campaign
+            ? await db.Set<AcquisitionCampaign>().AsNoTracking().Where(x => x.Id == campaign).Select(x => x.Code).SingleOrDefaultAsync(ct)
+            : null;
         var id = Guid.CreateVersion7();
         var now = Now;
         var properties = new Dictionary<string, object?>
@@ -212,6 +216,7 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
             ["acquisition_medium"] = source.Medium,
             ["attribution_method"] = source.Source == "unknown" ? "unknown" : method,
             ["campaign_id"] = source.CampaignId?.ToString(),
+            ["campaign_code"] = campaignCode,
             ["publisher_account_id"] = source.PublisherAccountId?.ToString(),
             ["placement"] = source.Placement
         };
@@ -222,9 +227,8 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
             properties["client_browser"] = device.Browser;
             properties["client_device_type"] = device.DeviceType;
         }
-        if (extra is not null)
-            foreach (var item in extra)
-                properties[item.Key] = item.Value;
+        foreach (var item in extra)
+            properties[item.Key] = item.Value;
         var clean = properties.Where(x => x.Value is not null).ToDictionary(x => x.Key, x => x.Value);
         if (Encoding.UTF8.GetByteCount(Serialize(clean)) > 8192)
             throw new AttributionException("Analytics properties exceed the allowed size.");
