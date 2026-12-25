@@ -90,6 +90,7 @@ public sealed class CheckInLimitsLiveTests : IClassFixture<ShopsLiveDatabase>
             catch (ValidationException ex)
             {
                 Assert.Contains(dailyLimit ? "limited" : "once every", ex.Message);
+                Assert.Equal(dailyLimit ? CheckInErrorCodes.DailyLimit : CheckInErrorCodes.TooSoon, ex.ErrorCode);
                 await tx.RollbackAsync(ct);
                 return false;
             }

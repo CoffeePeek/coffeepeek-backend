@@ -62,6 +62,28 @@ public sealed class DiscoveryFuzzySearchLiveTests : IClassFixture<ShopsLiveDatab
     }
 
     [Theory]
+    [InlineData("Варка", "Varka Coffee")]
+    [InlineData("Маркони", "MARCONI")]
+    [InlineData("zerno", "Зерно")]
+    public async Task ANameTypedInTheOtherAlphabetIsFoundOnTheListAndTheMap(string query, string name)
+    {
+        await using var db = fixture.Context(false);
+        var city = City(db);
+        var expected = Shop(db, city, name);
+        Shop(db, city, name).SetHidden(true);
+        Shop(db, City(db), name);
+        Shop(db, city, "Маркс"); // Close enough for trigrams: the crossed match has to win.
+        await db.SaveChangesAsync(Ct);
+        var filters = new ShopFilters { City = city.PublicSlug };
+        var page = await Store(db).SearchShopsAsync(new() { Q = query, Filters = filters }, null, Ct);
+        Assert.Equal(1, page.TotalItems);
+        Assert.Equal(expected.PublicSlug, Assert.Single(page.Items).Address.Slug);
+        var map = await Store(db).MapShopsAsync(new() { Q = query, Filters = filters, Zoom = 18,
+            Bounds = new() { MinLat = 53.8m, MinLon = 27.4m, MaxLat = 54m, MaxLon = 27.7m } }, null, Ct);
+        Assert.Single(map.Shops);
+    }
+
+    [Theory]
     [InlineData("Starbucks", 1)]
     [InlineData("Starbucks", 99)]
     [InlineData("Street", 1)]
