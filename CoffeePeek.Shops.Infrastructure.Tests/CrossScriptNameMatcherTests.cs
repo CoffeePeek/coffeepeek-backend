@@ -23,6 +23,8 @@ public sealed class CrossScriptNameMatcherTests
     [InlineData("korica", "КОРИЦА")]
     [InlineData("lauka", "Лаўка")]
     [InlineData("маркс coffee", "Marks Coffee Roasters")]
+    [InlineData("варка", "Varka 🌿")]
+    [InlineData("варка 🌿", "🌿Varka")]
     public void NamesAreFoundInTheOtherAlphabet(string query, string name) =>
         Assert.True(CrossScriptNameMatcher.Matches(query, name));
 
@@ -36,6 +38,7 @@ public sealed class CrossScriptNameMatcherTests
     [InlineData("123456", "Мир23")]
     [InlineData("", "Varka")]
     [InlineData("завтрак", "Kavka")]
+    [InlineData("starbuks", "Varka 🌿")]
     public void OtherNamesSameAlphabetTyposAndShortQueriesAreNot(string query, string name) =>
         Assert.False(CrossScriptNameMatcher.Matches(query, name));
 }

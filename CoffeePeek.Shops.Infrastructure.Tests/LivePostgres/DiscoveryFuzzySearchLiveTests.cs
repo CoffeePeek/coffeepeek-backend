@@ -80,7 +80,7 @@ public sealed class DiscoveryFuzzySearchLiveTests : IClassFixture<ShopsLiveDatab
         Assert.Equal(expected.PublicSlug, Assert.Single(page.Items).Address.Slug);
         var map = await Store(db).MapShopsAsync(new() { Q = query, Filters = filters, Zoom = 18,
             Bounds = new() { MinLat = 53.8m, MinLon = 27.4m, MaxLat = 54m, MaxLon = 27.7m } }, null, Ct);
-        Assert.Single(map.Shops);
+        Assert.Equal(expected.Id, Assert.Single(map.Shops).Id);
     }
 
     [Theory]

@@ -147,7 +147,7 @@ public sealed partial class DiscoveryQueryStore
         // Only the list needs a total. Map requests need existence solely to decide the same fuzzy fallback.
         var count = includeTotal ? await hits.CountAsync(ct)
             : q.Length > 0 && await hits.AnyAsync(ct) ? 1 : 0;
-        if (count == 0 && q.Length > 0)
+        if (count == 0 && CrossScriptNameMatcher.CanMatch(q))
         {
             // shortcut: reads every eligible name once a search found nothing; store the key when the catalogue outgrows it.
             var names = await eligibleHits.Select(h => new { h.Shop.Id, h.Shop.Name }).ToArrayAsync(ct);

@@ -28,11 +28,14 @@ internal static class CrossScriptNameMatcher
         ['ч'] = "ch", ['ш'] = "sh", ['щ'] = "sh", ['ы'] = "i", ['э'] = "e", ['ю'] = "iu", ['я'] = "ia", ['ъ'] = "", ['ь'] = ""
     };
 
+    /// <summary>Whether the query has enough letters to be compared at all.</summary>
+    public static bool CanMatch(string query) => query.Count(char.IsLetter) >= MinimumLetters;
+
     /// <summary>Whether every word of the query starts a word of the name and at least one of them crosses the alphabets.</summary>
     public static bool Matches(string query, string name)
     {
+        if (!CanMatch(query)) return false;
         var queryWords = Words(query);
-        if (queryWords.Sum(w => w.Text.Count(char.IsLetter)) < MinimumLetters) return false;
         var nameWords = Words(name);
         var crossed = false;
         foreach (var word in queryWords)
@@ -76,6 +79,8 @@ internal static class CrossScriptNameMatcher
         foreach (var c in text.ToLowerInvariant().Normalize(NormalizationForm.FormC))
         {
             if (CyrillicLetters.ContainsKey(c)) { letters.Append(c); continue; }
+            // Half of an emoji cannot be normalized on its own.
+            if (char.IsSurrogate(c)) { letters.Append(' '); continue; }
             foreach (var part in c.ToString().Normalize(NormalizationForm.FormD))
                 if (CharUnicodeInfo.GetUnicodeCategory(part) != UnicodeCategory.NonSpacingMark)
                     letters.Append(char.IsLetterOrDigit(part) ? part : ' ');
