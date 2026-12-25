@@ -171,12 +171,12 @@ public sealed partial class AttributionStore
                         if (authorization?.PreferenceRevision != observer.PermissionRevision)
                             return await MapAsync(row, share.Id, ct);
                         var incoming = await CurrentSourceAsync(observer.Id, ct);
-                        Event("share_link_created", "share:" + share.Id, observer, context, incoming.Source, incoming.Method, actor, new()
+                        await EventAsync("share_link_created", "share:" + share.Id, observer, context, incoming.Source, incoming.Method, actor, new()
                         {
                             ["share_id"] = share.Id.ToString(),
                             ["link_id"] = row.Id.ToString(),
                             ["placement"] = request.Placement
-                        });
+                        }, ct);
                     }
                 }
                 catch (AttributionException) {/* Sharing remains functional; no analytics event is queued. */}

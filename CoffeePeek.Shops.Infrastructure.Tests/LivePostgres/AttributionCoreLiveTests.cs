@@ -6,6 +6,7 @@ using JasperFx.CodeGeneration;
 using System.Text.Json;
 using CoffeePeek.Contract.Dtos.Attribution;
 using CoffeePeek.Shops.Application.Features.Attribution;
+using CoffeePeek.Shops.Infrastructure.Attribution;
 using CoffeePeek.Shops.Domain.Aggregates.AttributionAggregate;
 using CoffeePeek.Shops.Infrastructure.Tests.Attribution;
 using CoffeePeek.Shops.Persistance.Attribution;
@@ -99,6 +100,32 @@ public sealed class AttributionCoreLiveTests : IClassFixture<ShopsLiveDatabase>
         var cached = await read.Set<AttributionIdempotencyRecord>().SingleAsync(x => x.RequestKey == call.IdempotencyKey, Ct);
         Assert.DoesNotContain(original.Receipt, cached.ProtectedResponse);
         Assert.DoesNotContain(original.ObserverToken, cached.ProtectedResponse);
+    }
+
+    [Fact]
+    public async Task CampaignCodeReachesEveryEventAndPassesTheCaptureAllowlist()
+    {
+        var code = "test_" + Guid.NewGuid().ToString("N");
+        AttributionLinkDto link;
+        await using (var db = fixture.Context())
+        {
+            var campaign = (await Store(db).CreateCampaignAsync(new(code, "Test campaign"), Call(Guid.NewGuid()), Ct)).Data;
+            link = (await Store(db).CreateLinkAsync(new("Ad", new("home"), "instagram", "paid_social", "ad", CampaignId: campaign.Id), Call(Guid.NewGuid()), Ct)).Data;
+        }
+        var actor = accounts.Add();
+        var touch = await Touch(link);
+        await using (var db = fixture.Context())
+            await Store(db).ClaimAsync(new(1, touch.Receipt, Context(actor)), Call(actor, touch.ObserverToken), Ct);
+        await using var read = fixture.Context();
+        var observer = await read.Set<AttributionTouch>().Where(x => x.Id == touch.TouchId).Select(x => x.ObserverId).SingleAsync(Ct);
+        var events = await read.Set<AttributionOutboxEvent>().Where(x => x.ObserverId == observer).ToArrayAsync(Ct);
+        Assert.Equal(["acquisition_touch_observed", "attribution_attached", "link_opened"], events.Select(x => x.Event).Order());
+        Assert.All(events, x =>
+        {
+            var item = new AttributionDeliveryItem(x.Id, x.UserId, x.UserId, x.ObserverId, true, x.Event, x.PermissionBasis, x.PermissionRevision, x.PayloadJson, x.OccurredAtUtc, x.CreatedAtUtc, 0);
+            Assert.True(AttributionCapturePayload.TryRead(item, out var payload));
+            Assert.Equal(code, payload!["properties"]!["campaign_code"]!.GetValue<string>());
+        });
     }
 
     [Fact]
