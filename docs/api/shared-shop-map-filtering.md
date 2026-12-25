@@ -27,7 +27,9 @@ the request DTOs are generated with `dev/generate-discovery-dtos.py`.
 
 Both endpoints use the same visibility, tag/catalog, price/type/rating,
 open/new, visited/favourite, menu and origin/radius predicates. Normalized text
-matching and the existing bounded fuzzy fallback are shared. Map bounds apply
+matching and the existing bounded fuzzy fallback are shared. When the exact
+search finds nothing, shop names are also compared across Cyrillic and Latin
+spelling before the fuzzy fallback runs. Map bounds apply
 after eligibility and fuzzy selection; list sorting/pagination are not applied
 to the map. Nearby origin belongs to the user, independent of the map camera.
 Personal filters require an authenticated user and are never shared across
