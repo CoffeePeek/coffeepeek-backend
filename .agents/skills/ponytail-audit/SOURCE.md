@@ -1,0 +1,2 @@
+Source: https://github.com/DietrichGebert/ponytail/tree/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail-audit
+SKILL.md is unmodified. This installation applies to this repository only.
