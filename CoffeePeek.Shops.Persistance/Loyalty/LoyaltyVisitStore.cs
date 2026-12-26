@@ -9,7 +9,7 @@ namespace CoffeePeek.Shops.Persistance.Loyalty;
 
 /// <summary>The café shows a QR, the guest scans it and confirms the drink. Independent of check-in publication.</summary>
 public sealed partial class LoyaltyVisitStore(ShopsDbContext db, LoyaltyProgramStore programs, ILoyaltyShopAccess shops,
-    ILoyaltyShopDirectory directory, ILoyaltyWorkAuthorization work, ILoyaltyVisitCodes codes, TimeProvider clock)
+    ILoyaltyShopDirectory directory, ILoyaltyWorkAuthorization work, ILoyaltyVisitCodes codes, ILoyaltyPageCodec pages, TimeProvider clock)
     : ILoyaltyVisitStore
 {
     private static readonly TimeSpan PhoneQrRefresh = TimeSpan.FromSeconds(60);
@@ -25,6 +25,7 @@ public sealed partial class LoyaltyVisitStore(ShopsDbContext db, LoyaltyProgramS
         public Guid[] DrinkIds => Next == LoyaltyVisitResult.Benefit ? Rule.RewardDrinkIds : Rule.EligibleDrinkIds;
         public int StampsNeeded => Permanent ? 0 : Rule.Threshold;
     }
+    private sealed record Limit(Guid VisitId, DateTime EndsAtUtc);
     private sealed record Source(LoyaltyQrKind Qr, Guid? ShownBy, bool Expired);
 
     // Match PostgreSQL timestamp precision, so a retry returns exactly the first answer.
@@ -73,19 +74,20 @@ public sealed partial class LoyaltyVisitStore(ShopsDbContext db, LoyaltyProgramS
         if (rule.StampValidityDays is { } days)
         {
             var last = await db.Set<LoyaltyLedgerEntry>().Where(x => x.BusinessId == member.BusinessId && x.MembershipId == member.Id &&
-                x.StampDelta > 0).MaxAsync(x => (DateTime?)x.CreatedAtUtc, ct);
+                x.StampDelta > 0 && !db.Set<LoyaltyLedgerEntry>().Any(c => c.BusinessId == x.BusinessId && c.OriginEntryId == x.Id &&
+                    c.Kind == LoyaltyLedgerKind.Correction)).MaxAsync(x => (DateTime?)x.CreatedAtUtc, ct);
             if (last?.AddDays(days) <= Now) return new(member, cafe.Current, 0, true);
         }
         return new(member, rule, member.Progress, false);
     }
 
-    /// <summary>A gift counts too, so one order cannot bring both the last stamp and the gift.</summary>
-    private async Task<DateTime?> LimitEndAsync(Cafe cafe, Card card, CancellationToken ct)
+    /// <summary>A gift and a cancelled stamp count too: one order cannot bring both the last stamp and the gift.</summary>
+    private async Task<Limit?> LimitAsync(Cafe cafe, Card card, CancellationToken ct)
     {
         if (card.Member is not { } member || card.Permanent) return null;
         var last = await db.Set<LoyaltyVisit>().Where(x => x.BusinessId == member.BusinessId && x.MembershipId == member.Id &&
-            x.PointId == cafe.PointId).MaxAsync(x => (DateTime?)x.CreatedAtUtc, ct);
-        return last?.AddHours(cafe.Current.StampIntervalHours) is { } end && end > Now ? end : null;
+            x.PointId == cafe.PointId).OrderByDescending(x => x.CreatedAtUtc).Select(x => new { x.Id, x.CreatedAtUtc }).FirstOrDefaultAsync(ct);
+        return last?.CreatedAtUtc.AddHours(cafe.Current.StampIntervalHours) is { } end && end > Now ? new(last.Id, end) : null;
     }
 
     /// <summary>Only people who may show this café's QR today, so revoking access also stops a code already on screen.</summary>

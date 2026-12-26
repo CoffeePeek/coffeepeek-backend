@@ -23,7 +23,7 @@ public sealed partial class LoyaltyProgramsLiveTests
         { ["Loyalty:PresentationKey"] = Convert.ToBase64String(new byte[32]) }).Build(), Options.Create(new AttributionOptions()));
 
     private LoyaltyVisitStore Visits(ShopsDbContext db) =>
-        new(db, Store(db), new LoyaltyShopAccess(db), new LoyaltyShopDirectory(db), Access(db), visitCodes, clock);
+        new(db, Store(db), new LoyaltyShopAccess(db), new LoyaltyShopDirectory(db), Access(db), visitCodes, pages, clock);
 
     private async Task<T> Visit<T>(Func<LoyaltyVisitStore, Task<T>> action)
     {

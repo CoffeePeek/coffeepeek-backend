@@ -40,6 +40,36 @@ public sealed partial class LoyaltyProgramsHttpTests
     }
 
     [Fact]
+    public async Task JournalEndpointsUseTrustedActorAndReadThePeriodAsUtc()
+    {
+        await using var f = await Fixture.Start();
+        f.Success<LoyaltyPage<LoyaltyJournalItem>>(); f.Success<LoyaltyJournalSummary>(); f.Success<LoyaltyJournalItem>();
+        Guid shopId = Guid.NewGuid(), visitId = Guid.NewGuid(), guestId = Guid.NewGuid(), actorId = Guid.NewGuid();
+        var root = $"/api/loyalty/owner/shops/{shopId}/visits";
+        foreach (var (path, body) in new (string, object?)[]
+        {
+            ($"{root}?guestId={guestId}&limit=20&actorId={actorId}", null),
+            ($"{root}/summary?from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00%2B03:00", null),
+            ($"{root}/{visitId}/cancel", new { reason = "Ошибка", actorId })
+        })
+        {
+            var method = body is null ? HttpMethod.Get : HttpMethod.Post;
+            using var anonymous = await f.Client.SendAsync(new HttpRequestMessage(method, path), Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+            using var request = f.Request(method, path, body);
+            using var response = await f.Client.SendAsync(request, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+        }
+        Verify<LoyaltyPage<LoyaltyJournalItem>>(new GetLoyaltyJournalQuery(f.Actor, shopId, guestId, null, 20));
+        Verify<LoyaltyJournalSummary>(new GetLoyaltyJournalSummaryQuery(f.Actor, shopId, new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), new(2026, 12, 31, 21, 0, 0, TimeSpan.Zero)));
+        Verify<LoyaltyJournalItem>(new CancelLoyaltyStampCommand(f.Actor, shopId, visitId, "Ошибка"));
+
+        void Verify<T>(object command) => f.Bus.Verify(x => x.InvokeAsync<Response<T>>(
+            command, It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()), Times.Once);
+    }
+
+    [Fact]
     public async Task DraftAcceptsBenefitSettingsByNameAndKeepsDefaultsForTheReleasedAdmin()
     {
         await using var f = await Fixture.Start(); f.Success<LoyaltyOwnerProgramDto>();

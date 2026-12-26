@@ -22,4 +22,16 @@ public static class LoyaltyVisitHandler
     public static async Task<Response<LoyaltyVisitDto>> Handle(ConfirmLoyaltyVisitCommand request,
         ILoyaltyVisitStore store, CancellationToken ct) =>
         Response<LoyaltyVisitDto>.Success(await store.ConfirmAsync(request, ct));
+
+    public static async Task<Response<LoyaltyPage<LoyaltyJournalItem>>> Handle(GetLoyaltyJournalQuery request,
+        ILoyaltyVisitStore store, CancellationToken ct) =>
+        Response<LoyaltyPage<LoyaltyJournalItem>>.Success(await store.JournalAsync(request, ct));
+
+    public static async Task<Response<LoyaltyJournalSummary>> Handle(GetLoyaltyJournalSummaryQuery request,
+        ILoyaltyVisitStore store, CancellationToken ct) =>
+        Response<LoyaltyJournalSummary>.Success(await store.SummaryAsync(request, ct));
+
+    public static async Task<Response<LoyaltyJournalItem>> Handle(CancelLoyaltyStampCommand request,
+        ILoyaltyVisitStore store, CancellationToken ct) =>
+        Response<LoyaltyJournalItem>.Success(await store.CancelStampAsync(request, ct));
 }

@@ -18,17 +18,21 @@ public sealed partial class LoyaltyVisitStore
         var source = query.Code is null ? null : await SourceAsync(query.Code, cafe, LoyaltyCodePurpose.PrintedQr,
             LoyaltyCodePurpose.PhoneQr, [query.ShopId], ct) ?? throw new ValidationException("This is not a QR of this café.", "INVALID_QR");
         var card = await CardAsync(cafe, query.ActorId, ct);
-        var limit = await LimitEndAsync(cafe, card, ct);
+        var limit = await LimitAsync(cafe, card, ct);
         var drinks = await DrinksAsync(card.DrinkIds, ct);
         var suggested = await SuggestedDrinkAsync(card, drinks, ct);
         await tx.CommitAsync(ct);
 
-        var status = Status(cafe, source, limit);
+        var status = Status(cafe, source, limit?.EndsAtUtc);
         var now = Now;
+        // The only thing a scan stores: a guest with a working QR who came back before the limit ended.
+        if (status == LoyaltyVisitStatus.LimitActive && source is { Expired: false })
+            await db.Set<LoyaltyVisit>().Where(x => x.BusinessId == business.Id && x.Id == limit!.VisitId && x.RepeatAttemptAtUtc == null)
+                .ExecuteUpdateAsync(x => x.SetProperty(v => v.RepeatAttemptAtUtc, now), ct);
         DateTime? expires = status == LoyaltyVisitStatus.Ready ? now.Add(VisitLifetime) : null;
         return new(point.ShopId, cafe.Shop.Name, cafe.Program.Name, status, card.Stamps, card.StampsNeeded, card.Next,
             card.Rule.BenefitKind, card.Rule.DiscountPercent, drinks, suggested,
-            expires is null ? null : VisitToken(query, source!, expires.Value), expires, limit, now);
+            expires is null ? null : VisitToken(query, source!, expires.Value), expires, limit?.EndsAtUtc, now);
     }
 
     private static LoyaltyVisitStatus Status(Cafe cafe, Source? source, DateTime? limit) =>

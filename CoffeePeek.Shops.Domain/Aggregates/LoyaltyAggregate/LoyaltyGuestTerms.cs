@@ -7,6 +7,7 @@ public sealed record LoyaltyGuestTerms
 {
     public const int DefaultStampIntervalHours = 3;
     public const int MaxStampIntervalHours = 168;
+    public const int MaxStampValidityDays = 3650;
 
     public LoyaltyBenefitKind BenefitKind { get; }
     public int? DiscountPercent { get; }
@@ -22,10 +23,12 @@ public sealed record LoyaltyGuestTerms
             throw new DomainException("A discount needs one to ninety-nine percent; a free drink needs none.");
         if (stampIntervalHours is < 1 or > MaxStampIntervalHours)
             throw new DomainException("The stamp interval must be between one hour and one week.");
+        if (stampValidityDays is < 1 or > MaxStampValidityDays)
+            throw new DomainException("Stamps can stay valid from one day to ten years.");
         DiscountPercent = discountPercent;
         StampIntervalHours = stampIntervalHours;
         PrintedQrStamps = printedQrStamps;
-        StampValidityDays = stampValidityDays is { } days ? LoyaltyValidation.Positive(days) : null;
+        StampValidityDays = stampValidityDays;
     }
 
     /// <summary>A permanent discount has no round, so its stored threshold is always one.</summary>

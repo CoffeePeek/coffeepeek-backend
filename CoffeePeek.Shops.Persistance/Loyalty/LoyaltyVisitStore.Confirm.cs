@@ -40,7 +40,7 @@ public sealed partial class LoyaltyVisitStore
     {
         if (cafe.Program.Status != LoyaltyProgramStatus.Active)
             throw new ConflictException("The program is paused.", "PROGRAM_PAUSED");
-        if (await LimitEndAsync(cafe, card, ct) is not null)
+        if (await LimitAsync(cafe, card, ct) is not null)
             throw new ConflictException("This café already counted a drink recently.", "STAMP_LIMIT");
         var source = await SourceAsync(command.VisitToken, cafe, LoyaltyCodePurpose.PrintedVisit, LoyaltyCodePurpose.PhoneVisit,
             [command.ActorId, command.ShopId], ct) ?? throw new ValidationException("Scan the café QR.", "INVALID_QR");
