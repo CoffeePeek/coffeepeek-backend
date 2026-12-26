@@ -10,11 +10,16 @@ public sealed class LoyaltyPresentationTokens(IConfiguration configuration) : IL
 {
     public string Mint(Guid presentationId)
     {
+        return Convert.ToHexString(Sign(configuration, presentationId.ToByteArray()));
+    }
+
+    internal static byte[] Sign(IConfiguration configuration, ReadOnlySpan<byte> message)
+    {
         Span<byte> key = stackalloc byte[32];
         var encoded = configuration["Loyalty:PresentationKey"];
         if (encoded is null || !Convert.TryFromBase64String(encoded, key, out var length) || length != key.Length)
             throw new ServiceUnavailableException("Presentation key is unavailable.", "TEMPORARILY_UNAVAILABLE");
-        try { return Convert.ToHexString(HMACSHA256.HashData(key, presentationId.ToByteArray())); }
+        try { return HMACSHA256.HashData(key, message); }
         finally { CryptographicOperations.ZeroMemory(key); }
     }
 }

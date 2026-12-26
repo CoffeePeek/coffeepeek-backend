@@ -258,6 +258,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyCampaignConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyOrderConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyCouponConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyVisitConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyLedgerEntryConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyPaperTransferConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyReviewCaseConfiguration());

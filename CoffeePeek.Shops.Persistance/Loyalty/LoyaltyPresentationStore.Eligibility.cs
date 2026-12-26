@@ -19,6 +19,11 @@ public sealed partial class LoyaltyPresentationStore
             throw new ConflictException("The program is not active.", "PROGRAM_PAUSED");
         var rule = await programs.RuleDto(business, member.RuleVersionId, ct);
         var next = program.CurrentRuleVersionId is { } id && id != member.RuleVersionId ? await programs.RuleDto(business, id, ct) : null;
+        // The register can only turn stamps into gift coupons. Other benefits, and a full card, belong to the guest scan.
+        var guestScanOnly = rule.BenefitKind != LoyaltyBenefitKind.FreeDrink || member.Progress == rule.Threshold ||
+            next is { BenefitKind: not LoyaltyBenefitKind.FreeDrink };
+        if (guestScanOnly && couponId is null)
+            throw new ConflictException("Stamps are added when the guest scans the café QR.", "GUEST_SCAN_REQUIRED");
         var coupon = couponId.HasValue ? await Coupon(member, couponId.Value, ct) : null;
         var scope = coupon is null ? rule.PointIds : await CouponPoints(member, coupon, ct);
         if (scope.Length == 0 || point.HasValue && !scope.Contains(point.Value)) throw LoyaltyPresentation.Invalid();
@@ -32,7 +37,7 @@ public sealed partial class LoyaltyPresentationStore
             throw new ConflictException("The card already has a reservation.", "ORDER_BUSY");
         var eligible = coupon is null ? null : new LoyaltyWalletCouponDto(coupon.Id, member.Id, coupon.CampaignId.HasValue ? "Campaign" : "Reward",
             coupon.CampaignId, coupon.DrinkIds, coupon.DiscountPercent, coupon.ExpiresAtUtc, "Available", true);
-        return (rule, next, eligible, program.Status == LoyaltyProgramStatus.Active && (!point.HasValue || rule.PointIds.Contains(point.Value)));
+        return (rule, next, eligible, !guestScanOnly && program.Status == LoyaltyProgramStatus.Active && (!point.HasValue || rule.PointIds.Contains(point.Value)));
     }
 
     private async Task<LoyaltyCoupon> Coupon(LoyaltyMembership member, Guid id, CancellationToken ct)

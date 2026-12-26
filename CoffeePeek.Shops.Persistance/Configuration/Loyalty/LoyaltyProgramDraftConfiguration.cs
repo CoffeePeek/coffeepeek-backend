@@ -6,8 +6,14 @@ public sealed class LoyaltyProgramDraftConfiguration : IEntityTypeConfiguration<
 {
     public void Configure(EntityTypeBuilder<LoyaltyProgramDraft> entity)
     {
-        entity.ToTable("LoyaltyProgramDrafts", t => t.HasCheckConstraint("CK_LoyaltyProgramDrafts_Terms",
-            "\"Threshold\" > 0 AND \"RewardValidityDays\" > 0 AND cardinality(\"EligibleDrinkIds\") > 0 AND cardinality(\"RewardDrinkIds\") > 0 AND cardinality(\"PointIds\") > 0"));
+        entity.ToTable("LoyaltyProgramDrafts", t =>
+        {
+            t.HasCheckConstraint("CK_LoyaltyProgramDrafts_Terms",
+            "\"Threshold\" > 0 AND \"RewardValidityDays\" > 0 AND cardinality(\"EligibleDrinkIds\") > 0 AND cardinality(\"RewardDrinkIds\") > 0 AND cardinality(\"PointIds\") > 0");
+            t.HasCheckConstraint("CK_LoyaltyProgramDrafts_GuestTerms", LoyaltyGuestTermsSql.Check);
+        });
+        entity.Property(x => x.StampIntervalHours).HasDefaultValue(LoyaltyGuestTerms.DefaultStampIntervalHours);
+        entity.Property(x => x.PrintedQrStamps).HasDefaultValue(true);
         entity.HasKey(x => new { x.BusinessId, x.ProgramId });
         entity.HasOne<LoyaltyProgram>().WithMany().HasForeignKey(x => new { x.BusinessId, x.ProgramId }).OnDelete(DeleteBehavior.Restrict);
         entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
