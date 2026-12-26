@@ -13,20 +13,32 @@ public sealed class LoyaltyProgramDraft
     public Guid[] PointIds => _pointIds.ToArray();
     public bool DiscountedAccrual { get; private set; }
     public int RewardValidityDays { get; private set; }
+    public LoyaltyBenefitKind BenefitKind { get; private set; }
+    public int? DiscountPercent { get; private set; }
+    public int StampIntervalHours { get; private set; }
+    public bool PrintedQrStamps { get; private set; }
+    public int? StampValidityDays { get; private set; }
     private LoyaltyProgramDraft() { }
     public LoyaltyProgramDraft(Guid businessId, Guid programId, string name, int threshold,
-        Guid[] eligible, Guid[] rewards, Guid[] points, bool discounted, int days)
+        Guid[] eligible, Guid[] rewards, Guid[] points, bool discounted, int days, LoyaltyGuestTerms? guest = null)
     {
+        guest ??= new();
         BusinessId = LoyaltyValidation.Id(businessId);
         ProgramId = LoyaltyValidation.Id(programId);
         Name = LoyaltyValidation.Text(name, 200);
-        Threshold = LoyaltyValidation.Positive(threshold);
+        Threshold = guest.Threshold(threshold);
         _eligibleDrinkIds = LoyaltyValidation.DrinkIds(eligible);
         _rewardDrinkIds = LoyaltyValidation.DrinkIds(rewards);
         _pointIds = LoyaltyValidation.DrinkIds(points);
         DiscountedAccrual = discounted;
         RewardValidityDays = LoyaltyValidation.Positive(days);
+        BenefitKind = guest.BenefitKind;
+        DiscountPercent = guest.DiscountPercent;
+        StampIntervalHours = guest.StampIntervalHours;
+        PrintedQrStamps = guest.PrintedQrStamps;
+        StampValidityDays = guest.StampValidityDays;
     }
+    public LoyaltyGuestTerms GuestTerms() => new(BenefitKind, DiscountPercent, StampIntervalHours, PrintedQrStamps, StampValidityDays);
     public void Replace(LoyaltyProgramDraft next)
     {
         if (next.BusinessId != BusinessId || next.ProgramId != ProgramId)
@@ -35,5 +47,10 @@ public sealed class LoyaltyProgramDraft
         _eligibleDrinkIds = next.EligibleDrinkIds; _rewardDrinkIds = next.RewardDrinkIds;
         _pointIds = next.PointIds; DiscountedAccrual = next.DiscountedAccrual;
         RewardValidityDays = next.RewardValidityDays;
+        BenefitKind = next.BenefitKind;
+        DiscountPercent = next.DiscountPercent;
+        StampIntervalHours = next.StampIntervalHours;
+        PrintedQrStamps = next.PrintedQrStamps;
+        StampValidityDays = next.StampValidityDays;
     }
 }

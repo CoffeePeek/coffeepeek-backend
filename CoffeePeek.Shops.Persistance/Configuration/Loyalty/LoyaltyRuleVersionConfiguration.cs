@@ -9,7 +9,13 @@ public sealed class LoyaltyRuleVersionConfiguration : IEntityTypeConfiguration<L
 {
     public void Configure(EntityTypeBuilder<LoyaltyRuleVersion> entity)
     {
-        entity.ToTable("LoyaltyRuleVersions", table => table.HasCheckConstraint("CK_LoyaltyRuleVersions_Values", "\"Number\" > 0 AND \"Threshold\" > 0 AND \"RewardValidityDays\" > 0 AND cardinality(\"EligibleDrinkIds\") > 0 AND cardinality(\"RewardDrinkIds\") > 0"));
+        entity.ToTable("LoyaltyRuleVersions", table =>
+        {
+            table.HasCheckConstraint("CK_LoyaltyRuleVersions_Values", "\"Number\" > 0 AND \"Threshold\" > 0 AND \"RewardValidityDays\" > 0 AND cardinality(\"EligibleDrinkIds\") > 0 AND cardinality(\"RewardDrinkIds\") > 0");
+            table.HasCheckConstraint("CK_LoyaltyRuleVersions_GuestTerms", LoyaltyGuestTermsSql.Check);
+        });
+        entity.Property(x => x.StampIntervalHours).HasDefaultValue(LoyaltyGuestTerms.DefaultStampIntervalHours);
+        entity.Property(x => x.PrintedQrStamps).HasDefaultValue(true);
         entity.HasKey(x => new { x.BusinessId, x.Id });
         entity.Property(x => x.EligibleDrinkIds).HasField("_eligibleDrinkIds").UsePropertyAccessMode(PropertyAccessMode.Field).HasColumnType("uuid[]").IsRequired();
         entity.Property(x => x.RewardDrinkIds).HasField("_rewardDrinkIds").UsePropertyAccessMode(PropertyAccessMode.Field).HasColumnType("uuid[]").IsRequired();

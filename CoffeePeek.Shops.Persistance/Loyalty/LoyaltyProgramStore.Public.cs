@@ -23,6 +23,7 @@ public sealed partial class LoyaltyProgramStore
         }
         var program = await programs.SingleOrDefaultAsync(ct) ?? throw Missing();
         var rule = await RuleDto(program.BusinessId, program.CurrentRuleVersionId!.Value, ct);
+        RequireRegisterBenefit(rule);
         var points = await ValidPoints(program.BusinessId, rule.PointIds, ct);
         if (points.Length == 0 || points.Length != rule.PointIds.Length) throw Missing();
         var campaigns = await db.Set<LoyaltyCampaign>().AsNoTracking().Where(x => x.BusinessId == program.BusinessId && x.ProgramId == program.Id &&
@@ -46,6 +47,11 @@ public sealed partial class LoyaltyProgramStore
             summaries.ToArray(), now);
         await tx.CommitAsync(ct);
         return result;
+    }
+    // Released apps describe every program as "stamps, then a gift", so they must not see other benefits.
+    private static void RequireRegisterBenefit(LoyaltyRuleDto rule)
+    {
+        if (rule.BenefitKind != LoyaltyBenefitKind.FreeDrink) throw Missing();
     }
     public async Task<LoyaltyOwnerProgramDto> GetOwnerProgramAsync(GetOwnerLoyaltyProgramQuery query, CancellationToken ct)
     {

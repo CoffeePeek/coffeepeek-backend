@@ -9,13 +9,15 @@ public sealed partial class LoyaltyProgramStore
     {
         var rule = await db.Set<LoyaltyRuleVersion>().AsNoTracking().SingleAsync(x => x.BusinessId == business && x.Id == id, ct);
         var points = await db.Set<LoyaltyRulePoint>().Where(x => x.BusinessId == business && x.RuleVersionId == id).Select(x => x.PointId).OrderBy(x => x).ToArrayAsync(ct);
-        return new(rule.Id, rule.Number, rule.Threshold, rule.EligibleDrinkIds, rule.RewardDrinkIds, points, rule.DiscountedAccrual, rule.RewardValidityDays);
+        return new(rule.Id, rule.Number, rule.Threshold, rule.EligibleDrinkIds, rule.RewardDrinkIds, points, rule.DiscountedAccrual, rule.RewardValidityDays,
+            rule.BenefitKind, rule.DiscountPercent, rule.StampIntervalHours, rule.PrintedQrStamps, rule.StampValidityDays);
     }
     private async Task<LoyaltyOwnerProgramDto> OwnerProgramDto(LoyaltyProgram program, CancellationToken ct)
     {
         var draft = await db.Set<LoyaltyProgramDraft>().AsNoTracking().SingleAsync(x => x.BusinessId == program.BusinessId && x.ProgramId == program.Id, ct);
         return new(program.BusinessId, program.Id, program.Name, program.Status, program.Revision,
-            new(draft.Name, draft.Threshold, draft.EligibleDrinkIds, draft.RewardDrinkIds, draft.PointIds, draft.DiscountedAccrual, draft.RewardValidityDays),
+            new(draft.Name, draft.Threshold, draft.EligibleDrinkIds, draft.RewardDrinkIds, draft.PointIds, draft.DiscountedAccrual, draft.RewardValidityDays,
+                draft.BenefitKind, draft.DiscountPercent, draft.StampIntervalHours, draft.PrintedQrStamps, draft.StampValidityDays),
             program.CurrentRuleVersionId is { } id ? await RuleDto(program.BusinessId, id, ct) : null);
     }
     private Task<Guid[]> CampaignPoints(LoyaltyCampaign campaign, CancellationToken ct) => db.Set<LoyaltyCampaignPoint>()

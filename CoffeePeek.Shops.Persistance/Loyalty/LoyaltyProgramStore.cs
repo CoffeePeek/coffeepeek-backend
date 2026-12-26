@@ -66,8 +66,13 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
             throw new ValidationException("Invalid or oversized identity set.");
         return ids.Distinct().OrderBy(x => x).ToArray();
     }
-    private static LoyaltyRuleInput Normalize(LoyaltyRuleInput value) => value is null ? throw new ValidationException("Rules required.") :
-        value with { Name = value.Name?.Trim() ?? "", EligibleDrinkIds = Ids(value.EligibleDrinkIds, 200), RewardDrinkIds = Ids(value.RewardDrinkIds, 200), PointIds = Ids(value.PointIds, 50) };
+    private static LoyaltyRuleInput Normalize(LoyaltyRuleInput value)
+    {
+        if (value is null) throw new ValidationException("Rules required.");
+        // A permanent discount has no round: the drinks that count are the discounted ones.
+        if (value.BenefitKind == LoyaltyBenefitKind.PermanentDiscount) value = value with { Threshold = 1, EligibleDrinkIds = value.RewardDrinkIds };
+        return value with { Name = value.Name?.Trim() ?? "", EligibleDrinkIds = Ids(value.EligibleDrinkIds, 200), RewardDrinkIds = Ids(value.RewardDrinkIds, 200), PointIds = Ids(value.PointIds, 50) };
+    }
     private static LoyaltyCampaignInput Normalize(LoyaltyCampaignInput value) => value is null ? throw new ValidationException("Terms required.") :
         value with { Name = value.Name?.Trim() ?? "", DrinkIds = Ids(value.DrinkIds, 200), PointIds = Ids(value.PointIds, 50) };
     internal static string Hash(object value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value, Json))));
@@ -77,5 +82,6 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
     private async Task<LoyaltyCampaign> CampaignAsync(Guid business, Guid id, CancellationToken ct) =>
         await db.Set<LoyaltyCampaign>().SingleOrDefaultAsync(x => x.BusinessId == business && x.Id == id, ct) ?? throw Missing();
     private static LoyaltyProgramDraft Draft(Guid business, Guid program, LoyaltyRuleInput input) =>
-        new(business, program, input.Name, input.Threshold, input.EligibleDrinkIds, input.RewardDrinkIds, input.PointIds, input.DiscountedAccrual, input.RewardValidityDays);
+        new(business, program, input.Name, input.Threshold, input.EligibleDrinkIds, input.RewardDrinkIds, input.PointIds, input.DiscountedAccrual, input.RewardValidityDays,
+            new(input.BenefitKind, input.DiscountPercent, input.StampIntervalHours, input.PrintedQrStamps, input.StampValidityDays));
 }

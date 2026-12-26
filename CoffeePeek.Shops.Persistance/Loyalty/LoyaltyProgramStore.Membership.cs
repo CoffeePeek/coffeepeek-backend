@@ -25,6 +25,7 @@ public sealed partial class LoyaltyProgramStore
         {
             if (program.Status != LoyaltyProgramStatus.Active) throw new ConflictException("Enrollment is paused or unavailable.", "PROGRAM_PAUSED");
             var rule = await RuleDto(business.Id, program.CurrentRuleVersionId!.Value, ct);
+            RequireRegisterBenefit(rule);
             var bindings = await shops.ReadAsync(business.OwnerUserId, (await db.Set<LoyaltyPoint>().Where(x => x.BusinessId == business.Id && rule.PointIds.Contains(x.Id) && x.IsActive).Select(x => x.ShopId).ToArrayAsync(ct)), true, ct);
             var valid = await ValidPoints(business.Id, rule.PointIds, ct);
             if (valid.Length == 0 || valid.Length != rule.PointIds.Length || bindings.Length != rule.PointIds.Length) throw Missing();
