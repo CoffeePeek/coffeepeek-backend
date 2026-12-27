@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IProfileSocialStore, ProfileSocialStore>();
         services.AddScoped<IUserBlockStore, UserBlockStore>();
         services.AddScoped<IRoasterContributionStore, RoasterContributionStore>();
+        services.AddScoped<IUserContributionStore, UserContributionStore>();
         services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.IPushNotificationStore,
             CoffeePeek.Account.Persistence.Notifications.PushNotificationStore>();
         services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.IStreakDispatchStore,

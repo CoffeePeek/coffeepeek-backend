@@ -39,11 +39,12 @@ public sealed partial class LoyaltyProgramStore
         var rules = (await db.Set<LoyaltyRuleVersion>().AsNoTracking().Where(x => ruleIds.Contains(x.Id)).ToArrayAsync(ct))
             .ToDictionary(x => x.Id, x => Map(x, scopes[x.Id].ToArray()));
         var valid = await ValidPointIds(members.SelectMany(x => rules[x.RuleVersionId].PointIds).Distinct().ToArray(), ct);
+        var expired = await ExpiredCards(members.Select(x => x.BusinessId).Distinct().ToArray(), members.Select(x => x.Id).ToArray(), Now, ct);
         return members.Select(member =>
         {
             var program = programs[member.ProgramId]; var rule = rules[member.RuleVersionId];
             var next = program.CurrentRuleVersionId is { } id && id != member.RuleVersionId ? rules[id] : null;
-            return new LoyaltyCardDto(member.Id, member.BusinessId, member.ProgramId, program.Name, program.Status, member.Progress, rule, next,
+            return new LoyaltyCardDto(member.Id, member.BusinessId, member.ProgramId, program.Name, program.Status, expired.Contains(member.Id) ? 0 : member.Progress, rule, next,
                 program.Status == LoyaltyProgramStatus.Active && rule.PointIds.Length > 0 && rule.PointIds.All(valid.Contains));
         }).ToArray();
     }

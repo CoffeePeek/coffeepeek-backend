@@ -107,13 +107,15 @@ public sealed partial class LoyaltyVisitStore
         var roundEnds = await db.Set<LoyaltyLedgerEntry>().Where(x => x.BusinessId == business && cards.Contains(x.MembershipId) &&
                 x.Kind == LoyaltyLedgerKind.StampDebit).GroupBy(x => x.MembershipId)
             .Select(x => new { x.Key, At = x.Max(e => e.CreatedAtUtc) }).ToDictionaryAsync(x => x.Key, x => x.At, ct);
+        var expired = await programs.ExpiredCards(business, cards, Now, ct);
         // Drinks that left the catalogue stay readable in the journal.
         var names = await db.Set<CoffeeDrinkDefinition>().AsNoTracking().Where(x => drinkIds.Contains(x.Id))
             .Select(x => new LoyaltyVisitDrinkDto(x.Id, x.Slug, x.NameRu, x.NameEn)).ToDictionaryAsync(x => x.DrinkId, ct);
         return [.. visits.Select(x =>
         {
             var cancellation = cancelled.GetValueOrDefault(x.Id);
-            var onCard = !roundEnds.TryGetValue(x.MembershipId, out var end) || x.CreatedAtUtc >= end;
+            var onCard = !expired.Contains(x.MembershipId) &&
+                (!roundEnds.TryGetValue(x.MembershipId, out var end) || x.CreatedAtUtc >= end);
             return new LoyaltyJournalItem(x.Id, x.CreatedAtUtc, x.MembershipId, names.GetValueOrDefault(x.DrinkId) ?? new(x.DrinkId, "", "", ""),
                 x.Qr, x.Result, x.RepeatAttemptAtUtc, cancellation, x.Result == LoyaltyVisitResult.Stamp && cancellation is null && onCard);
         })];

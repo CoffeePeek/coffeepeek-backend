@@ -656,6 +656,27 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.UserAggregate.UserContributionCredit", b =>
+                {
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Kind", "EntityId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserContributionCredits", (string)null);
+                });
+
             modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.UserAggregate.UserFollow", b =>
                 {
                     b.Property<Guid>("FollowerId")
@@ -930,6 +951,15 @@ namespace CoffeePeek.Account.Persistence.Migrations
                     b.HasOne("CoffeePeek.Account.Domain.Entities.UserAggregate.User", null)
                         .WithMany()
                         .HasForeignKey("BlockerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.UserAggregate.UserContributionCredit", b =>
+                {
+                    b.HasOne("CoffeePeek.Account.Domain.Entities.UserAggregate.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

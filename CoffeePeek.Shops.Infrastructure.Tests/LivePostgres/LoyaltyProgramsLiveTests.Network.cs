@@ -118,7 +118,19 @@ public sealed partial class LoyaltyProgramsLiveTests
             counts.Add(probe.Count);
         }
         Assert.Equal(counts[0], Assert.Single(counts.Distinct()));
-        Assert.InRange(counts[0], 1, 9);
+        Assert.InRange(counts[0], 1, 11);
+    }
+
+    [Fact]
+    public async Task WalletExpiresStampsOnlyOnTheCardsWhoseTermHasPassed()
+    {
+        var guest = Guid.NewGuid();
+        var shortTerm = await Republish(await Setup(), x => x with { StampValidityDays = 30 }); var endless = await Setup();
+        await Confirm(await Scanned(shortTerm, guest)); await Confirm(await Scanned(endless, guest));
+        clock.Now = clock.Now.AddDays(31);
+        await using var db = fixture.Context(false);
+        var cards = (await Store(db).GetWalletAsync(new(guest), Ct)).Cards.ToDictionary(x => x.ProgramId, x => x.Progress);
+        Assert.Equal((0, 1), (cards[shortTerm.Program.ProgramId], cards[endless.Program.ProgramId]));
     }
 
     private ShopsDbContext Probed(ReadPerformanceCommandProbe probe) =>

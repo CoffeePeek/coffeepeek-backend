@@ -109,6 +109,69 @@ public sealed partial class LoyaltyProgramsLiveTests
     }
 
     [Fact]
+    public async Task ExpiredStampCannotBeCancelledEvenBeforeTheNextDrink()
+    {
+        var s = await Setup(); s = await Republish(s, x => x with { StampValidityDays = 10 }); Guid guest = Guid.NewGuid(), other = Guid.NewGuid();
+        var stamp = await Drink(s, guest);
+        // The started round keeps its own term, whatever the owner publishes later.
+        s = await Republish(s, x => x with { StampValidityDays = 90 });
+        var fresh = await Drink(s, other);
+        async Task<int> Entries() { await using var db = fixture.Context(false); return await db.Set<LoyaltyLedgerEntry>().CountAsync(x => x.BusinessId == s.Business.BusinessId, Ct); }
+        async Task<bool> CanCancel(Guid visit) => (await Journal(s)).Items.Single(x => x.VisitId == visit).CanCancel;
+
+        clock.Now = stamp.CreatedAtUtc.AddDays(10).AddSeconds(-1);
+        Assert.True(await CanCancel(stamp.VisitId));
+        var before = await Entries();
+        foreach (var moment in new[] { stamp.CreatedAtUtc.AddDays(10), stamp.CreatedAtUtc.AddDays(11) })
+        {
+            clock.Now = moment;
+            Assert.Equal(0, (await Scan(s, guest, null)).Stamps);
+            Assert.False(await CanCancel(stamp.VisitId));
+            Assert.True(await CanCancel(fresh.VisitId));
+            await Fails<ConflictException>("STAMP_SPENT", () => Cancel(s, stamp.VisitId));
+            Assert.Equal(before, await Entries());
+        }
+        await AssertLedgerMatchesCard(guest);
+    }
+
+    [Fact]
+    public async Task ExpiredStampsAreGoneInTheWalletAndCannotEarnAGiftAtTheRegister()
+    {
+        var s = await Setup(); s = await Republish(s, x => x with { StampValidityDays = 10 }); var guest = Guid.NewGuid(); LoyaltyVisitDto last = null!;
+        for (var stamp = 0; stamp < 5; stamp++) last = await Drink(s, guest);
+        await using var db = fixture.Context(false);
+        async Task<LoyaltyCardDto> Card() => Assert.Single((await Store(db).GetWalletAsync(new(guest, null, 20), Ct)).Cards);
+        var qr = new IssueLoyaltyPresentationCommand(guest, Guid.NewGuid(), (await Card()).MembershipId, "Accrual", null);
+
+        clock.Now = last.CreatedAtUtc.AddDays(10).AddSeconds(-30);
+        var coupon = await Claim(db, s, qr);
+        Assert.Equal((5, 5), ((await Scan(s, guest, null)).Stamps, (await Card()).Progress));
+        var live = await Basket(db, s, qr, 1);
+        var quote = (await LoyaltyOrderHandler.Handle(live, Orders(db), Ct)).Data;
+        Assert.Equal((5, 0), (quote.StampsBefore, quote.StampsAfter));
+        Assert.Equal(1, Assert.Single(quote.IssuedRewardPreview).Count);
+        await LoyaltyOrderHandler.Handle(new CancelLoyaltyOrderCommand(live.ActorId, Guid.NewGuid(), quote.OrderId, quote.QuoteRevision), Orders(db), Ct);
+        var shownBefore = await Basket(db, s, qr, 1);
+
+        clock.Now = last.CreatedAtUtc.AddDays(10);
+        Assert.Equal((0, 0), ((await Scan(s, guest, null)).Stamps, (await Card()).Progress));
+        // Neither a QR shown a moment earlier nor a new one lets the register use the expired stamps.
+        await Fails<ConflictException>("GUEST_SCAN_REQUIRED", () => LoyaltyOrderHandler.Handle(shownBefore, Orders(db), Ct));
+        await Fails<ConflictException>("GUEST_SCAN_REQUIRED", () => Basket(db, s, qr, 1));
+        // A coupon the guest already owns does not expire with the stamps and brings no new ones.
+        var redeem = await RedeemBasket(db, s, qr, coupon.CouponId, 2);
+        var paid = (await LoyaltyOrderHandler.Handle(redeem, Orders(db), Ct)).Data;
+        Assert.Equal((0, 0), (paid.StampsBefore, paid.StampsAfter));
+        var done = await LoyaltyOrderHandler.Handle(new ConfirmLoyaltyOrderCommand(redeem.ActorId, Guid.NewGuid(), paid.OrderId, paid.QuoteId, paid.QuoteRevision, true), Orders(db), Ct);
+        Assert.Equal("Committed", done.Data.State);
+        await AssertLedgerMatchesCard(guest);
+
+        Assert.Equal(1, (await Drink(s, guest)).Stamps);
+        Assert.Equal(1, (await Card()).Progress);
+        await AssertLedgerMatchesCard(guest);
+    }
+
+    [Fact]
     public async Task SummaryCountsThePeriodWithoutCancelledStamps()
     {
         var s = await Setup(); s = await Republish(s, x => x with { Threshold = 1 }); Guid guest = Guid.NewGuid(), friend = Guid.NewGuid();

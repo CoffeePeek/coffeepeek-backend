@@ -111,11 +111,11 @@ public sealed partial class LoyaltyPresentationStore(ShopsDbContext db, LoyaltyP
         var member = await db.Set<LoyaltyMembership>().AsNoTracking().SingleOrDefaultAsync(x => x.BusinessId == code.BusinessId &&
             x.Id == code.MembershipId && x.UserId == code.UserId, ct) ?? throw LoyaltyPresentation.Invalid();
         code.RequireLive(member, Now);
-        var (rule, next, coupon, canAccrue) = await Eligibility(member, code.CouponId, point, order, ct);
+        var (rule, next, coupon, canAccrue, progress) = await Eligibility(member, code.CouponId, point, order, ct);
         var now = Now;
         code.RequireLive(member, now);
         if (coupon is not null && coupon.ExpiresAtUtc <= now) throw Unavailable();
-        return new(member.Id, member.ProgramId, point, code.Purpose, member.Progress, rule, next,
+        return new(member.Id, member.ProgramId, point, code.Purpose, progress, rule, next,
             coupon is null ? [] : [coupon], canAccrue, now, code.ExpiresAtUtc);
     }
 

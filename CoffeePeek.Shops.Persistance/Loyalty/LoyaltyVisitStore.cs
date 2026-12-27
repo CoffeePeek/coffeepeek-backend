@@ -70,14 +70,8 @@ public sealed partial class LoyaltyVisitStore(ShopsDbContext db, LoyaltyProgramS
         var member = await db.Set<LoyaltyMembership>().SingleOrDefaultAsync(x => x.BusinessId == cafe.Business.Id &&
             x.ProgramId == cafe.Program.Id && x.UserId == guest, ct);
         if (member is null || member.Progress == 0) return new(member, cafe.Current, 0, false);
+        if ((await programs.ExpiredCards(member.BusinessId, [member.Id], Now, ct)).Count > 0) return new(member, cafe.Current, 0, true);
         var rule = member.RuleVersionId == cafe.Current.Id ? cafe.Current : await RuleAsync(member.BusinessId, member.RuleVersionId, ct);
-        if (rule.StampValidityDays is { } days)
-        {
-            var last = await db.Set<LoyaltyLedgerEntry>().Where(x => x.BusinessId == member.BusinessId && x.MembershipId == member.Id &&
-                x.StampDelta > 0 && !db.Set<LoyaltyLedgerEntry>().Any(c => c.BusinessId == x.BusinessId && c.OriginEntryId == x.Id &&
-                    c.Kind == LoyaltyLedgerKind.Correction)).MaxAsync(x => (DateTime?)x.CreatedAtUtc, ct);
-            if (last?.AddDays(days) <= Now) return new(member, cafe.Current, 0, true);
-        }
         return new(member, rule, member.Progress, false);
     }
 

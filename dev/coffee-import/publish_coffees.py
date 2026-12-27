@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import socket
+import sys
 import time
 import uuid
 from datetime import datetime, timezone
@@ -124,19 +125,31 @@ class Publisher:
                     raise
             time.sleep(2 ** attempt)
 
+    @staticmethod
+    def cached_image(url, path, meta_path):
+        """Return validated (metadata, bytes); anything damaged is a cache miss."""
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            data = path.read_bytes()
+            if (not isinstance(meta, dict) or meta.get("url") != url or len(data) > MAX_IMAGE
+                    or hashlib.sha256(data).hexdigest() != meta.get("sha256")):
+                return {}, None
+            image_format(data)
+            return meta, data
+        except (OSError, ValueError):
+            return {}, None
+
     def image(self, url):
         key = hashlib.sha256(url.encode()).hexdigest()
         cache = self.output / ".images"
         cache.mkdir(parents=True, exist_ok=True)
         path, meta_path = cache / (key + ".bin"), cache / (key + ".json")
-        try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() and path.exists() else {}
-        except (OSError, json.JSONDecodeError):
-            meta = {}  # An interrupted cache write must not block later daily imports.
+        # Conditional headers are sent only for intact bytes, so a 304 can never pin a damaged cache.
+        meta, cached = self.cached_image(url, path, meta_path)
         headers = {"User-Agent": "CoffeePeek-CoffeeImport/1.0", "Accept": "image/avif,image/webp,image/png,image/jpeg,image/gif"}
-        if meta.get("etag"):
+        if isinstance(meta.get("etag"), str):
             headers["If-None-Match"] = meta["etag"]
-        if meta.get("modified"):
+        if isinstance(meta.get("modified"), str):
             headers["If-Modified-Since"] = meta["modified"]
         for attempt in range(3):
             check_image_url(url)
@@ -159,12 +172,9 @@ class Publisher:
                 temporary_meta.replace(meta_path)
                 return data
             except HTTPError as exc:
-                if exc.code == 304 and meta.get("url") == url:
-                    data = path.read_bytes()
-                    if len(data) > MAX_IMAGE or hashlib.sha256(data).hexdigest() != meta.get("sha256"):
-                        raise ParseError("Invalid cached image")
-                    image_format(data)
-                    return data
+                if exc.code == 304 and cached is not None:
+                    exc.close()
+                    return cached
                 if exc.code not in (429, 500, 502, 503, 504) or attempt == 2:
                     raise
             except (URLError, HTTPException, TimeoutError, ConnectionError):
@@ -241,8 +251,12 @@ class Publisher:
             raise ImportApplyError(str(exc)) from exc
         # ponytail: keep 30 days of replay documents; price history belongs in a separate feature if requested.
         for path in history.glob("*.json"):
-            if time.time() - path.stat().st_mtime > 30 * 86400:
-                path.unlink()
+            try:
+                if time.time() - path.stat().st_mtime > 30 * 86400:
+                    path.unlink()
+            except OSError as exc:
+                # Shops has already applied the snapshot; housekeeping must not turn that into a failure.
+                print(f"HISTORY CLEANUP FAILED {source} snapshot {identity}: {path.name}: {exc}", file=sys.stderr, flush=True)
         return result
 
     def report_failure(self, source, stage, error):
