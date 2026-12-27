@@ -11,6 +11,10 @@ public static class LoyaltyVisitHandler
         ILoyaltyVisitStore store, CancellationToken ct) =>
         Response<LoyaltyShopQrDto>.Success(await store.PhoneQrAsync(request, ct));
 
+    public static async Task<Response<LoyaltyShownVisitDto[]>> Handle(GetLoyaltyShownVisitsQuery request,
+        ILoyaltyVisitStore store, CancellationToken ct) =>
+        Response<LoyaltyShownVisitDto[]>.Success(await store.ShownVisitsAsync(request, ct));
+
     public static async Task<Response<LoyaltyShopQrDto>> Handle(GetLoyaltyPrintedQrQuery request,
         ILoyaltyVisitStore store, CancellationToken ct) =>
         Response<LoyaltyShopQrDto>.Success(await store.PrintedQrAsync(request, ct));

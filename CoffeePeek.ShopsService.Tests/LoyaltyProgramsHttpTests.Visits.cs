@@ -18,7 +18,7 @@ public sealed partial class LoyaltyProgramsHttpTests
         {
             ($"work/shops/{shopId}/qr?actorId={actorId}", null),
             ($"owner/shops/{shopId}/printed-qr?actorId={actorId}", null),
-            ("visits/scan", new { shopId, actorId }),
+            ("visits/scan", new { shopSlug = "marks", actorId }),
             ("visits", new { requestId, shopId, drinkId, visitToken = "synthetic", actorId })
         })
         {
@@ -32,7 +32,7 @@ public sealed partial class LoyaltyProgramsHttpTests
         }
         Verify<LoyaltyShopQrDto>(new GetLoyaltyPhoneQrQuery(f.Actor, shopId));
         Verify<LoyaltyShopQrDto>(new GetLoyaltyPrintedQrQuery(f.Actor, shopId));
-        Verify<LoyaltyVisitPreviewDto>(new ScanLoyaltyQrQuery(f.Actor, shopId, null));
+        Verify<LoyaltyVisitPreviewDto>(new ScanLoyaltyQrQuery(f.Actor, "marks", null));
         Verify<LoyaltyVisitDto>(new ConfirmLoyaltyVisitCommand(f.Actor, requestId, shopId, drinkId, "synthetic"));
 
         void Verify<T>(object command) => f.Bus.Verify(x => x.InvokeAsync<Response<T>>(
@@ -64,6 +64,49 @@ public sealed partial class LoyaltyProgramsHttpTests
         Verify<LoyaltyPage<LoyaltyJournalItem>>(new GetLoyaltyJournalQuery(f.Actor, shopId, guestId, null, 20));
         Verify<LoyaltyJournalSummary>(new GetLoyaltyJournalSummaryQuery(f.Actor, shopId, new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), new(2026, 12, 31, 21, 0, 0, TimeSpan.Zero)));
         Verify<LoyaltyJournalItem>(new CancelLoyaltyStampCommand(f.Actor, shopId, visitId, "Ошибка"));
+
+        void Verify<T>(object command) => f.Bus.Verify(x => x.InvokeAsync<Response<T>>(
+            command, It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task BaristaEndpointsUseTrustedActorAndLimitUsernameLookups()
+    {
+        await using var f = await Fixture.Start();
+        f.Success<LoyaltyBaristaDto[]>(); f.Success<LoyaltyBaristaDto>(); f.Success<LoyaltyWorkInvitationDto[]>(); f.Success<LoyaltyShownVisitDto[]>();
+        Guid shopId = Guid.NewGuid(), id = Guid.NewGuid(), actorId = Guid.NewGuid();
+        var root = $"/api/loyalty/owner/shops/{shopId}/baristas"; const string work = "/api/loyalty/work";
+        foreach (var (path, body) in new (string, object?)[]
+        {
+            ($"{root}?actorId={actorId}", null), (root, new { userName = "barista", actorId }), ($"{root}/{id}/remove", new { actorId }),
+            ($"{work}/invitations?actorId={actorId}", null), ($"{work}/invitations/{id}/accept", new { actorId }), ($"{work}/invitations/{id}/decline", new { actorId }),
+            ($"{work}/shops/{shopId}/shown-visits?actorId={actorId}", null)
+        })
+        {
+            var method = body is null ? HttpMethod.Get : HttpMethod.Post;
+            using var anonymous = await f.Client.SendAsync(new HttpRequestMessage(method, path), Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+            using var request = f.Request(method, path, body);
+            using var response = await f.Client.SendAsync(request, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+        }
+        Verify<LoyaltyBaristaDto[]>(new GetLoyaltyBaristasQuery(f.Actor, shopId));
+        Verify<LoyaltyBaristaDto>(new AddLoyaltyBaristaCommand(f.Actor, shopId, "barista"));
+        Verify<LoyaltyBaristaDto[]>(new RemoveLoyaltyBaristaCommand(f.Actor, shopId, id));
+        Verify<LoyaltyWorkInvitationDto[]>(new GetLoyaltyWorkInvitationsQuery(f.Actor));
+        Verify<LoyaltyWorkInvitationDto[]>(new AnswerLoyaltyWorkInvitationCommand(f.Actor, id, true));
+        Verify<LoyaltyWorkInvitationDto[]>(new AnswerLoyaltyWorkInvitationCommand(f.Actor, id, false));
+        Verify<LoyaltyShownVisitDto[]>(new GetLoyaltyShownVisitsQuery(f.Actor, shopId));
+
+        HttpStatusCode last = default;
+        for (var i = 0; i < 10; i++)
+        {
+            using var request = f.Request(HttpMethod.Post, root, new { userName = "guess" + i });
+            using var response = await f.Client.SendAsync(request, Ct);
+            last = response.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.TooManyRequests, last);
 
         void Verify<T>(object command) => f.Bus.Verify(x => x.InvokeAsync<Response<T>>(
             command, It.IsAny<CancellationToken>(), It.IsAny<TimeSpan?>()), Times.Once);

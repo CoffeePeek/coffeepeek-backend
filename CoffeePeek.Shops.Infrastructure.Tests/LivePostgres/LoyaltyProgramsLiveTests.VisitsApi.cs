@@ -11,7 +11,7 @@ public sealed partial class LoyaltyProgramsLiveTests
     [Fact]
     public async Task GuestStampThroughRealGatewayAndGeneratedHandlersSurvivesALostAnswer()
     {
-        var s = await Setup(); Guid guest = Guid.NewGuid(), stranger = Guid.NewGuid(); var shopId = s.Seed.Shop.Id;
+        var s = await Setup(); Guid guest = Guid.NewGuid(), stranger = Guid.NewGuid(); var shopId = s.Seed.Shop.Id; var shopSlug = s.Seed.Shop.PublicSlug;
         await using var host = await LoyaltyFixtureHost.StartAsync(fixture, clock, new HashSet<Guid> { s.Seed.Owner, guest, stranger }, Ct);
         using var owner = host.Client(s.Seed.Owner); using var visitor = host.Client(guest); using var outsider = host.Client(stranger);
         using var anonymous = host.Client();
@@ -21,11 +21,12 @@ public sealed partial class LoyaltyProgramsLiveTests
         Assert.Equal(JsonValueKind.Null, printed.GetProperty("expiresAtUtc").ValueKind);
         using var deniedPhone = await outsider.GetAsync($"{Api}/work/shops/{shopId}/qr", Ct);
         Assert.Equal(HttpStatusCode.Forbidden, deniedPhone.StatusCode);
-        using var deniedAnonymous = await anonymous.PostAsJsonAsync($"{Api}/visits/scan", new { shopId }, Ct);
+        using var deniedAnonymous = await anonymous.PostAsJsonAsync($"{Api}/visits/scan", new { shopSlug }, Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, deniedAnonymous.StatusCode);
 
         var code = System.Web.HttpUtility.ParseQueryString(new Uri(phone.GetProperty("url").GetString()!).Query)["qr"];
-        var scan = await LoyaltyFixtureHost.DataAsync(visitor, $"{Api}/visits/scan", new { shopId, code }, Ct);
+        var scan = await LoyaltyFixtureHost.DataAsync(visitor, $"{Api}/visits/scan", new { shopSlug, code }, Ct);
+        Assert.Equal(shopId, scan.GetProperty("shopId").GetGuid());
         Assert.Equal("Ready", scan.GetProperty("status").GetString());
         Assert.Equal("FreeDrink", scan.GetProperty("benefitKind").GetString());
         var body = new { requestId = Guid.NewGuid(), shopId, drinkId = scan.GetProperty("suggestedDrinkId").GetGuid(),

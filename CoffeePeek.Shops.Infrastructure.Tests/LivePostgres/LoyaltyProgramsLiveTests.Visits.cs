@@ -34,7 +34,7 @@ public sealed partial class LoyaltyProgramsLiveTests
     private static string Code(LoyaltyShopQrDto qr) => qr.Url[(qr.Url.IndexOf("&qr=", StringComparison.Ordinal) + 4)..];
     private async Task<string> Printed(SetupData s) => Code(await Visit(x => x.PrintedQrAsync(new(s.Seed.Owner, s.Seed.Shop.Id), Ct)));
     private async Task<string> Phone(SetupData s, Guid? staff = null) => Code(await Visit(x => x.PhoneQrAsync(new(staff ?? s.Seed.Owner, s.Seed.Shop.Id), Ct)));
-    private Task<LoyaltyVisitPreviewDto> Scan(SetupData s, Guid guest, string? code) => Visit(x => x.ScanAsync(new(guest, s.Seed.Shop.Id, code), Ct));
+    private Task<LoyaltyVisitPreviewDto> Scan(SetupData s, Guid guest, string? code) => Visit(x => x.ScanAsync(new(guest, s.Seed.Shop.PublicSlug!, code), Ct));
     private Task<LoyaltyVisitDto> Confirm(ConfirmLoyaltyVisitCommand command) => Visit(x => x.ConfirmAsync(command, Ct));
 
     private async Task<ConfirmLoyaltyVisitCommand> Scanned(SetupData s, Guid guest, Guid? drink = null) =>
@@ -317,7 +317,7 @@ public sealed partial class LoyaltyProgramsLiveTests
         var seed = await Seed(); var guest = Guid.NewGuid();
         var qr = await Visit(x => x.PrintedQrAsync(new(seed.Owner, seed.Shop.Id), Ct));
         Assert.Null(qr.ExpiresAtUtc);
-        await Assert.ThrowsAsync<NotFoundException>(() => Visit(x => x.ScanAsync(new(guest, seed.Shop.Id, Code(qr)), Ct)));
+        await Assert.ThrowsAsync<NotFoundException>(() => Visit(x => x.ScanAsync(new(guest, seed.Shop.PublicSlug!, Code(qr)), Ct)));
         var draft = await Setup(publish: false);
         await Assert.ThrowsAsync<NotFoundException>(() => Scan(draft, guest, null));
     }

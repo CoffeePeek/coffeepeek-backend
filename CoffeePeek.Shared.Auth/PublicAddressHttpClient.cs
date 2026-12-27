@@ -39,6 +39,9 @@ public sealed class PublicAddressHttpClient(IHttpClientFactory factory, IOptions
     public Task<PublicProfileSummaryDto[]> GetUserProfilesByIdsAsync(string clientName, Guid[] ids, CancellationToken ct) =>
         GetBatchAsync<PublicProfileSummaryDto>(clientName, "/internal/public-addresses/users/profiles", ids, ct);
 
+    public Task<PublicProfileSummaryDto?> FindUserByUsernameAsync(string clientName, string username, CancellationToken ct) =>
+        GetAsync<PublicProfileSummaryDto>(clientName, $"/internal/public-addresses/users/by-username?username={Uri.EscapeDataString(username)}", ct);
+
     private async Task<T[]> GetBatchAsync<T>(string clientName, string path, Guid[] ids, CancellationToken ct)
     {
         var result = new List<T>();

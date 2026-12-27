@@ -58,12 +58,14 @@ internal sealed class LoyaltyFixtureHost(WebApplication shops, WebApplication ga
         shopsBuilder.Services.AddSingleton<ILoyaltyPresentationTokens, LoyaltyPresentationTokens>();
         shopsBuilder.Services.AddSingleton<ILoyaltyVisitCodes, LoyaltyVisitCodes>();
         shopsBuilder.Services.AddSingleton<IUserExistenceLookup>(new SyntheticIdentities(identities));
+        shopsBuilder.Services.AddSingleton<IProfileAddressLookup>(new LoyaltyProfiles(identities));
         shopsBuilder.Host.UseWolverine(options =>
         {
             options.ApplicationAssembly = typeof(LoyaltyOrdersController).Assembly;
             options.Discovery.DisableConventionalDiscovery();
             foreach (var type in new[] { typeof(LoyaltyProgramHandler), typeof(LoyaltyAccessHandler),
-                         typeof(LoyaltyPresentationHandler), typeof(LoyaltyOrderHandler), typeof(LoyaltyVisitHandler) })
+                         typeof(LoyaltyPresentationHandler), typeof(LoyaltyOrderHandler), typeof(LoyaltyVisitHandler),
+                         typeof(LoyaltyBaristaHandler) })
                 options.Discovery.IncludeType(type);
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
         });

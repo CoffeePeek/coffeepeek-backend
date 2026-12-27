@@ -82,7 +82,8 @@ public sealed partial class LoyaltyVisitStore
         return new(visit.Id, command.ShopId, cafe.Shop.Name, card.Next, drink, member.Progress, card.StampsNeeded,
             !card.Permanent && member.Progress == member.Threshold, card.Rule.BenefitKind, card.Rule.DiscountPercent, now, next);
 
+        // The ledger cannot be changed later, so it names the guest's card and not their account.
         void Entry(LoyaltyLedgerKind kind, int delta, Guid? visitId, string? reason = null) => db.Add(new LoyaltyLedgerEntry(
-            member.BusinessId, member.Id, command.ActorId, null, null, null, kind, delta, reason, now, visitId));
+            member.BusinessId, member.Id, member.Id, null, null, null, kind, delta, reason, now, visitId));
     }
 }
