@@ -6,6 +6,8 @@
 [#115](https://github.com/CoffeePeek/coffeepeek-tracker/issues/115). Правила утверждены в
 [#109](https://github.com/CoffeePeek/coffeepeek-tracker/issues/109).
 
+Старую модель убираем по плану [loyalty-legacy-removal.md](loyalty-legacy-removal.md).
+
 Кофейня показывает QR, гость сканирует его и подтверждает напиток. Вступать в программу не
 нужно: карта появляется с первым напитком. Чекин публикуется отдельно и на штамп не влияет.
 
