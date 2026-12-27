@@ -21,6 +21,14 @@ public sealed class InternalPublicAddressesController(IProfileAddressService add
     public async Task<IActionResult> GetProfiles([FromQuery] Guid[] ids, CancellationToken ct) => Trusted()
         ? Ok(await addresses.GetProfilesByIdsAsync(ids, ct)) : Unauthorized();
 
+    [HttpGet("by-username")]
+    public async Task<IActionResult> FindByUsername([FromQuery] string username, CancellationToken ct)
+    {
+        if (!Trusted()) return Unauthorized();
+        var result = await addresses.FindByUsernameAsync(username, ct);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     [HttpGet("by-slug/{slug}")]
     public async Task<IActionResult> Resolve(string slug, CancellationToken ct)
     {

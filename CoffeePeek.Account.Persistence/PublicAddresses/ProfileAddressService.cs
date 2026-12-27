@@ -60,6 +60,7 @@ public sealed class ProfileAddressService(AccountDbContext db, IOptions<MediaPub
             {
                 u.Id,
                 u.PublicAuthorId,
+                u.Username,
                 u.PublicSlug,
                 u.SlugRevision,
                 StorageKey = u.PhotoMetadata != null ? u.PhotoMetadata.StorageKey : null
@@ -69,8 +70,23 @@ public sealed class ProfileAddressService(AccountDbContext db, IOptions<MediaPub
         return profiles.OrderBy(p => Array.IndexOf(distinct, p.Id))
             .Select(p => new PublicProfileSummaryDto(
                 new PublicAddressMetadata(p.Id, p.PublicSlug!, CanonicalPrefix + p.PublicSlug, p.SlugRevision, false),
-                MediaStorageUrlBuilder.BuildPublicUrl(options.PublicEndpoint, options.AvatarBucketName, p.StorageKey)) { AuthorId = p.PublicAuthorId })
+                MediaStorageUrlBuilder.BuildPublicUrl(options.PublicEndpoint, options.AvatarBucketName, p.StorageKey)) { AuthorId = p.PublicAuthorId, UserName = p.Username.Value })
             .ToArray();
+    }
+
+    public async Task<PublicProfileSummaryDto?> FindByUsernameAsync(string username, CancellationToken ct)
+    {
+        RequireEnabled();
+        Username name;
+        try { name = Username.Create(username); }
+        catch (DomainException) { return null; } // Nobody can have such a name.
+        // Usernames are case-sensitive, slugs are not: the slug still finds "Anna" when "anna" was typed.
+        var slug = name.Value.ToLowerInvariant();
+        var found = await db.Users.AsNoTracking().Where(u => (u.Username == name || u.PublicSlug == slug) &&
+                !u.IsSoftDelete && !u.IsBlocked)
+            .Select(u => new { u.Id, u.Username }).ToArrayAsync(ct);
+        var match = found.FirstOrDefault(u => u.Username == name) ?? found.FirstOrDefault();
+        return match is null ? null : (await GetProfilesByIdsAsync([match.Id], ct)).SingleOrDefault();
     }
 
     public async Task<PublicAddressBackfillResult> BackfillAsync(Guid? afterId, int limit, bool dryRun, CancellationToken ct)

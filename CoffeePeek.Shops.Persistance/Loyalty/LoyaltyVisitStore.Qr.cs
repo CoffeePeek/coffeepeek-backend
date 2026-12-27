@@ -1,10 +1,15 @@
 using CoffeePeek.Shops.Application.Features.Loyalty;
+using CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate;
+using CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoffeePeek.Shops.Persistance.Loyalty;
 
 public sealed partial class LoyaltyVisitStore
 {
+    private const int MaxShownVisits = 5;
+    private static readonly TimeSpan ShownVisitsWindow = TimeSpan.FromMinutes(5);
+
     public async Task<LoyaltyShopQrDto> PhoneQrAsync(GetLoyaltyPhoneQrQuery query, CancellationToken ct)
     {
         Actor(query.ActorId);
@@ -16,6 +21,29 @@ public sealed partial class LoyaltyVisitStore
         var now = Now;
         var expires = now.Add(PhoneQrLifetime);
         return Qr(shop, codes.Issue(LoyaltyCodePurpose.PhoneQr, expires, shop.ShopId, query.ActorId), now, now.Add(PhoneQrRefresh), expires);
+    }
+
+    public async Task<LoyaltyShownVisitDto[]> ShownVisitsAsync(GetLoyaltyShownVisitsQuery query, CancellationToken ct)
+    {
+        Actor(query.ActorId);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var point = await PointAsync(query.ShopId, ct);
+        await work.RequirePointAsync(query.ActorId, point.BusinessId, point.Id, ct);
+        var since = Now - ShownVisitsWindow;
+        var visits = await VisitsAt(point).Where(x => x.ShownByUserId == query.ActorId && x.CreatedAtUtc > since)
+            .OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id).Take(MaxShownVisits)
+            .Join(db.Set<LoyaltyRuleVersion>(), x => new { x.BusinessId, Id = x.RuleVersionId }, r => new { r.BusinessId, r.Id }, (x, rule) => new
+            {
+                Visit = x, rule.BenefitKind, rule.DiscountPercent, rule.Threshold,
+                Drink = db.Set<CoffeeDrinkDefinition>().Where(d => d.Id == x.DrinkId)
+                    .Select(d => new LoyaltyVisitDrinkDto(d.Id, d.Slug, d.NameRu, d.NameEn)).FirstOrDefault(),
+                Stamps = db.Set<LoyaltyLedgerEntry>().Where(e => e.BusinessId == x.BusinessId && e.MembershipId == x.MembershipId &&
+                    e.CreatedAtUtc <= x.CreatedAtUtc).Sum(e => e.StampDelta)
+            }).ToArrayAsync(ct);
+        await tx.CommitAsync(ct);
+        return [.. visits.OrderByDescending(x => x.Visit.CreatedAtUtc).Select(x => new LoyaltyShownVisitDto(x.Visit.Id, x.Visit.Result,
+            x.Drink ?? new(x.Visit.DrinkId, "", "", ""), x.Stamps, x.BenefitKind == LoyaltyBenefitKind.PermanentDiscount ? 0 : x.Threshold,
+            x.BenefitKind, x.DiscountPercent, x.Visit.CreatedAtUtc))];
     }
 
     /// <summary>Works without a program too: the link then simply opens an ordinary check-in.</summary>

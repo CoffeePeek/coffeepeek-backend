@@ -14,13 +14,20 @@ namespace CoffeePeek.ShopsService.Controllers;
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 [ProducesResponseType<ErrorResponse>(StatusCodes.Status429TooManyRequests)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class LoyaltyVisitsController(IMessageBus bus, IUserContext user, LoyaltyPresentationLimits limits) : ControllerBase
+public sealed class LoyaltyVisitsController(IMessageBus bus, IUserContext user, LoyaltyPresentationLimits limits)
+    : LoyaltyLimitedController(bus, user, limits)
 {
     /// <summary>The one-minute QR for the phone of this café's owner or barista.</summary>
     [HttpGet("work/shops/{shopId:guid}/qr")]
     [ProducesResponseType<Response<LoyaltyShopQrDto>>(StatusCodes.Status200OK)]
     public Task<IActionResult> PhoneQr(Guid shopId, CancellationToken ct) =>
         Send<LoyaltyShopQrDto>(actor => new GetLoyaltyPhoneQrQuery(actor, shopId), true, ct);
+
+    /// <summary>Drinks guests confirmed in the last minutes with the QR this person showed, newest first.</summary>
+    [HttpGet("work/shops/{shopId:guid}/shown-visits")]
+    [ProducesResponseType<Response<LoyaltyShownVisitDto[]>>(StatusCodes.Status200OK)]
+    public Task<IActionResult> ShownVisits(Guid shopId, CancellationToken ct) =>
+        Send<LoyaltyShownVisitDto[]>(actor => new GetLoyaltyShownVisitsQuery(actor, shopId), false, ct);
 
     /// <summary>The permanent QR for printing, only for the café's owner.</summary>
     [HttpGet("owner/shops/{shopId:guid}/printed-qr")]
@@ -59,16 +66,4 @@ public sealed class LoyaltyVisitsController(IMessageBus bus, IUserContext user, 
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     public Task<IActionResult> CancelStamp(Guid shopId, Guid visitId, CancelLoyaltyStampRequest r, CancellationToken ct) =>
         Send<LoyaltyJournalItem>(actor => new CancelLoyaltyStampCommand(actor, shopId, visitId, r.Reason), false, ct);
-
-    private async Task<IActionResult> Send<T>(Func<Guid, object> create, bool issue, CancellationToken ct)
-    {
-        var actor = user.GetUserIdOrThrow();
-        if (limits.RetryAfter(actor, issue) is > 0 and var seconds)
-        {
-            Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            return StatusCode(429, new ErrorResponse("Try again later.", "RATE_LIMITED"));
-        }
-        var result = await bus.InvokeAsync<Response<T>>(create(actor), ct);
-        return result.IsSuccess ? Ok(result) : StatusCode(result.StatusCode ?? 400, result);
-    }
 }

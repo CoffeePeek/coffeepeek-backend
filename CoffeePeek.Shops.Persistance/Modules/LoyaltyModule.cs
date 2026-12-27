@@ -20,6 +20,7 @@ public static class LoyaltyModule
         services.AddScoped<ILoyaltyProgramReader>(sp => sp.GetRequiredService<LoyaltyProgramStore>());
         services.AddScoped<LoyaltyPresentationStore>();
         services.AddScoped<ILoyaltyVisitStore, LoyaltyVisitStore>();
+        services.AddScoped<ILoyaltyBaristaStore, LoyaltyBaristaStore>();
         services.TryAddSingleton(new LoyaltyOrderLimits());
         services.AddScoped<ILoyaltyOrderStore, LoyaltyOrderStore>();
         services.AddScoped<ILoyaltyPresentationStore>(sp => sp.GetRequiredService<LoyaltyPresentationStore>());

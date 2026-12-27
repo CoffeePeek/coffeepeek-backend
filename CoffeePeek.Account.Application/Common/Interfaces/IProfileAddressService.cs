@@ -29,6 +29,12 @@ public interface IProfileAddressService
     Task<PublicProfileSummaryDto[]> GetProfilesByIdsAsync(Guid[] ids, CancellationToken ct);
 
     /// <summary>
+    /// Finds a visible user by the exact username, otherwise by the slug spelled the same way (case-insensitive).
+    /// Returns null when nobody matches or the owner is soft-deleted or blocked.
+    /// </summary>
+    Task<PublicProfileSummaryDto?> FindByUsernameAsync(string username, CancellationToken ct);
+
+    /// <summary>
     /// Allocates missing canonical addresses for non-deleted users (blocked users included, allocated but hidden),
     /// paged by user id after <paramref name="afterId"/>. A dry run writes nothing; a replay never renames and reports
     /// <c>AlreadyInitialized</c> (D-10). Throws <c>ValidationException</c> (400) unless the limit is 1–100.
