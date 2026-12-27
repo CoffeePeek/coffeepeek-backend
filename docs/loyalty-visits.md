@@ -18,7 +18,7 @@
 | GET `/work/shops/{shopId}/qr` | владелец, бариста этой точки | QR для телефона: обновлять в `refreshAtUtc`, действует до `expiresAtUtc` |
 | GET `/work/shops/{shopId}/shown-visits` | владелец, бариста этой точки | до пяти напитков за последние 5 минут по QR с этого телефона, без данных о госте |
 | GET `/owner/shops/{shopId}/printed-qr` | владелец | постоянный QR для печати, работает и без программы |
-| POST `/visits/scan` `{shopId, code}` | гость | прогресс, подходящие напитки, выгода. Штамп не ставит |
+| POST `/visits/scan` `{shopSlug, code}` | гость | `shopId`, прогресс, подходящие напитки, выгода. Штамп не ставит |
 | POST `/visits` `{requestId, shopId, drinkId, visitToken}` | гость | один штамп или положенная выгода |
 | GET `/owner/shops/{shopId}/visits?guestId=&cursor=&limit=` | владелец | журнал, новые записи сверху |
 | GET `/owner/shops/{shopId}/visits/summary?from=&to=` | владелец | итоги за период до 366 дней и отмеченные гости |
@@ -30,7 +30,7 @@
 | POST `/work/invitations/{id}/accept`, `/decline` | приглашённый | принять или отклонить |
 
 В QR обычная ссылка: `https://coffeepeek.by/coffee-shops/{slug}?checkin=1&qr={code}`. Приложение
-передаёт `qr` в поле `code`. Без `code` ответ описывает программу, чтобы предложить скан; 404
+передаёт адрес кофейни в `shopSlug`, а `qr` в поле `code`; `shopId` для подтверждения берёт из ответа. Без `code` ответ описывает программу, чтобы предложить скан; 404
 значит, что у кофейни нет программы и о лояльности ничего показывать не нужно.
 
 `status` в ответе на скан: `Ready` (есть `visitToken`), `ScanRequired`, `CodeExpired`,

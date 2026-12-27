@@ -12,11 +12,13 @@ public sealed partial class LoyaltyVisitStore
     {
         Actor(query.ActorId);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        var point = await PointAsync(query.ShopId, ct);
+        // The app knows a café only by its public address.
+        var shopId = await directory.ResolveSlugAsync(query.ShopSlug, ct) ?? throw Missing();
+        var point = await PointAsync(shopId, ct);
         var business = await db.Set<LoyaltyBusiness>().AsNoTracking().SingleAsync(x => x.Id == point.BusinessId, ct);
         var cafe = await CafeAsync(business, point, false, ct);
         var source = query.Code is null ? null : await SourceAsync(query.Code, cafe, LoyaltyCodePurpose.PrintedQr,
-            LoyaltyCodePurpose.PhoneQr, [query.ShopId], ct) ?? throw new ValidationException("This is not a QR of this café.", "INVALID_QR");
+            LoyaltyCodePurpose.PhoneQr, [shopId], ct) ?? throw new ValidationException("This is not a QR of this café.", "INVALID_QR");
         var card = await CardAsync(cafe, query.ActorId, ct);
         var limit = await LimitAsync(cafe, card, ct);
         var drinks = await DrinksAsync(card.DrinkIds, ct);
@@ -32,7 +34,7 @@ public sealed partial class LoyaltyVisitStore
         DateTime? expires = status == LoyaltyVisitStatus.Ready ? now.Add(VisitLifetime) : null;
         return new(point.ShopId, cafe.Shop.Name, cafe.Program.Name, status, card.Stamps, card.StampsNeeded, card.Next,
             card.Rule.BenefitKind, card.Rule.DiscountPercent, drinks, suggested,
-            expires is null ? null : VisitToken(query, source!, expires.Value), expires, limit?.EndsAtUtc, now);
+            expires is null ? null : VisitToken(query.ActorId, shopId, source!, expires.Value), expires, limit?.EndsAtUtc, now);
     }
 
     private static LoyaltyVisitStatus Status(Cafe cafe, Source? source, DateTime? limit) =>
@@ -44,9 +46,9 @@ public sealed partial class LoyaltyVisitStore
         : LoyaltyVisitStatus.Ready;
 
     // Bound to the guest and the café: a forwarded token is useless to anyone else.
-    private string VisitToken(ScanLoyaltyQrQuery query, Source source, DateTime expires) => source.ShownBy is { } user
-        ? codes.Issue(LoyaltyCodePurpose.PhoneVisit, expires, query.ActorId, query.ShopId, user)
-        : codes.Issue(LoyaltyCodePurpose.PrintedVisit, expires, query.ActorId, query.ShopId);
+    private string VisitToken(Guid actor, Guid shop, Source source, DateTime expires) => source.ShownBy is { } user
+        ? codes.Issue(LoyaltyCodePurpose.PhoneVisit, expires, actor, shop, user)
+        : codes.Issue(LoyaltyCodePurpose.PrintedVisit, expires, actor, shop);
 
     private async Task<Guid?> SuggestedDrinkAsync(Card card, LoyaltyVisitDrinkDto[] drinks, CancellationToken ct)
     {

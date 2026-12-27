@@ -39,7 +39,7 @@ public sealed class LoyaltyVisitsController(IMessageBus bus, IUserContext user, 
     [HttpPost("visits/scan")]
     [ProducesResponseType<Response<LoyaltyVisitPreviewDto>>(StatusCodes.Status200OK)]
     public Task<IActionResult> Scan(ScanLoyaltyQrRequest r, CancellationToken ct) =>
-        Send<LoyaltyVisitPreviewDto>(actor => new ScanLoyaltyQrQuery(actor, r.ShopId, r.Code), false, ct);
+        Send<LoyaltyVisitPreviewDto>(actor => new ScanLoyaltyQrQuery(actor, r.ShopSlug, r.Code), false, ct);
 
     /// <summary>Confirm the drink: adds one stamp or applies the benefit that is due.</summary>
     [HttpPost("visits")]

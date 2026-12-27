@@ -18,7 +18,7 @@ public sealed partial class LoyaltyProgramsHttpTests
         {
             ($"work/shops/{shopId}/qr?actorId={actorId}", null),
             ($"owner/shops/{shopId}/printed-qr?actorId={actorId}", null),
-            ("visits/scan", new { shopId, actorId }),
+            ("visits/scan", new { shopSlug = "marks", actorId }),
             ("visits", new { requestId, shopId, drinkId, visitToken = "synthetic", actorId })
         })
         {
@@ -32,7 +32,7 @@ public sealed partial class LoyaltyProgramsHttpTests
         }
         Verify<LoyaltyShopQrDto>(new GetLoyaltyPhoneQrQuery(f.Actor, shopId));
         Verify<LoyaltyShopQrDto>(new GetLoyaltyPrintedQrQuery(f.Actor, shopId));
-        Verify<LoyaltyVisitPreviewDto>(new ScanLoyaltyQrQuery(f.Actor, shopId, null));
+        Verify<LoyaltyVisitPreviewDto>(new ScanLoyaltyQrQuery(f.Actor, "marks", null));
         Verify<LoyaltyVisitDto>(new ConfirmLoyaltyVisitCommand(f.Actor, requestId, shopId, drinkId, "synthetic"));
 
         void Verify<T>(object command) => f.Bus.Verify(x => x.InvokeAsync<Response<T>>(
