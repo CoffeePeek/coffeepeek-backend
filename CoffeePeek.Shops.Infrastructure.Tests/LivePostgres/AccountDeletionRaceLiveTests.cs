@@ -19,7 +19,6 @@ namespace CoffeePeek.Shops.Infrastructure.Tests.LivePostgres;
 [Trait("Category", LivePostgresServer.Category)]
 public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDatabase>
 {
-    private static readonly TimeSpan BlockedFor = TimeSpan.FromMilliseconds(500);
     private readonly ShopsLiveDatabase fixture;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -45,7 +44,7 @@ public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDataba
         await using var cleaner = fixture.Context(false);
         await using var cleaning = await cleaner.Database.BeginTransactionAsync(Ct);
         var cleanup = CleanAsync(cleaner, area, owner);
-        await AssertBlockedAsync(cleanup);
+        await WaitUntilBlockedAsync(area, owner);
         await writing.CommitAsync(Ct);
         await cleanup;
         await cleaning.CommitAsync(Ct);
@@ -69,7 +68,7 @@ public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDataba
         await using var writer = fixture.Context(false);
         await using var writing = await writer.Database.BeginTransactionAsync(Ct);
         var write = WriteAsync(writer, area, owner, slug);
-        await AssertBlockedAsync(write);
+        await WaitUntilBlockedAsync(area, owner);
         await cleaning.CommitAsync(Ct);
 
         var rejected = await Assert.ThrowsAsync<ConflictException>(() => write);
@@ -78,8 +77,13 @@ public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDataba
         Assert.Equal(0, await CountAsync(area, owner));
     }
 
-    private static async Task AssertBlockedAsync(Task task) =>
-        Assert.NotSame(task, await Task.WhenAny(task, Task.Delay(BlockedFor, Ct)));
+    private async Task WaitUntilBlockedAsync(string area, Guid owner)
+    {
+        var lockName = area is "bag" or "visibility" ? "shelf:" + owner : "saved-collections:" + owner.ToString("N");
+        await using var db = fixture.Context(false);
+        var key = await db.Database.SqlQuery<long>($"""SELECT hashtextextended({lockName}, 0) AS "Value" """).SingleAsync(Ct);
+        await LivePostgresServer.WaitForAdvisoryWaitersAsync(fixture.ConnectionString, key, 1, Ct);
+    }
 
     private async Task<string> SeedDrinkAsync()
     {
