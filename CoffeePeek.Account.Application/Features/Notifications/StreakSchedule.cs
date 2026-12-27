@@ -24,7 +24,9 @@ public static class StreakSchedule
             return new(StreakStage.Cancel, now.AddSeconds(5), day, StreakStage.None, null);
         var local = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         var (stage, next) = StageAt(local, date, zone);
-        var alreadySent = device.LastDay == day && device.LastStage != StreakStage.Cancel && device.LastStage >= stage;
+        // Today was already closed by a check-in that has since been deleted: plan the next stage, but do not notify right after the deletion.
+        var reopened = device.LastDay == day && device.LastStage == StreakStage.Cancel;
+        var alreadySent = reopened || device.LastDay == day && device.LastStage >= stage;
         return new(alreadySent ? StreakStage.None : stage, next, day, stage, device.StartedActivityDay == day ? day : null);
     }
 

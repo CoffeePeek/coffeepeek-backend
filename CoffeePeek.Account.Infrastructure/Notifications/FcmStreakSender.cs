@@ -19,14 +19,25 @@ public sealed class FcmStreakSender(HttpClient http, GoogleCredential credential
         var status = await SendPayloadAsync(StreakPushPayload.Build(device, stage, streak, now), ct);
         if (status is >= HttpStatusCode.OK and < HttpStatusCode.MultipleChoices)
         {
-            if (action == "end") await SendPayloadAsync(StreakPushPayload.Build(device, stage, streak, now, forceAlert: true), ct);
-            return new(true, action == "start");
+            return action == "end" ? await ClearNotificationAsync(StreakPushPayload.Build(device, stage, streak, now, forceAlert: true), ct)
+                : new(true, action == "start");
         }
         if (action is not null && status is HttpStatusCode.BadRequest or HttpStatusCode.NotFound)
             status = await SendPayloadAsync(StreakPushPayload.Build(device, stage, streak, now, forceAlert: true), ct);
-        return new(status is >= HttpStatusCode.OK and < HttpStatusCode.MultipleChoices, Retry:
-            status is HttpStatusCode.TooManyRequests or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || (int)status >= 500);
+        return new(status is >= HttpStatusCode.OK and < HttpStatusCode.MultipleChoices, Retry: IsTemporary(status));
     }
+
+    // The activity has ended by now, so a failure here must not send "end" again.
+    private async Task<StreakSendResult> ClearNotificationAsync(object payload, CancellationToken ct)
+    {
+        bool retry;
+        try { retry = IsTemporary(await SendPayloadAsync(payload, ct)); }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !ct.IsCancellationRequested) { retry = true; }
+        return new(!retry, Retry: retry, EndedActivity: true);
+    }
+
+    private static bool IsTemporary(HttpStatusCode status) =>
+        status is HttpStatusCode.TooManyRequests or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || (int)status >= 500;
 
     private async Task<HttpStatusCode> SendPayloadAsync(object payload, CancellationToken ct)
     {

@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SkiaSharp;
 
@@ -215,7 +216,7 @@ public sealed class EditorialCollectionCoverTests
         await db.SaveChangesAsync(Ct);
         var lookup = new Mock<IEditorialCoverReferenceLookup>();
         lookup.Setup(l => l.IsReferencedAsync(_collection, photo.Id, Ct)).ReturnsAsync(referenced);
-        var cleanup = new EditorialCoverCleanup(db, _photos.Object, Objects, lookup.Object, TimeProvider.System, _unit.Object);
+        var cleanup = new EditorialCoverCleanup(db, _photos.Object, Objects, lookup.Object, TimeProvider.System, _unit.Object, NullLogger<EditorialCoverCleanup>.Instance);
         _unit.Invocations.Clear();
 
         await cleanup.RunAsync(Ct);

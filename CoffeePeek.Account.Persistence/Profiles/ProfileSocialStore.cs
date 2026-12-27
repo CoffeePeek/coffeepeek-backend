@@ -16,13 +16,17 @@ public sealed class ProfileSocialStore(AccountDbContext db, IOptions<MediaPublic
     private IQueryable<User> VisibleUsers => db.Users.AsNoTracking()
         .Where(u => !u.IsBlocked && !u.IsSoftDelete && u.PublicSlug != null);
 
+    /// <summary>One rule for the follower count and the list, so the number always matches what the viewer can open.</summary>
+    private IQueryable<User> VisibleTo(Guid? viewerId) => viewerId.HasValue ? VisibleUsers.Where(u => !db.UserBlocks.Any(b =>
+        (b.BlockerId == viewerId && b.BlockedId == u.Id) || (b.BlockedId == viewerId && b.BlockerId == u.Id))) : VisibleUsers;
+
     public async Task<ProfileFollowStateDto> GetStateAsync(Guid userId, Guid? viewerId, CancellationToken ct)
     {
         await RequireVisibleAsync(userId, ct);
         if (viewerId.HasValue && await IsRestrictedAsync(viewerId.Value, userId, ct))
             throw new NotFoundException("User not found");
-        var followers = db.UserFollows.AsNoTracking().Where(f => f.FollowedId == userId &&
-            VisibleUsers.Any(u => u.Id == f.FollowerId));
+        var visible = VisibleTo(viewerId);
+        var followers = db.UserFollows.AsNoTracking().Where(f => f.FollowedId == userId && visible.Any(u => u.Id == f.FollowerId));
         var count = await followers.CountAsync(ct);
         var isFollowing = viewerId.HasValue && await followers.AnyAsync(f => f.FollowerId == viewerId.Value, ct);
         return new(count, isFollowing);
@@ -35,8 +39,7 @@ public sealed class ProfileSocialStore(AccountDbContext db, IOptions<MediaPublic
         await RequireVisibleAsync(userId, ct);
         if (viewerId.HasValue && await IsRestrictedAsync(viewerId.Value, userId, ct))
             throw new NotFoundException("User not found");
-        var visible = viewerId.HasValue ? VisibleUsers.Where(u => !db.UserBlocks.Any(b =>
-            (b.BlockerId == viewerId && b.BlockedId == u.Id) || (b.BlockedId == viewerId && b.BlockerId == u.Id))) : VisibleUsers;
+        var visible = VisibleTo(viewerId);
         var links = db.UserFollows.AsNoTracking()
             .Where(f => following ? f.FollowerId == userId : f.FollowedId == userId);
         var query = links.Join(visible,

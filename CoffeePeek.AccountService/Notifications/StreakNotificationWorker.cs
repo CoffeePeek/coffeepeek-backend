@@ -37,7 +37,12 @@ public sealed class StreakNotificationWorker(IServiceScopeFactory scopes, IOptio
         if (decision.Send != StreakStage.None)
         {
             var result = await scope.ServiceProvider.GetRequiredService<IStreakPushSender>().SendAsync(device, decision.Send, state, ct);
-            if (result.Retry) { await store.RetryAsync(device, TimeSpan.FromMinutes(1), ct); return true; }
+            if (result.Retry)
+            {
+                if (result.EndedActivity) logger.LogWarning("Live Activity ended, but clearing the old streak notification failed; only that part will be retried");
+                await store.RetryAsync(device, TimeSpan.FromMinutes(1), result.EndedActivity, ct);
+                return true;
+            }
             if (result.StartedActivity) decision = decision with { StartedActivityDay = state.LocalDate };
         }
         await store.CompleteAsync(device, decision, ct);

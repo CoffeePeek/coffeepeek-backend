@@ -38,8 +38,11 @@ public sealed class StreakDispatchStore(AccountDbContext db, TimeProvider time) 
             .SetProperty(d => d.StreakActivityToken, d => decision.Send == StreakStage.Cancel ? null : d.StreakActivityToken)
             .SetProperty(d => d.StreakActivityDate, d => decision.Send == StreakStage.Cancel ? null : d.StreakActivityDate), ct);
 
-    public async Task RetryAsync(StreakDueDevice device, TimeSpan delay, CancellationToken ct) =>
-        await Owned(device).ExecuteUpdateAsync(s => s.SetProperty(d => d.StreakNextAtUtc, time.GetUtcNow().UtcDateTime.Add(delay)), ct);
+    /// <summary>Forgetting an ended activity leaves the next attempt with nothing but the notification to clear.</summary>
+    public async Task RetryAsync(StreakDueDevice device, TimeSpan delay, bool activityEnded, CancellationToken ct) =>
+        await Owned(device).ExecuteUpdateAsync(s => s.SetProperty(d => d.StreakNextAtUtc, time.GetUtcNow().UtcDateTime.Add(delay))
+            .SetProperty(d => d.StreakActivityToken, d => activityEnded ? null : d.StreakActivityToken)
+            .SetProperty(d => d.StreakActivityDate, d => activityEnded ? null : d.StreakActivityDate), ct);
 
     private IQueryable<PushDevice> Owned(StreakDueDevice d) => Eligible().Where(x => x.Id == d.Id && x.UserId == d.UserId
         && x.Revision == d.DeviceRevision && x.StreakClaimId == d.ClaimId);

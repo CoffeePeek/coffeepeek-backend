@@ -2,8 +2,6 @@ using CoffeePeek.Account.Application.Common.Options;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Persistence.Configuration;
 using CoffeePeek.Account.Persistence.Repositories;
-using CoffeePeek.Shared.Domain.Interfaces.Infrastructure;
-using Moq;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shared.Persistence.Data;
 using CoffeePeek.Shared.Persistence.Extensions;
@@ -24,8 +22,7 @@ public sealed class UsernameConflictMappingTests
         var other = User.CreateExternal("other@example.com", "GoogleProvider", "other", "Taken");
         db.Users.AddRange(owner, other);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var cache = new Mock<ICacheService>(MockBehavior.Strict);
-        var repository = new CachedUserRepository(new UserRepository(db), cache.Object);
+        var repository = new UserRepository(db);
 
         Assert.False(await repository.IsUsernameTaken("Original", owner.Id, TestContext.Current.CancellationToken));
         Assert.True(await repository.IsUsernameTaken("Taken", owner.Id, TestContext.Current.CancellationToken));
@@ -33,7 +30,6 @@ public sealed class UsernameConflictMappingTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         Assert.False(await repository.IsUsernameTaken("Taken", owner.Id, TestContext.Current.CancellationToken));
         Assert.True(await repository.IsUsernameTaken("Moved", owner.Id, TestContext.Current.CancellationToken));
-        cache.VerifyNoOtherCalls();
     }
 
     [Theory]

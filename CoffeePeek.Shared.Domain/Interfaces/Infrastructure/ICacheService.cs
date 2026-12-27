@@ -13,9 +13,4 @@ public interface ICacheService
     Task<bool> ExistsAsync(CacheKey cacheKey);
     
     Task<int> RemoveByPattern(string pattern, CancellationToken cancellationToken = default);
-
-    Task<IReadOnlyList<string>> GetKeysByPatternAsync(
-        string pattern,
-        int limit,
-        CancellationToken cancellationToken = default);
 }

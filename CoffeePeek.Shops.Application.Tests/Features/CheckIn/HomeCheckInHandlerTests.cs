@@ -290,6 +290,7 @@ public class HomeCheckInHandlerTests
             _repository.Object, _unitOfWork.Object, _bus.Object, ct);
         _bus.Verify(b => b.PublishAsync(It.Is<CoffeePeek.Contract.Events.CheckInPhotosDeletedEvent>(message =>
             message.CheckInId == row.Id && message.UserId == _owner && message.DeletedAtUtc == row.DeletedAtUtc)), Times.Once);
+        _bus.Verify(b => b.PublishAsync(new CoffeePeek.Contract.Events.Shops.UserCheckInRemoved(_owner)), Times.Once);
     }
 
     [Fact]

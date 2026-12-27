@@ -14,13 +14,13 @@ public static class GetAdminCacheKeysHandler
 {
     public static async Task<Response<GetAdminCacheKeysResponse>> Handle(
         GetAdminCacheKeysQuery query,
-        ICacheService cacheService,
+        IAdminCacheService cache,
         CancellationToken ct)
     {
         if (!AdminCachePatternValidator.IsAllowed(query.Pattern))
             return Response<GetAdminCacheKeysResponse>.Error("Pattern is not allowed. Use a scoped prefix like user:* or shop:*.");
 
-        var keys = await cacheService.GetKeysByPatternAsync(query.Pattern, query.Limit, ct);
+        var keys = await cache.GetKeysAsync(query.Pattern, query.Limit, ct);
         return Response<GetAdminCacheKeysResponse>.Success(new GetAdminCacheKeysResponse(keys, keys.Count));
     }
 }
