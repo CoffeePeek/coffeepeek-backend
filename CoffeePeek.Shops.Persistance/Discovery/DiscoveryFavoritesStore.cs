@@ -61,6 +61,7 @@ public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressSer
         // the default-list advisory lock and favorite/collection writes share the same commit.
         await using var ownedTransaction = db.Database.IsNpgsql() && db.Database.CurrentTransaction == null
             ? await db.Database.BeginTransactionAsync(ct) : null;
+        await SavedCollectionDefault.LockAsync(db, userId, ct);
         if (kind != "drink")
         {
             if (favorite)
@@ -73,7 +74,6 @@ public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressSer
             }
             else
             {
-                await SavedCollectionDefault.LockAsync(db, userId, ct);
                 var collections = await db.SavedCollections.Include(c => c.Items)
                     .Where(c => c.OwnerId == userId && c.RevokedAtUtc == null &&
                         c.Items.Any(i => i.Kind == kind && i.EntityId == id)).ToArrayAsync(ct);
@@ -102,4 +102,11 @@ public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressSer
         if (ownedTransaction != null) await ownedTransaction.CommitAsync(ct);
     }
 
+    public async Task DeleteForOwnerAsync(Guid owner, CancellationToken ct)
+    {
+        await SavedCollectionDefault.LockForAccountDeletionAsync(db, owner, ct);
+        var favorites = await db.DiscoveryFavorites.Where(f => f.UserId == owner).ToArrayAsync(ct);
+        db.DiscoveryFavorites.RemoveRange(favorites);
+        await db.SaveChangesAsync(ct);
+    }
 }

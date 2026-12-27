@@ -5,6 +5,7 @@ using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Application.Features.Admin.Users;
 using CoffeePeek.Account.Domain.Entities.RoleAggregate;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
+using CoffeePeek.Contract.Events.Account;
 using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Auth.Options;
 using CoffeePeek.Shared.Domain.Interfaces.Persistance;
@@ -65,32 +66,57 @@ public class AdminUserHandlersTests
         _target.IsBlocked.Should().BeFalse();
     }
 
-    [Fact]
-    public async Task Delete_RevokesAccessTokens()
+    private static readonly DateTimeOffset Now = new(2026, 12, 27, 12, 0, 0, TimeSpan.Zero);
+
+    private static TimeProvider Clock()
     {
-        var response = await AdminDeleteUserHandler.Handle(
+        var clock = new Mock<TimeProvider>();
+        clock.Setup(x => x.GetUtcNow()).Returns(Now);
+        return clock.Object;
+    }
+
+    [Fact]
+    public async Task Delete_RevokesAccessTokensAndPublishesAccountDeletion()
+    {
+        var (response, @event) = await AdminDeleteUserHandler.Handle(
             new AdminDeleteUserCommand(_target.Id, _actorId),
             _userRepoMock.Object, _unitOfWorkMock.Object, _sessionNotifierMock.Object,
-            _revokedUserStoreMock.Object, _jwtOptions, _ct);
+            _revokedUserStoreMock.Object, _jwtOptions, Clock(), _ct);
 
         response.IsSuccess.Should().BeTrue();
         _userRepoMock.Verify(r => r.Delete(_target, _ct), Times.Once);
         _userRepoMock.Verify(r => r.Update(It.IsAny<DomainUser>(), _ct), Times.Never);
         VerifyAccessTokensRevoked();
+        @event.Should().NotBeNull();
+        @event!.DeletionId.Should().NotBeEmpty();
+        @event.Should().BeEquivalentTo(new AccountDeletionRequestedV1(@event.DeletionId, _target.Id, Now.UtcDateTime));
     }
 
     [Fact]
     public async Task Delete_OwnAccount_IsRejected()
     {
-        var response = await AdminDeleteUserHandler.Handle(
+        var (response, @event) = await AdminDeleteUserHandler.Handle(
             new AdminDeleteUserCommand(_target.Id, _target.Id),
             _userRepoMock.Object, _unitOfWorkMock.Object, _sessionNotifierMock.Object,
-            _revokedUserStoreMock.Object, _jwtOptions, _ct);
+            _revokedUserStoreMock.Object, _jwtOptions, Clock(), _ct);
 
         response.IsSuccess.Should().BeFalse();
         response.StatusCode.Should().Be(400);
+        @event.Should().BeNull();
         _target.IsSoftDelete.Should().BeFalse();
         _userRepoMock.Verify(r => r.Delete(It.IsAny<DomainUser>(), _ct), Times.Never);
+    }
+
+    [Fact]
+    public async Task Delete_MissingUser_PublishesNothing()
+    {
+        var (response, @event) = await AdminDeleteUserHandler.Handle(
+            new AdminDeleteUserCommand(Guid.NewGuid(), _actorId),
+            _userRepoMock.Object, _unitOfWorkMock.Object, _sessionNotifierMock.Object,
+            _revokedUserStoreMock.Object, _jwtOptions, Clock(), _ct);
+
+        response.IsSuccess.Should().BeFalse();
+        @event.Should().BeNull();
     }
 
     [Fact]

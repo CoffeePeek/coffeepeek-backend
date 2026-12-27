@@ -38,6 +38,7 @@ public class TableOwnershipTests
                 "EditorialCollectionAudits", "EditorialCollectionOperations"
             ],
             ["Shelf"] = ["ShelfBags", "ShelfProfilePreferences"],
+            ["AccountDeletion"] = ["DeletedAccounts"],
             ["Attribution"] = ["AcquisitionPublishers", "AcquisitionCampaigns", "AcquisitionLinks", "AcquisitionShares", "AttributionObservers", "AttributionClicks", "AttributionTouches", "AttributionInstallations", "AccountAttributions", "AttributionConversionSnapshots", "AttributionOutbox", "AttributionIdempotency", "AttributionAudit"],
             ["AppDistribution"] =
                 ["AndroidReleases", "AppDistributionSettings", "AppDistributionAuditLogs", "AppDownloadRedirectEvents"]

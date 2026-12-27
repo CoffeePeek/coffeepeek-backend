@@ -26,6 +26,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
     internal IPublicAddressOwnerWriter AddressOwners { get; } = addressOwners ?? new PublicAddressOwnerWriter();
     public DbSet<ShopCoffeeShelfChangeReceipt> ShopCoffeeShelfChangeReceipts => Set<ShopCoffeeShelfChangeReceipt>();
     public DbSet<ShopCoffeeShelfItem> ShopCoffeeShelfItems => Set<ShopCoffeeShelfItem>();
+    public DbSet<DeletedAccount> DeletedAccounts => Set<DeletedAccount>();
     public DbSet<BusinessOwnershipClaim> BusinessOwnershipClaims => Set<BusinessOwnershipClaim>();
     public DbSet<BusinessOwnershipChange> BusinessOwnershipChanges => Set<BusinessOwnershipChange>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct> CoffeeProducts => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct>();
@@ -310,6 +311,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
         modelBuilder.ApplyConfiguration(new ReviewReportConfiguration());
         modelBuilder.ApplyConfiguration(new ShelfBagConfiguration());
         modelBuilder.ApplyConfiguration(new ShelfProfilePreferenceConfiguration());
+        modelBuilder.ApplyConfiguration(new DeletedAccountConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeShopTagConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeDrinkDefinitionConfiguration());
         modelBuilder.ApplyConfiguration(new ShopMenuConfiguration());

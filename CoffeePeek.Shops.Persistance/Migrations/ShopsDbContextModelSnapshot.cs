@@ -4832,6 +4832,19 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Entities.DeletedAccount", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("DeletedAccounts", (string)null);
+                });
+
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Entities.RoasterPhoto", b =>
                 {
                     b.Property<Guid>("Id")

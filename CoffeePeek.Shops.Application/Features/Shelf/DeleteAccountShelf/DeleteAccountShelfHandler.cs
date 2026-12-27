@@ -12,7 +12,7 @@ public static class DeleteAccountShelfHandler
     public static async Task Handle(AccountDeletionRequestedV1 message, IShelfBagRepository bags, IMessageBus bus,
         IUnitOfWork unitOfWork, CancellationToken ct)
     {
-        await bags.LockOwnerAsync(message.UserId, ct);
+        await bags.LockForAccountDeletionAsync(message.UserId, ct);
         var now = DateTime.UtcNow;
         foreach (var bag in await bags.GetAllAsync(message.UserId, ct))
         {

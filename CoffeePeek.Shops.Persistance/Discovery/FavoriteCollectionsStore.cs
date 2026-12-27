@@ -18,6 +18,7 @@ public sealed class FavoriteCollectionsStore(ShopsDbContext db, IPublicAddressSe
     public async Task<FavoriteCollectionDto> CreateAsync(Guid owner, CreateFavoriteCollectionRequest request, CancellationToken ct)
     {
         Validate(request);
+        await SavedCollectionDefault.LockAsync(db, owner, ct);
         if (await db.FavoriteCollections.CountAsync(c => c.OwnerId == owner && c.RevokedAtUtc == null, ct) >= 100)
             throw new DiscoveryException("Revoke an existing collection before creating another.", 409, "COLLECTION_LIMIT");
         var favorites = await db.DiscoveryFavorites.AsNoTracking().Where(f => f.UserId == owner).ToArrayAsync(ct);
@@ -77,6 +78,7 @@ public sealed class FavoriteCollectionsStore(ShopsDbContext db, IPublicAddressSe
 
     public async Task DeleteForOwnerAsync(Guid owner, CancellationToken ct)
     {
+        await SavedCollectionDefault.LockForAccountDeletionAsync(db, owner, ct);
         var collections = await db.FavoriteCollections.Include(c => c.Items).Where(c => c.OwnerId == owner).ToArrayAsync(ct);
         db.FavoriteCollections.RemoveRange(collections);
         await db.SaveChangesAsync(ct);

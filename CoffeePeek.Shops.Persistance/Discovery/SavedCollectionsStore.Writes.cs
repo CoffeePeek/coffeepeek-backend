@@ -94,7 +94,7 @@ public sealed partial class SavedCollectionsStore
 
     public async Task DeleteForOwnerAsync(Guid owner, CancellationToken ct)
     {
-        await LockOwnerAsync(owner, ct);
+        await SavedCollectionDefault.LockForAccountDeletionAsync(db, owner, ct);
         var rows = await db.SavedCollections.Include(c => c.Items).Where(c => c.OwnerId == owner).ToArrayAsync(ct);
         var preference = await db.SavedCollectionPreferences.FindAsync([owner], ct);
         if (preference != null) db.SavedCollectionPreferences.Remove(preference);
