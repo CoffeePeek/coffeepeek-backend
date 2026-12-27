@@ -26,8 +26,7 @@ namespace Internal.Generated.WolverineHandlers
             Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Wolverine.Runtime.ScopedMessageContextHolder>(serviceScope.ServiceProvider).Context = context;
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var accountDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Account.Persistence.Configuration.AccountDbContext>(serviceScope.ServiceProvider);
-            var unitOfWorkOfAccountDbContext = new CoffeePeek.Shared.Persistence.Data.UnitOfWork<CoffeePeek.Account.Persistence.Configuration.AccountDbContext>(accountDbContext);
-            var userRepository = new CoffeePeek.Account.Persistence.Repositories.UserRepository(accountDbContext);
+            var userContributionStore = new CoffeePeek.Account.Persistence.Profiles.UserContributionStore(accountDbContext);
             // The actual message body
             var checkinCreatedEvent = (CoffeePeek.Contract.Events.Shops.CheckinCreatedEvent)context.Envelope.Message;
 
@@ -45,7 +44,7 @@ namespace Internal.Generated.WolverineHandlers
             {
                 System.Diagnostics.Activity.Current?.SetTag("message.handler", "CoffeePeek.Account.Infrastructure.Consumers.CheckinCreatedHandler");
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Infrastructure.Consumers.CheckinCreatedHandler");
-                var checkinCreatedHandler = new CoffeePeek.Account.Infrastructure.Consumers.CheckinCreatedHandler(userRepository, unitOfWorkOfAccountDbContext);
+                var checkinCreatedHandler = new CoffeePeek.Account.Infrastructure.Consumers.CheckinCreatedHandler(userContributionStore);
                 
                 // The actual message execution
                 await checkinCreatedHandler.Handle(checkinCreatedEvent, cancellation).ConfigureAwait(false);
