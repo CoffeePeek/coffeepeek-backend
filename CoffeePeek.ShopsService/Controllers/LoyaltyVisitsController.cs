@@ -28,7 +28,7 @@ public sealed class LoyaltyVisitsController(IMessageBus bus, IUserContext user, 
     public Task<IActionResult> PrintedQr(Guid shopId, CancellationToken ct) =>
         Send<LoyaltyShopQrDto>(actor => new GetLoyaltyPrintedQrQuery(actor, shopId), true, ct);
 
-    /// <summary>Read the guest's progress and suitable drinks. Nothing is counted.</summary>
+    /// <summary>Read the guest's progress and suitable drinks. No stamp is added.</summary>
     [HttpPost("visits/scan")]
     [ProducesResponseType<Response<LoyaltyVisitPreviewDto>>(StatusCodes.Status200OK)]
     public Task<IActionResult> Scan(ScanLoyaltyQrRequest r, CancellationToken ct) =>
@@ -40,6 +40,25 @@ public sealed class LoyaltyVisitsController(IMessageBus bus, IUserContext user, 
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     public Task<IActionResult> Confirm(ConfirmLoyaltyVisitRequest r, CancellationToken ct) =>
         Send<LoyaltyVisitDto>(actor => new ConfirmLoyaltyVisitCommand(actor, r.RequestId, r.ShopId, r.DrinkId, r.VisitToken), false, ct);
+
+    /// <summary>What was counted at this café, newest first, only for its owner.</summary>
+    [HttpGet("owner/shops/{shopId:guid}/visits")]
+    [ProducesResponseType<Response<LoyaltyPage<LoyaltyJournalItem>>>(StatusCodes.Status200OK)]
+    public Task<IActionResult> Journal(Guid shopId, [FromQuery] Guid? guestId, [FromQuery] string? cursor, CancellationToken ct, [FromQuery] int limit = 50) =>
+        Send<LoyaltyPage<LoyaltyJournalItem>>(actor => new GetLoyaltyJournalQuery(actor, shopId, guestId, cursor, limit), false, ct);
+
+    /// <summary>Totals for a period and guests worth a closer look.</summary>
+    [HttpGet("owner/shops/{shopId:guid}/visits/summary")]
+    [ProducesResponseType<Response<LoyaltyJournalSummary>>(StatusCodes.Status200OK)]
+    public Task<IActionResult> Summary(Guid shopId, [FromQuery] DateTimeOffset from, [FromQuery] DateTimeOffset to, CancellationToken ct) =>
+        Send<LoyaltyJournalSummary>(actor => new GetLoyaltyJournalSummaryQuery(actor, shopId, from, to), false, ct);
+
+    /// <summary>Take one stamp back. The record stays in the journal; repeating the call changes nothing.</summary>
+    [HttpPost("owner/shops/{shopId:guid}/visits/{visitId:guid}/cancel")]
+    [ProducesResponseType<Response<LoyaltyJournalItem>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    public Task<IActionResult> CancelStamp(Guid shopId, Guid visitId, CancelLoyaltyStampRequest r, CancellationToken ct) =>
+        Send<LoyaltyJournalItem>(actor => new CancelLoyaltyStampCommand(actor, shopId, visitId, r.Reason), false, ct);
 
     private async Task<IActionResult> Send<T>(Func<Guid, object> create, bool issue, CancellationToken ct)
     {

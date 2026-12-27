@@ -16,6 +16,9 @@ public sealed class LoyaltyVisit
     public LoyaltyVisitResult Result { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
 
+    /// <summary>When the guest first scanned a working QR again while this drink still held the limit.</summary>
+    public DateTime? RepeatAttemptAtUtc { get; private set; }
+
     private LoyaltyVisit() { }
 
     public LoyaltyVisit(LoyaltyMembership card, Guid pointId, Guid drinkId, LoyaltyQrKind qr, Guid? shownByUserId,

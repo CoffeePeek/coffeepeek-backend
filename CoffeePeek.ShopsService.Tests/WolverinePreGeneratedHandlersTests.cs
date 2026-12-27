@@ -71,9 +71,11 @@ public class WolverinePreGeneratedHandlersTests
     // host has no local executor for its message and Wolverine falls back to remote request/reply,
     // which times out (5s) at runtime instead of failing at startup. (Regression: GetRoasterByIdQuery
     // shipped without pre-generated code and 500'd in production.) This test closes that gap: every
-    // handler Wolverine discovers must have a matching pre-generated class compiled into the assembly.
+    // handler Wolverine discovers must have a matching pre-generated class compiled into the assembly,
+    // and its type must be listed in GeneratedHandlerRegistry: static mode looks for handlers only there.
+    // (Regression: LoyaltyVisitHandler shipped with generated code but without its registry entry.)
     [Fact]
-    public void EveryDiscoveredHandler_HasPreGeneratedCode()
+    public void EveryDiscoveredHandler_HasRegistryEntryAndPreGeneratedCode()
     {
         // Same assemblies the host scans for handlers (see InfrastructureExtensions.AddApplication).
         Assembly[] handlerAssemblies =
@@ -89,7 +91,7 @@ public class WolverinePreGeneratedHandlersTests
 
         // Message type per discovered handler method (Wolverine convention: first parameter is the
         // message). Restricted to CoffeePeek message types to skip helper methods on *Handler classes.
-        var discoveredMessageNames = handlerAssemblies
+        var discovered = handlerAssemblies
             .SelectMany(a => a.GetTypes())
             // Static classes are abstract+sealed in IL; excluding all abstract types skipped every
             // static handler and let GetAppVersionQuery ship without pre-generated code.
@@ -98,25 +100,28 @@ public class WolverinePreGeneratedHandlersTests
                             || t.Name.EndsWith("Consumer", StringComparison.Ordinal)))
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(m => handlerMethodNames.Contains(m.Name))
-            .Select(m => m.GetParameters().FirstOrDefault()?.ParameterType)
-            .Where(pt => pt?.Namespace?.StartsWith("CoffeePeek", StringComparison.Ordinal) == true)
-            .Select(pt => pt!.Name)
-            .ToHashSet(StringComparer.Ordinal);
+            .Select(m => (Handler: m.DeclaringType!, Message: m.GetParameters().FirstOrDefault()?.ParameterType))
+            .Where(x => x.Message?.Namespace?.StartsWith("CoffeePeek", StringComparison.Ordinal) == true)
+            .ToArray();
+        var serviceTypes = typeof(InfrastructureExtensions).Assembly.GetTypes();
+        var registry = Assert.Single(serviceTypes, t => !t.IsAbstract && typeof(HandlerRegistry).IsAssignableFrom(t));
+        var registered = ((HandlerRegistry)Activator.CreateInstance(registry)!).HandlerTypes().ToHashSet();
 
         // Wolverine names each pre-generated class "{MessageTypeName}Handler{hash}" in this namespace.
-        var generatedNames = typeof(InfrastructureExtensions).Assembly
-            .GetTypes()
+        var generatedNames = serviceTypes
             .Where(t => t.Namespace == "Internal.Generated.WolverineHandlers")
             .Select(t => t.Name)
             .ToArray();
 
-        var missing = discoveredMessageNames
-            .Where(msg => !generatedNames.Any(g => g.StartsWith(msg + "Handler", StringComparison.Ordinal)))
+        var missing = discovered
+            .Where(x => !registered.Contains(x.Handler)
+                || !generatedNames.Any(g => g.StartsWith(x.Message!.Name + "Handler", StringComparison.Ordinal)))
+            .Select(x => x.Message!.Name).Distinct()
             .OrderBy(x => x, StringComparer.Ordinal)
             .ToArray();
 
         Assert.True(missing.Length == 0,
-            "Internal/Generated/WolverineHandlers/ is out of sync — missing pre-generated code for: "
+            "Internal/Generated/WolverineHandlers/ is out of sync — missing registry entry or pre-generated code for: "
             + string.Join(", ", missing)
             + ". Run 'dotnet run -- codegen write' in CoffeePeek.ShopsService and commit the output.");
     }

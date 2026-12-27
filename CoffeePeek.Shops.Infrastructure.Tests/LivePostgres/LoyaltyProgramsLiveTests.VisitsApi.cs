@@ -38,6 +38,18 @@ public sealed partial class LoyaltyProgramsLiveTests
         using var again = await visitor.PostAsJsonAsync($"{Api}/visits", body with { requestId = Guid.NewGuid() }, Ct);
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
         Assert.Contains("STAMP_LIMIT", await again.Content.ReadAsStringAsync(Ct));
+
+        var journal = $"{Api}/owner/shops/{shopId}/visits";
+        var entry = Assert.Single((await LoyaltyFixtureHost.DataAsync(owner, journal, null, Ct)).GetProperty("items").EnumerateArray());
+        Assert.Equal(("Phone", true), (entry.GetProperty("qr").GetString(), entry.GetProperty("canCancel").GetBoolean()));
+        using var deniedJournal = await visitor.GetAsync(journal, Ct);
+        Assert.Equal(HttpStatusCode.NotFound, deniedJournal.StatusCode);
+        var cancelled = await LoyaltyFixtureHost.DataAsync(owner, $"{journal}/{entry.GetProperty("visitId").GetGuid()}/cancel", new { reason = "Ошибка" }, Ct);
+        Assert.Equal("Ошибка", cancelled.GetProperty("cancellation").GetProperty("reason").GetString());
+        var period = $"from={clock.Now.AddDays(-1):yyyy-MM-ddTHH:mm:ssZ}&to={clock.Now.AddDays(1):yyyy-MM-ddTHH:mm:ssZ}";
+        var summary = await LoyaltyFixtureHost.DataAsync(owner, $"{journal}/summary?{period}", null, Ct);
+        Assert.Equal((0, 1), (summary.GetProperty("stamps").GetInt32(), summary.GetProperty("cancelledStamps").GetInt32()));
+
         await using var db = fixture.Context(false);
         Assert.Single(await db.Set<LoyaltyVisit>().Where(x => x.BusinessId == s.Business.BusinessId).ToArrayAsync(Ct));
     }

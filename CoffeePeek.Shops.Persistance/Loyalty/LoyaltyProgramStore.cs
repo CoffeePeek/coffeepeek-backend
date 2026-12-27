@@ -40,7 +40,7 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
     internal async Task<LoyaltyBusiness> BusinessAsync(Guid id, CancellationToken ct) =>
         await db.Set<LoyaltyBusiness>().FromSqlInterpolated($"SELECT * FROM \"LoyaltyBusinesses\" WHERE \"Id\" = {id} FOR UPDATE")
             .AsNoTracking().SingleOrDefaultAsync(ct) ?? throw Missing();
-    private async Task<LoyaltyBusiness> OwnerAsync(Guid actor, Guid id, CancellationToken ct)
+    internal async Task<LoyaltyBusiness> OwnerAsync(Guid actor, Guid id, CancellationToken ct)
     {
         var business = await BusinessAsync(id, ct);
         if (actor == Guid.Empty || business.OwnerUserId != actor) throw Missing();

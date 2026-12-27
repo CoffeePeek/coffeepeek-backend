@@ -4067,6 +4067,9 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<int>("Qr")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("RepeatAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Result")
                         .HasColumnType("integer");
 
@@ -4078,11 +4081,11 @@ namespace CoffeePeek.Shops.Persistance.Migrations
 
                     b.HasKey("BusinessId", "Id");
 
-                    b.HasIndex("BusinessId", "PointId");
-
                     b.HasIndex("BusinessId", "RuleVersionId");
 
                     b.HasIndex("BusinessId", "MembershipId", "PointId", "CreatedAtUtc");
+
+                    b.HasIndex("BusinessId", "PointId", "CreatedAtUtc", "Id");
 
                     b.ToTable("LoyaltyVisits", null, t =>
                         {

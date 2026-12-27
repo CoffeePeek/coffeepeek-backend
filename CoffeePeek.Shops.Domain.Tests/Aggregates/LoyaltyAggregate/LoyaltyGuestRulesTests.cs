@@ -34,6 +34,7 @@ public sealed class LoyaltyGuestRulesTests
     [InlineData(LoyaltyBenefitKind.FreeDrink, null, 0, null)]
     [InlineData(LoyaltyBenefitKind.FreeDrink, null, 169, null)]
     [InlineData(LoyaltyBenefitKind.FreeDrink, null, 3, 0)]
+    [InlineData(LoyaltyBenefitKind.FreeDrink, null, 3, 3651)]
     public void ContradictoryTermsAreRejected(LoyaltyBenefitKind kind, int? percent, int hours, int? days) =>
         Assert.Throws<DomainException>(() => new LoyaltyGuestTerms(kind, percent, hours, true, days));
 
@@ -53,6 +54,17 @@ public sealed class LoyaltyGuestRulesTests
         card.TakeBenefit();
         Assert.Equal(0, card.Progress);
         Assert.Equal(3, card.Revision);
+    }
+
+    [Fact]
+    public void CancelledStampLeavesTheRestOfTheRound()
+    {
+        var card = Card(Rule(2));
+        Assert.Throws<DomainException>(card.RemoveStamp);
+        card.AddStamp();
+        card.AddStamp();
+        card.RemoveStamp();
+        Assert.Equal((1, 3L), (card.Progress, card.Revision));
     }
 
     [Fact]

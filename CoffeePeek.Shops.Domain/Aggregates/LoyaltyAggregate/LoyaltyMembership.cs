@@ -43,6 +43,14 @@ public sealed class LoyaltyMembership
         Revision++;
     }
 
+    /// <summary>The owner cancelled a stamp of the current round.</summary>
+    public void RemoveStamp()
+    {
+        if (Progress == 0) throw new DomainException("The card has no stamps.");
+        Progress--;
+        Revision++;
+    }
+
     public void TakeBenefit()
     {
         if (Progress != Threshold) throw new DomainException("The card is not full yet.");
