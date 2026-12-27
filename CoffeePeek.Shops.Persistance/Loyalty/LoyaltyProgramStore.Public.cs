@@ -55,15 +55,15 @@ public sealed partial class LoyaltyProgramStore
     }
     public async Task<LoyaltyOwnerProgramDto> GetOwnerProgramAsync(GetOwnerLoyaltyProgramQuery query, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await OwnerAsync(query.ActorId, query.BusinessId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        await OwnerAsync(query.ActorId, query.BusinessId, ct, LoyaltyBusinessLock.None);
         var result = await OwnerProgramDto(await ProgramAsync(query.BusinessId, query.ProgramId, ct), ct);
         await tx.CommitAsync(ct); return result;
     }
     public async Task<LoyaltyCampaignDto> GetOwnerCampaignAsync(GetOwnerLoyaltyCampaignQuery query, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await OwnerAsync(query.ActorId, query.BusinessId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        await OwnerAsync(query.ActorId, query.BusinessId, ct, LoyaltyBusinessLock.None);
         var result = await CampaignDto(await CampaignAsync(query.BusinessId, query.CampaignId, ct), ct);
         await tx.CommitAsync(ct); return result;
     }

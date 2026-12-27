@@ -28,7 +28,7 @@ public sealed partial class LoyaltyVisitStore
         var status = Status(cafe, source, limit?.EndsAtUtc);
         var now = Now;
         // The only thing a scan stores: a guest with a working QR who came back before the limit ended.
-        if (status == LoyaltyVisitStatus.LimitActive && source is { Expired: false })
+        if (status == LoyaltyVisitStatus.LimitActive && source is { Expired: false } && Accepts(cafe, source))
             await db.Set<LoyaltyVisit>().Where(x => x.BusinessId == business.Id && x.Id == limit!.VisitId && x.RepeatAttemptAtUtc == null)
                 .ExecuteUpdateAsync(x => x.SetProperty(v => v.RepeatAttemptAtUtc, now), ct);
         DateTime? expires = status == LoyaltyVisitStatus.Ready ? now.Add(VisitLifetime) : null;
@@ -42,8 +42,10 @@ public sealed partial class LoyaltyVisitStore
         : limit is not null ? LoyaltyVisitStatus.LimitActive
         : source is null ? LoyaltyVisitStatus.ScanRequired
         : source.Expired ? LoyaltyVisitStatus.CodeExpired
-        : source.Qr == LoyaltyQrKind.Printed && !cafe.Current.PrintedQrStamps ? LoyaltyVisitStatus.PrintedQrOff
+        : !Accepts(cafe, source) ? LoyaltyVisitStatus.PrintedQrOff
         : LoyaltyVisitStatus.Ready;
+
+    private static bool Accepts(Cafe cafe, Source source) => source.Qr != LoyaltyQrKind.Printed || cafe.Current.PrintedQrStamps;
 
     // Bound to the guest and the café: a forwarded token is useless to anyone else.
     private string VisitToken(Guid actor, Guid shop, Source source, DateTime expires) => source.ShownBy is { } user

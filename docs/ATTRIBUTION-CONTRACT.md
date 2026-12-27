@@ -172,7 +172,7 @@ type Page<T> = {
 | 429 | `RATE_LIMITED`; `Retry-After` обязателен |
 | 503 | `DEPENDENCY_UNAVAILABLE`; не маскируется как неизвестная ссылка |
 
-Все изменяющие POST требуют `Idempotency-Key` (UUID одного логического действия). Ключ действует минимум 24 часа и scoped по route + авторизованному аккаунту либо observer; для первого guest observation — по `observationId`. Повтор того же тела возвращает тот же ресурс, ID и event ID; иное тело — 409. Обработка атомарна с записью результата. Клиент не повторяет действие с новым ключом после сетевой неопределённости. Автоматический retry API ограничен 24 часами; после этого нужно сверить результат, а не повторять создание.
+Все изменяющие POST требуют `Idempotency-Key` (UUID одного логического действия). Ключ действует минимум 24 часа и scoped по route + авторизованному аккаунту либо observer; для первого guest observation (ещё без observer) — по `observationId`. Повтор того же тела возвращает тот же ресурс, ID и event ID; иное тело — 409. Обработка атомарна с записью результата. Клиент не повторяет действие с новым ключом после сетевой неопределённости. Автоматический retry API ограничен 24 часами; после этого нужно сверить результат, а не повторять создание.
 
 Для Touch уникален `(observerId, observationId)` на всё время хранения; для InstallationObservation — `installationId` независимо от продления lease, нового observer, foreground и смены аккаунта; для бизнес-конверсии — внутренний ID факта и его тип. После отзыва installationId меняется, поэтому повторное разрешение может дать новый экземпляр наблюдения. Эти ограничения дополняют HTTP idempotency cache. Аналитические endpoint проверяют актуальное разрешение и до возврата cached результата.
 
@@ -290,7 +290,7 @@ Title пользовательской ссылки формируется се�
 ```ts
 type ClientContext = {
   platform: 'web' | 'android' | 'ios';
-  appVersion: string; // 1–64 символа
+  appVersion: string; // 1–64 символа после обрезки пробелов; в событии остаются только A–Z a–z 0–9 . _ + -
   environment: 'development' | 'staging' | 'production';
   permissionBasis: 'browser_opt_in' | 'account_preference' | 'guest_opt_in';
   permissionPolicyVersion: 'acquisition-v1';
@@ -384,7 +384,7 @@ Frontend самостоятельно вызывает `identify` после п�
 
 Ответ 201 `{downloadPath,handoffExpiresAtUtc}`. `downloadPath` — относительный `/download/android?handoff=...`, `/download/ios?handoff=...` или `/download/apk?handoff=...`; только непрозрачный handoff, без userId/SDK ID/receipt в URL. До разрешения handoff содержит только функциональное назначение и public link reference, не создаёт индивидуальной записи посещения. С разрешённым receipt он может ссылаться на уже записанный Click/Touch. Срок — 30 дней.
 
-Редиректы повторно проверяют настройки AppDistribution. `/download/auto` сохраняет handoff при выборе платформы. На Android handoff передаётся Google Play через percent-encoded `referrer`; iOS получает настроенную Campaign Link, где `ct` соответствует кампании/размещению, а не человеку. Прямая передача handoff через App Store в приложение не предполагается.
+Редиректы повторно проверяют настройки AppDistribution. `/download/auto` сохраняет handoff при выборе платформы. На Android handoff передаётся Google Play через percent-encoded `referrer`; `transport=play_referrer` принимается только с `platform=android` и handoff, выданным для `google_play`, иначе 400. Если у handoff нет code, источник берётся из исходного наблюдения, без него остаётся unknown; iOS получает настроенную Campaign Link, где `ct` соответствует кампании/размещению, а не человеку. Прямая передача handoff через App Store в приложение не предполагается.
 
 Сам intent/302 не создаёт `installation_observed`. Если модуль атрибуции недоступен, обычные стабильные download-пути продолжают работать с неизвестным источником. Существующие операционные записи AppDownloadRedirect не переименовываются в пользовательские установки.
 

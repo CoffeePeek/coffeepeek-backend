@@ -28,8 +28,8 @@ public sealed partial class LoyaltyProgramStore
     public async Task<LoyaltyPage<LoyaltyProgramSummary>> GetOwnerProgramsAsync(GetOwnerLoyaltyProgramsQuery query, CancellationToken ct)
     {
         PageIdentity(query.ActorId, query.Limit);
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await OwnerAsync(query.ActorId, query.BusinessId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        await OwnerAsync(query.ActorId, query.BusinessId, ct, LoyaltyBusinessLock.None);
         var scope = "owner-programs:" + query.BusinessId; var cursor = pages.Decode(query.Cursor, query.ActorId, scope);
         var rows = db.Set<LoyaltyProgram>().AsNoTracking().Where(x => x.BusinessId == query.BusinessId);
         if (cursor is not null) rows = rows.Where(x => EF.Functions.LessThan(ValueTuple.Create(x.CreatedAtUtc, x.Id), ValueTuple.Create(cursor.CreatedAtUtc, cursor.Id)));
@@ -44,8 +44,8 @@ public sealed partial class LoyaltyProgramStore
     public async Task<LoyaltyPage<LoyaltyCampaignDto>> GetOwnerCampaignsAsync(GetOwnerLoyaltyCampaignsQuery query, CancellationToken ct)
     {
         PageIdentity(query.ActorId, query.Limit);
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await OwnerAsync(query.ActorId, query.BusinessId, ct); await ProgramAsync(query.BusinessId, query.ProgramId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        await OwnerAsync(query.ActorId, query.BusinessId, ct, LoyaltyBusinessLock.None); await ProgramAsync(query.BusinessId, query.ProgramId, ct);
         var scope = "owner-campaigns:" + query.ProgramId; var cursor = pages.Decode(query.Cursor, query.ActorId, scope);
         var rows = db.Set<LoyaltyCampaign>().AsNoTracking().Where(x => x.BusinessId == query.BusinessId && x.ProgramId == query.ProgramId);
         if (cursor is not null) rows = rows.Where(x => EF.Functions.LessThan(ValueTuple.Create(x.CreatedAtUtc, x.Id), ValueTuple.Create(cursor.CreatedAtUtc, cursor.Id)));

@@ -20,7 +20,7 @@ using Microsoft.Extensions.Options;
 namespace CoffeePeek.Shops.Infrastructure.Tests.LivePostgres;
 
 [Trait("Category", LivePostgresServer.Category)]
-public sealed class AttributionCoreLiveTests : IClassFixture<ShopsLiveDatabase>
+public sealed partial class AttributionCoreLiveTests : IClassFixture<ShopsLiveDatabase>
 {
     private readonly ShopsLiveDatabase fixture;
     private readonly AttributionTestAccounts accounts = new();
@@ -334,7 +334,7 @@ public sealed class AttributionCoreLiveTests : IClassFixture<ShopsLiveDatabase>
             "claim" => store.ClaimAsync(new(1, guest.Receipt, Context(actor)), Call(actor, guest.ObserverToken), Ct),
             "touch" => store.TouchAsync(new(1, Guid.NewGuid(), new("tracked_link", Code: link.Code), Context(actor)), Call(actor), Ct),
             "installation" => store.InstallationAsync(new(1, Guid.NewGuid(), "android", "google_play", true, Context(actor, "android")), Call(actor, own.ObserverToken), Ct),
-            "share" => store.CreateShareAsync(new(new("home"), "profile_bio"), Call(actor), Ct),
+            "share" => store.CreateShareAsync(new(new("home"), "profile"), Call(actor), Ct),
             _ => store.PatchLinkAsync(link.Id, new() { Title = JsonSerializer.SerializeToElement("Late") }, link.Revision, actor, Ct)
         };
     }

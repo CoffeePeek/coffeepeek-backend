@@ -41,10 +41,11 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
         if (await DeletedAccountGuard.IsDeletedAsync(db, user, ct))
             throw new AttributionException("Account was deleted.", 409, "ACCOUNT_DELETED");
     }
-    private async Task<AttributionResult<T>> ExecuteAsync<T>(string scope, object request, AttributionCall call, Func<Task<T>> operation, CancellationToken ct, bool analytics = false, params string[] lockKeys)
+    private async Task<AttributionResult<T>> ExecuteAsync<T>(string scope, object request, AttributionCall call, Func<Task<T>> operation, CancellationToken ct, bool analytics = false, string? earlierScope = null, params string[] lockKeys)
     {
         AttributionRules.Require(call.IdempotencyKey != Guid.Empty, "Idempotency-Key is required.");
         var scopeHash = AttributionSecrets.Hash(scope);
+        var earlierScopeHash = earlierScope is null ? scopeHash : AttributionSecrets.Hash(earlierScope);
         var requestHash = AttributionSecrets.Hash(Serialize(request));
         var observerId = string.IsNullOrEmpty(call.ObserverToken) ? (Guid?)null : await db.Set<AttributionObserver>().AsNoTracking()
             .Where(x => x.TokenHash == AttributionSecrets.Hash(call.ObserverToken)).Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct);
@@ -60,7 +61,9 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
             await RequireAccountAsync(user, ct);
         try
         {
-            var old = await db.Set<AttributionIdempotencyRecord>().SingleOrDefaultAsync(x => x.ScopeHash == scopeHash && x.RequestKey == call.IdempotencyKey, ct);
+            var old = await db.Set<AttributionIdempotencyRecord>()
+                .Where(x => (x.ScopeHash == scopeHash || x.ScopeHash == earlierScopeHash) && x.RequestKey == call.IdempotencyKey)
+                .OrderByDescending(x => x.ScopeHash == scopeHash).FirstOrDefaultAsync(ct);
             if (old is not null)
             {
                 if (old.RequestHash != requestHash)
@@ -226,7 +229,7 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
             ["page_type"] = "server",
             ["client_platform"] = context.Platform,
             ["client_app"] = context.Platform == "web" ? "coffee-peek" : "coffee-peek-" + context.Platform,
-            ["client_app_version"] = context.AppVersion,
+            ["client_app_version"] = AttributionRules.AppVersion(context.AppVersion),
             ["attribution_status"] = source.Source == "unknown" ? "unknown" : "known",
             ["acquisition_source"] = source.Source,
             ["acquisition_medium"] = source.Medium,

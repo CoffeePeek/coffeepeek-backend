@@ -21,8 +21,9 @@ public sealed partial class LoyaltyVisitStore
         var presenter = await PresenterAsync(command, point, ct);
         await LoyaltyPersonLock.AcquireAsync(db, presenter is { } shownBy ? [command.ActorId, shownBy] : [command.ActorId], ct);
         await DeletedAccountGuard.EnsureNotDeletedAsync(db, command.ActorId, ct);
-        // The business row serializes this guest's parallel requests, including the ones that create the card.
-        var business = await programs.BusinessAsync(point.BusinessId, ct);
+        // The guest's own lock above serializes their parallel requests, including the ones that create the card.
+        // The business row is only shared: rules cannot change underneath, while guests of other points do not wait.
+        var business = await programs.BusinessAsync(point.BusinessId, ct, LoyaltyBusinessLock.Shared);
         var hash = LoyaltyProgramStore.Hash(new { command.ShopId, command.DrinkId });
         var replay = await programs.ReceiptAsync<LoyaltyVisitDto>(command.ActorId, business.Id, command.RequestId, Operation, hash, ct);
         if (replay is not null) return replay;
@@ -59,7 +60,7 @@ public sealed partial class LoyaltyVisitStore
         var source = await SourceAsync(command.VisitToken, cafe, LoyaltyCodePurpose.PrintedVisit, LoyaltyCodePurpose.PhoneVisit,
             [command.ActorId, command.ShopId], ct) ?? throw new ValidationException("Scan the café QR.", "INVALID_QR");
         if (source.Expired) throw new ConflictException("Scan the café QR again.", "QR_EXPIRED");
-        if (source.Qr == LoyaltyQrKind.Printed && !cafe.Current.PrintedQrStamps)
+        if (!Accepts(cafe, source))
             throw new ConflictException("This café counts drinks only by the barista's QR.", "PRINTED_QR_OFF");
         return source;
     }
