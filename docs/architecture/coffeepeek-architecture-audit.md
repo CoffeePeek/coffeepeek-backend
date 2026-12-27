@@ -80,6 +80,8 @@ Moderation фиксирует `Approved` до создания карточки.
 
 Использовать уникальный бизнес-ключ каждого вклада и атомарное обновление в той же транзакции. При переходе определить границу для старых событий и существующих счётчиков. Добавить PostgreSQL-проверки повторной доставки с новым ID и двух разных событий для одного пользователя.
 
+**Исправлено в рабочей ветке.** `UserContributionStore` записывает `CheckInId` либо ID заявки в `UserContributionCredits` и увеличивает счётчик одним SQL-запросом. Проверки с PostgreSQL покрывают повтор и параллельные события. Для событий старше миграции записей нет.
+
 ### A5 · P2 · Очистка после удаления аккаунта покрывает часть данных Shops
 
 Account физически удаляет пользователя и ставит событие в outbox. Сгенерированный обработчик Shops удаляет полку, настройку видимости и оба вида коллекций. Очистки строк `DiscoveryFavorites` по владельцу в этой цепочке нет. Публичная коллекция продолжает открываться по ID до применения события, так как её чтение проверяет локальное состояние коллекции. Это окно eventual consistency и пробел в перечне очищаемых данных. Требования к хранению исторических чекинов и записей модерации следует утвердить отдельно. [Подтверждение удаления](../../CoffeePeek.Account.Application/Features/User/DeleteUser/ConfirmAccountDeletionHandler.cs#L68), [подписчики Shops](../../CoffeePeek.ShopsService/Internal/Generated/WolverineHandlers/AccountDeletionRequestedV1Handler716491709.cs#L53), [удаление коллекций](../../CoffeePeek.Shops.Persistance/Discovery/SavedCollectionsStore.Writes.cs#L95), [публичное чтение](../../CoffeePeek.ShopsService/Controllers/FavoriteCollectionsController.cs#L23)

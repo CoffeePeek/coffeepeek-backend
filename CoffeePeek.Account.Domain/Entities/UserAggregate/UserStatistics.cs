@@ -19,14 +19,6 @@ public partial record UserStatistics
     }
 
     public static UserStatistics Empty() => new(0, 0);
-    public void IncrementCheckIn()
-    {
-        CheckInCount += 1;
-    }
-    public void IncrementAddedShops()
-    {
-        AddedShopsCount += 1;
-    }
     public void IncrementAddedRoasters()
     {
         AddedRoastersCount += 1;

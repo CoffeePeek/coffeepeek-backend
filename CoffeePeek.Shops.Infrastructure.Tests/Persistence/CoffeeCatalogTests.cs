@@ -256,6 +256,36 @@ public class CoffeeCatalogTests
     }
 
     [Fact]
+    public async Task ProductBothOfferedAndNotPurchasable_IsRejectedWithoutChangingTheCatalogue()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        await db.Database.EnsureCreatedAsync(ct);
+        var roaster = new Roaster("ROAST"); db.Roasters.Add(roaster); await db.SaveChangesAsync(ct);
+        var store = Store(db, roaster.Id);
+        await store.ImportAsync(Snapshot('a', DateTimeOffset.UtcNow.AddMinutes(-2)), ct);
+        async Task<object[]> State()
+        {
+            db.ChangeTracker.Clear();
+            var version = (await db.CoffeeProducts.SingleAsync(ct)).Version;
+            return [version, .. (await db.Set<CoffeeVariant>().OrderBy(v => v.ExternalVariantId).ToArrayAsync(ct))
+                .Select(v => (object)(v.ExternalVariantId, v.Price, v.Availability, v.CheckedAtUtc))];
+        }
+        var before = await State();
+        var next = Snapshot('b', DateTimeOffset.UtcNow.AddMinutes(-1));
+        next.Snapshot.Products[0].Variants[0].Price = 99;
+        next.Snapshot.Excluded = [new() { SourceProductId = "p1", Reason = "not_purchasable" }];
+        await Assert.ThrowsAsync<CoffeeCatalogException>(() => store.ImportAsync(next, ct));
+        Assert.Equal(before, await State());
+
+        // An unrelated unavailable product, or another exclusion reason, is not a contradiction.
+        next.Snapshot.Excluded = [new() { SourceProductId = "p2", Reason = "not_purchasable" }, new() { SourceProductId = "p1", Reason = "not_whole_beans" }];
+        Assert.Equal("Applied", (await store.ImportAsync(next, ct)).Status);
+        Assert.Contains(await db.Set<CoffeeVariant>().ToArrayAsync(ct), v => v.Price == 99);
+    }
+
+    [Fact]
     public async Task ReportedPreApplyFailureCanResumeWithSameSnapshotIdentity()
     {
         var ct = TestContext.Current.CancellationToken;

@@ -1,8 +1,7 @@
-using CoffeePeek.Account.Domain.Entities.RoleAggregate;
+using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Infrastructure.Consumers;
 using CoffeePeek.Contract.Events.Shops;
-using CoffeePeek.Shared.Kernel;
 using FluentAssertions;
 using Moq;
 
@@ -10,42 +9,29 @@ namespace CoffeePeek.Account.Infrastructure.Tests.Consumers;
 
 public class CheckinCreatedHandlerTests
 {
-    [Fact]
-    public async Task Handle_CanonicalCreationIncrementsOnlyAuthorCheckInCountAndSaves()
+    private static readonly CheckinCreatedEvent Message = new()
     {
-        var repository = new Mock<IUserRepository>();
-        var unitOfWork = new Mock<IUnitOfWork>();
-        var user = User.Register("user@example.com", "testuser", "hash", Role.Create("User"));
-        var message = new CheckinCreatedEvent
-        {
-            UserId = user.Id,
-            ShopId = Guid.NewGuid(),
-            CheckInId = Guid.NewGuid(),
-            CreatedAt = DateTime.UtcNow
-        };
+        UserId = Guid.NewGuid(), ShopId = Guid.NewGuid(), CheckInId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow
+    };
+
+    [Fact]
+    public async Task Handle_CreditsTheAuthorByCheckInId()
+    {
         var ct = TestContext.Current.CancellationToken;
-        repository.Setup(r => r.GetById(user.Id, ct)).ReturnsAsync(user);
-        unitOfWork.Setup(u => u.SaveChangesAsync(ct)).ReturnsAsync(1);
+        var store = new Mock<IUserContributionStore>(MockBehavior.Strict);
+        store.Setup(s => s.CreditAsync(UserContributionKind.CheckIn, Message.UserId, Message.CheckInId, ct)).ReturnsAsync(true);
 
-        await new CheckinCreatedHandler(repository.Object, unitOfWork.Object).Handle(message, ct);
+        await new CheckinCreatedHandler(store.Object).Handle(Message, ct);
 
-        user.Statistics.CheckInCount.Should().Be(1);
-        user.Statistics.AddedShopsCount.Should().Be(0);
-        repository.Verify(r => r.GetById(user.Id, ct), Times.Once);
-        unitOfWork.Verify(u => u.SaveChangesAsync(ct), Times.Once);
+        store.VerifyAll();
     }
 
     [Fact]
-    public async Task Handle_MissingAuthorFailsBeforeSaving()
+    public async Task Handle_MissingAuthorFails()
     {
-        var repository = new Mock<IUserRepository>();
-        var unitOfWork = new Mock<IUnitOfWork>();
-        var message = new CheckinCreatedEvent { UserId = Guid.NewGuid(), CheckInId = Guid.NewGuid() };
-
-        var act = () => new CheckinCreatedHandler(repository.Object, unitOfWork.Object)
-            .Handle(message, TestContext.Current.CancellationToken);
+        var act = () => new CheckinCreatedHandler(Mock.Of<IUserContributionStore>())
+            .Handle(Message, TestContext.Current.CancellationToken);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
-        unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }
