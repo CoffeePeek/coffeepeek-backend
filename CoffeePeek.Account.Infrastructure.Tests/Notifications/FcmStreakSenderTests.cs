@@ -43,13 +43,54 @@ public sealed class FcmStreakSenderTests
         }
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK, false)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, true)]
+    [InlineData(HttpStatusCode.BadRequest, false)]
+    [InlineData(null, true)]
+    public async Task EndedActivityIsReportedSeparatelyFromClearingTheNotification(HttpStatusCode? clearing, bool retry)
+    {
+        var handler = new Capture { Next = clearing };
+        var result = await Sender(handler).SendAsync(Ended(), StreakStage.Cancel, State(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(new StreakSendResult(!retry, Retry: retry, EndedActivity: true), result);
+        Assert.Equal(2, handler.Bodies.Count);
+        // After the store forgets the activity, the retry is the notification part alone.
+        handler = new Capture();
+        Assert.True((await Sender(handler).SendAsync(Ended() with { ActivityToken = null, ActivityDate = null }, StreakStage.Cancel, State(),
+            TestContext.Current.CancellationToken)).Accepted);
+        Assert.Contains("content-available", Assert.Single(handler.Bodies));
+    }
+
+    [Fact]
+    public async Task ShutdownWhileClearingIsNotReportedAsAResult()
+    {
+        using var stop = new CancellationTokenSource();
+        var handler = new Capture { Next = null, BeforeSecond = stop.Cancel };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Sender(handler).SendAsync(Ended(), StreakStage.Cancel, State(), stop.Token));
+    }
+
+    private static FcmStreakSender Sender(HttpMessageHandler handler) => new(new HttpClient(handler), GoogleCredential.FromAccessToken("test-oauth-token"),
+        Microsoft.Extensions.Options.Options.Create(new PushNotificationOptions { ProjectId = "test" }), TimeProvider.System);
+
+    private static StreakDueDevice Ended() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "fcm",
+        "ios", "UTC", "ru", "abcdef", "123456", "2026-12-21", "2026-12-21", StreakStage.Evening, null);
+
+    private static CheckInStreakDto State() => new(3, true, "2026-12-21", DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds());
+
     private sealed class Capture : HttpMessageHandler
     {
         public List<string> Bodies { get; } = [];
+        /// <summary>Answer to every request after the first; null is a lost connection.</summary>
+        public HttpStatusCode? Next { get; init; } = HttpStatusCode.OK;
+        public Action? BeforeSecond { get; init; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Bodies.Add(await request.Content!.ReadAsStringAsync(ct));
-            return new HttpResponseMessage(HttpStatusCode.OK);
+            if (Bodies.Count == 1) return new HttpResponseMessage(HttpStatusCode.OK);
+            BeforeSecond?.Invoke();
+            ct.ThrowIfCancellationRequested();
+            return new HttpResponseMessage(Next ?? throw new HttpRequestException("connection lost"));
         }
     }
 }

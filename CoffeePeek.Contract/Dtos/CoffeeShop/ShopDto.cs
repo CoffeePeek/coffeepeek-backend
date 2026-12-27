@@ -36,4 +36,6 @@ public record ShopDto
     public ShopContactDto? ShopContact { get; set; }
     public ScheduleDto[]? Schedules { get; set; }
     public ShopMenuDto? Menu { get; set; }
+    /// <summary>The menu's files as they were uploaded. Null in events published before this field existed.</summary>
+    public ShopMenuPhotoSnapshot[]? MenuFiles { get; set; }
 }

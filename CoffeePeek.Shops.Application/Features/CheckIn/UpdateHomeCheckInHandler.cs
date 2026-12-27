@@ -72,6 +72,7 @@ public static class UpdateHomeCheckInHandler
         checkIn.Delete();
         await bus.PublishAsync(new CoffeePeek.Contract.Events.CheckInPhotosDeletedEvent(
             checkIn.Id, checkIn.UserId, checkIn.DeletedAtUtc!.Value));
+        await bus.PublishAsync(new CoffeePeek.Contract.Events.Shops.UserCheckInRemoved(checkIn.UserId));
         await bus.PublishAsync(new CheckInCacheInvalidationRequested(checkIn.Id, null, checkIn.UserId));
         await unitOfWork.SaveChangesAsync(ct);
         return Response.Success();

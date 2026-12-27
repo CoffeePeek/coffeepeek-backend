@@ -28,4 +28,14 @@ public class AccountDeletionRequestRepository(AccountDbContext dbContext) : IAcc
         _repository.Update(request);
         return Task.CompletedTask;
     }
+
+    public Task<AccountDeletionReceipt?> GetReceipt(string tokenHash, DateTime nowUtc, CancellationToken ct = default) =>
+        dbContext.AccountDeletionReceipts.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.TokenHash == tokenHash && x.KeepUntilUtc > nowUtc, ct);
+
+    public async Task AddReceipt(AccountDeletionReceipt receipt, DateTime nowUtc, CancellationToken ct = default)
+    {
+        await dbContext.AccountDeletionReceipts.Where(x => x.KeepUntilUtc <= nowUtc).ExecuteDeleteAsync(ct);
+        dbContext.AccountDeletionReceipts.Add(receipt);
+    }
 }

@@ -8,11 +8,11 @@ namespace Internal.Generated.WolverineHandlers
     [global::System.CodeDom.Compiler.GeneratedCode("JasperFx", "1.0.0")]
     public sealed class GetAdminCacheKeysQueryHandler1561775187 : Wolverine.Runtime.Handlers.MessageHandler
     {
-        private readonly CoffeePeek.Shared.Domain.Interfaces.Infrastructure.ICacheService _cacheService;
+        private readonly CoffeePeek.Shared.Domain.Interfaces.Infrastructure.IAdminCacheService _adminCacheService;
 
-        public GetAdminCacheKeysQueryHandler1561775187(CoffeePeek.Shared.Domain.Interfaces.Infrastructure.ICacheService cacheService)
+        public GetAdminCacheKeysQueryHandler1561775187(CoffeePeek.Shared.Domain.Interfaces.Infrastructure.IAdminCacheService adminCacheService)
         {
-            _cacheService = cacheService;
+            _adminCacheService = adminCacheService;
         }
 
 
@@ -26,7 +26,7 @@ namespace Internal.Generated.WolverineHandlers
             System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Application.Features.Admin.Cache.GetAdminCacheKeysHandler");
             
             // The actual message execution
-            var outgoing1 = await CoffeePeek.Account.Application.Features.Admin.Cache.GetAdminCacheKeysHandler.Handle(getAdminCacheKeysQuery, _cacheService, cancellation).ConfigureAwait(false);
+            var outgoing1 = await CoffeePeek.Account.Application.Features.Admin.Cache.GetAdminCacheKeysHandler.Handle(getAdminCacheKeysQuery, _adminCacheService, cancellation).ConfigureAwait(false);
 
             
             // Outgoing, cascaded message

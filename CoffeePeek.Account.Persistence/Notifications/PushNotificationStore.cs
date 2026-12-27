@@ -94,6 +94,12 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
         await db.SaveChangesAsync(ct);
     }, ct);
 
+    public Task RecalculateStreakAsync(Guid userId, CancellationToken ct) => LockedAsync(userId, async () =>
+    {
+        if (await ActiveUserAsync(userId, ct)) await WakeStreakDevicesAsync(userId, ct);
+        await db.SaveChangesAsync(ct);
+    }, ct);
+
     public Task EnqueueAsync(PushNotification notification, CancellationToken ct) => LockedAsync(notification.UserId, async () =>
     {
         await EnqueueCoreAsync(notification, ct);
@@ -110,12 +116,7 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
         var existing = await db.PushNotifications.FindAsync([n.Id], ct);
         if (existing is not null)
         {
-            if (existing.UserId != n.UserId || existing.CreatedByUserId != n.CreatedByUserId
-                || (n.Category == PushNotificationCategory.Custom && (existing.Title != n.Title || existing.Body != n.Body))
-                || existing.EntityId != n.EntityId || existing.EntityType != n.EntityType
-                || existing.Status != n.Status || existing.Category != n.Category)
-                throw new ConflictException("Notification ID was already used with different content.");
-            // A redelivered moderation event keeps its original text even if an admin has edited the template.
+            EnsureSame(existing, n);
             return;
         }
         if (!await ActiveUserAsync(n.UserId, ct))
@@ -131,9 +132,24 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
             n.CreatedAtUtc = Now;
             n.ExpiresAtUtc = n.CreatedAtUtc.AddDays(7);
         }
+        var devices = Allowed(preferences, n.Category) ? await db.PushDevices.Where(x => x.UserId == n.UserId).ToArrayAsync(ct) : [];
+        Queue(n, preferences, devices);
+    }
+
+    private static void EnsureSame(PushNotification existing, PushNotification n)
+    {
+        // A redelivered moderation event keeps its original text even if an admin has edited the template.
+        if (existing.UserId != n.UserId || existing.CreatedByUserId != n.CreatedByUserId
+            || (n.Category == PushNotificationCategory.Custom && (existing.Title != n.Title || existing.Body != n.Body))
+            || existing.EntityId != n.EntityId || existing.EntityType != n.EntityType
+            || existing.Status != n.Status || existing.Category != n.Category)
+            throw new ConflictException("Notification ID was already used with different content.");
+    }
+
+    private void Queue(PushNotification n, NotificationPreferences? preferences, IEnumerable<PushDevice> devices)
+    {
         db.PushNotifications.Add(n);
         if (!Allowed(preferences, n.Category)) return;
-        var devices = await db.PushDevices.Where(x => x.UserId == n.UserId).ToArrayAsync(ct);
         db.PushDeliveries.AddRange(devices.Select(x => new PushDelivery
         {
             Notification = n, NotificationId = n.Id, DeviceId = x.Id, DeviceRevision = x.Revision,

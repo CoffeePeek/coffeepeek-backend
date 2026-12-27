@@ -10,7 +10,7 @@ namespace CoffeePeek.Account.Application.Tests.Features.Admin.Cache;
 
 public class ClearAdminCacheHandlersTests
 {
-    private readonly Mock<ICacheService> _cacheMock = new();
+    private readonly Mock<IAdminCacheService> _cacheMock = new();
     private readonly CancellationToken _ct = CancellationToken.None;
 
     [Theory]
@@ -29,7 +29,7 @@ public class ClearAdminCacheHandlersTests
             new ClearAdminCacheByPatternCommand(pattern), _cacheMock.Object, _ct);
 
         response.IsSuccess.Should().BeFalse();
-        _cacheMock.Verify(c => c.RemoveByPattern(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _cacheMock.Verify(c => c.RemoveByPatternAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]
@@ -37,7 +37,7 @@ public class ClearAdminCacheHandlersTests
     [InlineData("user:123:*")]
     public async Task ClearByPattern_AllowsScopedPatterns(string pattern)
     {
-        _cacheMock.Setup(c => c.RemoveByPattern(pattern, _ct)).ReturnsAsync(2);
+        _cacheMock.Setup(c => c.RemoveByPatternAsync(pattern, _ct)).ReturnsAsync(2);
 
         var response = await ClearAdminCacheByPatternHandler.Handle(
             new ClearAdminCacheByPatternCommand(pattern), _cacheMock.Object, _ct);
@@ -53,6 +53,6 @@ public class ClearAdminCacheHandlersTests
             new ClearAdminCacheKeyCommand("revoked-user:3f2504e0-4f89-11d3-9a0c-0305e82c3301"), _cacheMock.Object, _ct);
 
         response.IsSuccess.Should().BeFalse();
-        _cacheMock.Verify(c => c.RemoveAsync(It.IsAny<CacheKey>()), Times.Never);
+        _cacheMock.Verify(c => c.RemoveAsync(It.IsAny<CacheKey>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

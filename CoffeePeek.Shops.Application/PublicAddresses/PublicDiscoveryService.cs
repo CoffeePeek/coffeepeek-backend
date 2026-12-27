@@ -47,7 +47,7 @@ public sealed class PublicDiscoveryService(IPublicAddressService addresses, IPro
         var (items, count) = await queries.Search(query, ct);
         if (query.UserId is { } userId)
         {
-            var visited = await checkIns.GetVisitedShopIdsAsync(userId, ct);
+            var visited = await checkIns.GetVisitedShopIdsAsync(userId, items.Select(x => x.Id).ToArray(), ct);
             foreach (var item in items) item.IsVisited = visited.Contains(item.Id);
         }
         var shops = await ReadAsync(PublicAddressKind.CoffeeShop, items.Select(x => x.Id), ct);

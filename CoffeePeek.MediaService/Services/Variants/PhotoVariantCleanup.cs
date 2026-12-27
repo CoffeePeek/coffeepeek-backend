@@ -19,17 +19,19 @@ public sealed class PhotoVariantCleanup(MediaDbContext db, PhotoVariantStorage s
             return candidates.Length;
         }
         await storage.RequirePrivateAsync(ct);
-        foreach (var artifact in candidates)
-        {
-            // Recheck before deletion. Expired attempt tokens can never commit Ready or be renewed.
-            if (!await Candidates(before, DateTime.UtcNow).AnyAsync(x => x.ObjectKey == artifact.ObjectKey, ct)) continue;
-            await storage.DeleteAsync(artifact.ObjectKey, ct);
-            await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            await db.PhotoVariants.Where(x => x.ObjectKey == artifact.ObjectKey).ExecuteDeleteAsync(ct);
-            await db.PhotoVariantArtifacts.Where(x => x.ObjectKey == artifact.ObjectKey).ExecuteDeleteAsync(ct);
-            await transaction.CommitAsync(ct);
-        }
+        await CleanupBatch.RunAsync(candidates, artifact => artifact.JobId, artifact => DeleteAsync(artifact, before, ct), db, logger, ct);
         return candidates.Length;
+    }
+
+    private async Task DeleteAsync(PhotoVariantArtifact artifact, DateTime before, CancellationToken ct)
+    {
+        // Recheck before deletion. Expired attempt tokens can never commit Ready or be renewed.
+        if (!await Candidates(before, DateTime.UtcNow).AnyAsync(x => x.ObjectKey == artifact.ObjectKey, ct)) return;
+        await storage.DeleteAsync(artifact.ObjectKey, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.PhotoVariants.Where(x => x.ObjectKey == artifact.ObjectKey).ExecuteDeleteAsync(ct);
+        await db.PhotoVariantArtifacts.Where(x => x.ObjectKey == artifact.ObjectKey).ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 
     internal IQueryable<PhotoVariantArtifact> Candidates(DateTime before, DateTime now) =>

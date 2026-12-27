@@ -326,6 +326,7 @@ public class UnifiedCheckInHandlerTests
         Assert.NotNull(row.DeletedAtUtc);
         _bus.Verify(b => b.PublishAsync(It.Is<CoffeePeek.Contract.Events.CheckInPhotosDeletedEvent>(message =>
             message.CheckInId == row.Id && message.UserId == _userId && message.DeletedAtUtc == row.DeletedAtUtc)), Times.Once);
+        _bus.Verify(b => b.PublishAsync(new CoffeePeek.Contract.Events.Shops.UserCheckInRemoved(_userId)), Times.Once);
         _unitOfWork.Verify(u => u.SaveChangesAsync(default), Times.Once);
         _bus.Verify(b => b.PublishAsync(It.Is<CheckInCacheInvalidationRequested>(message =>
             message.CheckInId == row.Id && message.ShopId == _shopId && message.UserId == _userId)), Times.Once);

@@ -142,8 +142,8 @@ public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDataba
         };
     }
 
-    private static DiscoveryFavoritesStore Favorites(ShopsDbContext db) => new(db, Mock.Of<IPublicAddressService>());
+    private static DiscoveryFavoritesStore Favorites(ShopsDbContext db) => new(db);
     private static SavedCollectionsStore Collections(ShopsDbContext db) =>
-        new(db, Mock.Of<IPublicAddressService>(), Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
+        new(db, Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
     private static ShelfProfileStore Shelf(ShopsDbContext db) => new(db, Mock.Of<IShelfCatalogLookup>());
 }

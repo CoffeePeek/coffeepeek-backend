@@ -80,13 +80,14 @@ foreign/private/snapshot IDs cannot be featured.
 Items PUT body is `{ "items": [{ "kind": "roaster", "slug": "sample" }],
 "expectedRevision": 2 }`. Allowed kinds are `coffee_shop` and `roaster`.
 New members must be available public shops or roasters. A legacy unheart removes
-the target from every active owned list; slug changes retain stable entity IDs and
+the target from every active owned list, also when the place or drink is no longer public; slug changes retain stable entity IDs and
 mutable positions preserve order. All shops precede roasters in public projection,
 preserving order within each group. The prior 100-item selection cap is absent.
 The server resolves current slugs in batches by kind and checks availability for newly added items.
 Existing items can be retained, reordered or removed if their places become unavailable.
 The existing separate 100-active-links quota remains for snapshots; library lists
-have their own 100-active-list creation guard.
+have their own 100-active-list creation guard. The default list does not count toward it
+and can always be created or adopted.
 
 Picker PUT accepts `{ "collectionIds": ["11111111-1111-1111-1111-111111111111"],
 "addedCollectionIds": [], "removedCollectionIds": [] }`. When both delta arrays

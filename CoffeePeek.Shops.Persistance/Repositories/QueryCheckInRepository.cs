@@ -68,57 +68,18 @@ public class QueryCheckInRepository(ShopsDbContext dbContext) : IQueryCheckInRep
             && x.CreatedAtUtc >= sinceUtc, ct);
     }
 
-    public async Task<IReadOnlyList<CheckIn>> GetByUserAndShopAsync(
-        Guid userId,
-        Guid shopId,
-        int page = 1,
-        int pageSize = 10,
-        CancellationToken ct = default)
-    {
-        return await _repository
-            .AsNoTracking()
-            .Where(x => x.UserId == userId && x.Kind == CheckInKind.Shop
-                && x.ShopId == shopId && x.DeletedAtUtc == null)
-            .Include(x => x.ShopPhotos)
-            .OrderByDescending(x => x.CreatedAtUtc)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
-    }
-
     public void Add(CheckIn checkIn)
     {
         _repository.Add(checkIn);
     }
 
-    public Task<List<Guid>> GetVisitedShopIdsAsync(Guid userId, CancellationToken ct = default)
+    public async Task<HashSet<Guid>> GetVisitedShopIdsAsync(Guid userId, IReadOnlyCollection<Guid> shopIds, CancellationToken ct = default)
     {
-        return _repository
-            .AsNoTracking()
-            .Where(x => x.UserId == userId && x.Kind == CheckInKind.Shop && x.ShopId != null && x.DeletedAtUtc == null)
-            .Select(x => x.ShopId!.Value)
-            .ToListAsync(ct);
-    }
-
-    public Task<int> GetCheckInCountByCoffeeShopIdAsync(Guid coffeeShopId, CancellationToken ct = default)
-    {
-        return Queries.CheckInEligibility.Public(dbContext)
-            .AsNoTracking()
-            .CountAsync(x => x.ShopId == coffeeShopId, ct);
-    }
-
-    public async Task<Dictionary<Guid, int>> GetCheckInCountsByShopIdsAsync(IEnumerable<Guid> shopIds, CancellationToken ct = default)
-    {
-        var shopIdList = shopIds.ToList();
-
-        var counts = await Queries.CheckInEligibility.Public(dbContext)
-            .AsNoTracking()
-            .Where(x => x.Kind == CheckInKind.Shop && x.ShopId != null && shopIdList.Contains(x.ShopId.Value))
-            .GroupBy(x => x.ShopId!.Value)
-            .Select(g => new { ShopId = g.Key, Count = g.Count() })
-            .ToListAsync(ct);
-
-        return counts.ToDictionary(c => c.ShopId, c => c.Count);
+        if (shopIds.Count == 0) return [];
+        return await _repository.AsNoTracking()
+            .Where(x => x.UserId == userId && x.Kind == CheckInKind.Shop && x.ShopId != null && x.DeletedAtUtc == null
+                && shopIds.Contains(x.ShopId.Value))
+            .Select(x => x.ShopId!.Value).Distinct().ToHashSetAsync(ct);
     }
 
     public Task<bool> ExistsByIdAsync(Guid checkInId, CancellationToken ct = default) =>

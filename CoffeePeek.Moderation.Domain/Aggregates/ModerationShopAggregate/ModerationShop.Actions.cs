@@ -73,13 +73,14 @@ public sealed partial class ModerationShop
         return removed;
     }
 
-    public void AttachMenuPhotos(
+    /// <inheritdoc cref="MenuDraftAggregate.MenuDraft.AttachPhotos"/>
+    public bool AttachMenuPhotos(
         IReadOnlyList<(string FileName, string ContentType, string StorageKey, long SizeBytes)> photos,
         DateTime utcNow)
     {
         EnsureMenuEditable();
         Menu ??= MenuDraftAggregate.MenuDraft.CreateEmpty();
-        Menu.AttachPhotos(photos, utcNow);
+        return Menu.AttachPhotos(photos, utcNow);
     }
 
     public void RequestMenuParse()

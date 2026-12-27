@@ -36,7 +36,7 @@ public sealed class FavoriteCollectionsTests
         var pending = CheckIn.CreateUnified(Guid.NewGuid(), shop.Id, "pending", "pending", Rating.Create(1, 1, 1), time, CheckInVisibility.Public);
         db.CheckIns.AddRange(old, latest, other, privateVisit, pending);
         await db.SaveChangesAsync(ct);
-        var store = new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>());
+        var store = new FavoriteCollectionsStore(db);
         var created = await store.CreateAsync(owner, new() { Title = "Places", Items = [
             new() { Kind = "roaster", Slug = "roaster" }, new() { Kind = "coffee_shop", Slug = "shop" }] }, ct);
         Assert.Equal(["coffee_shop", "roaster"], created.Items.Select(i => i.Kind));
@@ -69,7 +69,7 @@ public sealed class FavoriteCollectionsTests
         db.Roasters.AddRange(first, second, secret);
         db.DiscoveryFavorites.AddRange(new(owner, "roaster", first.Id), new(owner, "roaster", second.Id), new(owner, "roaster", secret.Id));
         await db.SaveChangesAsync(ct);
-        var store = new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>());
+        var store = new FavoriteCollectionsStore(db);
         var created = await store.CreateAsync(owner, Request("second", "first"), ct);
         Assert.Equal(["Second", "First"], created.Items.Select(i => i.Name));
         Assert.Equal($"/collections/{created.Id:N}", created.CanonicalPath);
@@ -91,7 +91,7 @@ public sealed class FavoriteCollectionsTests
         var place = Roaster("Other account", "other");
         db.Roasters.Add(place); db.DiscoveryFavorites.Add(new(Guid.NewGuid(), "roaster", place.Id));
         await db.SaveChangesAsync(ct);
-        var store = new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>());
+        var store = new FavoriteCollectionsStore(db);
         await Assert.ThrowsAsync<DiscoveryException>(() => store.CreateAsync(Guid.NewGuid(), Request("other"), ct));
         Assert.Empty(db.FavoriteCollections);
     }
@@ -104,7 +104,7 @@ public sealed class FavoriteCollectionsTests
         var owner = Guid.NewGuid(); var stranger = Guid.NewGuid(); var place = Roaster("Selected", "selected");
         db.Roasters.Add(place); db.DiscoveryFavorites.Add(new(owner, "roaster", place.Id));
         await db.SaveChangesAsync(ct);
-        var store = new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>());
+        var store = new FavoriteCollectionsStore(db);
         var created = await store.CreateAsync(owner, Request("selected"), ct);
         Assert.Empty(await store.ListAsync(stranger, ct));
         Assert.Single(await store.ListAsync(owner, ct));
@@ -128,7 +128,7 @@ public sealed class FavoriteCollectionsTests
         await using var db = Database();
         var request = new CreateFavoriteCollectionRequest { Title = title,
             Items = Enumerable.Range(0, count).Select(i => new FavoriteCollectionSelection { Kind = "roaster", Slug = "valid" }).ToArray() };
-        await Assert.ThrowsAsync<DiscoveryException>(() => new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>())
+        await Assert.ThrowsAsync<DiscoveryException>(() => new FavoriteCollectionsStore(db)
             .CreateAsync(Guid.NewGuid(), request, ct));
         Assert.Empty(db.FavoriteCollections);
     }
@@ -140,7 +140,7 @@ public sealed class FavoriteCollectionsTests
         await using var db = Database();
         var owner = Guid.NewGuid(); var place = Roaster("Selected", "selected");
         db.Roasters.Add(place); db.DiscoveryFavorites.Add(new(owner, "roaster", place.Id)); await db.SaveChangesAsync(ct);
-        await Assert.ThrowsAsync<DiscoveryException>(() => new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>())
+        await Assert.ThrowsAsync<DiscoveryException>(() => new FavoriteCollectionsStore(db)
             .CreateAsync(owner, Request("selected", "selected"), ct));
         Assert.Empty(db.FavoriteCollections);
     }
@@ -154,7 +154,7 @@ public sealed class FavoriteCollectionsTests
         var shop = new CoffeeShop(null, "Shared shop", null, CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.PriceRange.Moderate, Guid.NewGuid());
         shop.SetPublicSlug("shared-shop");
         db.Shops.Add(shop); db.DiscoveryFavorites.Add(new(owner, "coffee_shop", shop.Id)); await db.SaveChangesAsync(ct);
-        var store = new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>());
+        var store = new FavoriteCollectionsStore(db);
         var request = new CreateFavoriteCollectionRequest { Title = "Selected", Items = [new() { Kind = "coffee_shop", Slug = "shared-shop" }] };
         var created = await store.CreateAsync(owner, request, ct);
         Assert.Single(created.Items);
@@ -175,7 +175,7 @@ public sealed class FavoriteCollectionsTests
         db.Roasters.Add(place);
         db.DiscoveryFavorites.AddRange(new(owner, "roaster", place.Id), new(other, "roaster", place.Id));
         await db.SaveChangesAsync(ct);
-        var store = new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>());
+        var store = new FavoriteCollectionsStore(db);
         var deleted = await store.CreateAsync(owner, Request("selected"), ct);
         var retained = await store.CreateAsync(other, Request("selected"), ct);
         await store.DeleteForOwnerAsync(owner, ct);
@@ -199,7 +199,7 @@ public sealed class FavoriteCollectionsTests
         var request = Request(roasters.Select(r => r.PublicSlug!).ToArray());
         System.ComponentModel.DataAnnotations.Validator.ValidateObject(request,
             new System.ComponentModel.DataAnnotations.ValidationContext(request), validateAllProperties: true);
-        var store = new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>());
+        var store = new FavoriteCollectionsStore(db);
         var created = await store.CreateAsync(owner, request, ct);
         var opened = await store.GetAsync(created.Id, ct);
         Assert.Equal(125, created.Items.Length);

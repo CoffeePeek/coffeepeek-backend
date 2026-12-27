@@ -312,6 +312,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
         modelBuilder.ApplyConfiguration(new ShelfBagConfiguration());
         modelBuilder.ApplyConfiguration(new ShelfProfilePreferenceConfiguration());
         modelBuilder.ApplyConfiguration(new DeletedAccountConfiguration());
+        modelBuilder.ApplyConfiguration(new AuthorNameVersionConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeShopTagConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeDrinkDefinitionConfiguration());
         modelBuilder.ApplyConfiguration(new ShopMenuConfiguration());
@@ -344,6 +345,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
             entity.HasIndex(c => c.UserId);
             entity.HasIndex(c => c.ShopId);
             entity.HasIndex(c => new { c.UserId, c.ShopId });
+            entity.HasIndex(c => new { c.UserId, c.CreatedAtUtc }).HasFilter("\"DeletedAtUtc\" IS NULL");
 
             entity.Property(c => c.Kind).HasDefaultValue(Domain.Aggregates.CheckInAggregate.CheckInKind.Shop);
             entity.HasIndex(c => new { c.UserId, c.Kind, c.PreparedOn, c.VisitedAt, c.Id });

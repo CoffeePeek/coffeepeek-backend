@@ -21,7 +21,7 @@ public sealed class SavedCollectionsTests
     private readonly Mock<IMessageBus> bus = new();
     private CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private SavedCollectionsStore Store(ShopsDbContext db) => new(db, Mock.Of<IPublicAddressService>(), covers.Object, bus.Object);
+    private SavedCollectionsStore Store(ShopsDbContext db) => new(db, covers.Object, bus.Object);
     private static ShopsDbContext Database() => new(new DbContextOptionsBuilder<ShopsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
     private static Roaster Roaster(string slug) { var row = new Roaster(slug); row.SetPublicSlug(slug); return row; }
     private static FavoriteCollectionSelection Item(string slug) => new() { Kind = "roaster", Slug = slug };
@@ -134,7 +134,7 @@ public sealed class SavedCollectionsTests
         Assert.Null(created.CanonicalPath);
         Assert.NotNull(await store.GetAsync(owner, created.Id, Ct));
         Assert.Null(await store.GetAsync(Guid.NewGuid(), created.Id, Ct));
-        var legacy = new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>());
+        var legacy = new FavoriteCollectionsStore(db);
         Assert.Null(await legacy.GetAsync(created.Id, Ct));
         Assert.Empty(await legacy.ListAsync(owner, Ct));
         Assert.Single(await store.ListAsync(owner, null, null, Ct));
@@ -200,7 +200,7 @@ public sealed class SavedCollectionsTests
         await using var db = Database();
         var place = Roaster("sample"); db.Roasters.Add(place);
         db.DiscoveryFavorites.Add(new(owner, "roaster", place.Id)); await db.SaveChangesAsync(Ct);
-        var legacy = new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>());
+        var legacy = new FavoriteCollectionsStore(db);
         var snapshot = await legacy.CreateAsync(owner, new() { Title = "Snapshot", Items = [Item("sample")] }, Ct);
         var store = Store(db);
         var first = await store.CreateAsync(owner, new() { Title = "First" }, Ct);

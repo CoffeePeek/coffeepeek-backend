@@ -25,7 +25,8 @@ public static class AttachModerationShopMenuPhotosHandler
         if (shop is null)
             return (Response<ModerationShopDto>.Error(System.Net.HttpStatusCode.NotFound, "Coffee shop not found"), null);
 
-        shop.AttachMenuPhotos(
+        // Repeating the same upload must not pay for another OCR run; menu/parse restarts one on purpose.
+        var added = shop.AttachMenuPhotos(
             command.Photos.Select(p => (p.FileName, p.ContentType, p.StorageKey, p.Size)).ToArray(),
             DateTime.UtcNow);
 
@@ -33,11 +34,13 @@ public static class AttachModerationShopMenuPhotosHandler
 
         return (
             Response<ModerationShopDto>.Success(mapper.Map<ModerationShopDto>(shop)),
-            MenuParseEvents.FromDraft(
-                MenuParseSourceKind.ModerationShop,
-                shop.Id,
-                shop.ShopId == Guid.Empty ? null : shop.ShopId,
-                shop.Menu,
-                command.UserId));
+            added
+                ? MenuParseEvents.FromDraft(
+                    MenuParseSourceKind.ModerationShop,
+                    shop.Id,
+                    shop.ShopId == Guid.Empty ? null : shop.ShopId,
+                    shop.Menu,
+                    command.UserId)
+                : null);
     }
 }

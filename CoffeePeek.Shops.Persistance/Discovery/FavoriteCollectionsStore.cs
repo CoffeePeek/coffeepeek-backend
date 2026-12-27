@@ -2,7 +2,6 @@ using CoffeePeek.Contract.Dtos.Discovery;
 using CoffeePeek.Shared.Domain.PublicAddresses;
 using CoffeePeek.Shared.Kernel.Options;
 using CoffeePeek.Shops.Application.Features.Discovery;
-using CoffeePeek.Shops.Application.PublicAddresses;
 using CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate;
 using CoffeePeek.Shops.Persistance.Configuration;
 using CoffeePeek.Shops.Persistance.Queries;
@@ -12,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace CoffeePeek.Shops.Persistance.Discovery;
 
 /// <summary>Discovery-owned writes, enlisted in the Wolverine transaction; no cross-module writes.</summary>
-public sealed class FavoriteCollectionsStore(ShopsDbContext db, IPublicAddressService addresses,
+public sealed class FavoriteCollectionsStore(ShopsDbContext db,
     IOptions<MediaPublicUrlOptions>? media = null) : IFavoriteCollectionsStore
 {
     public async Task<FavoriteCollectionDto> CreateAsync(Guid owner, CreateFavoriteCollectionRequest request, CancellationToken ct)
@@ -29,12 +28,15 @@ public sealed class FavoriteCollectionsStore(ShopsDbContext db, IPublicAddressSe
         var keys = favorites.Select(f => (f.Kind, f.EntityId)).ToHashSet();
         favorites = favorites.Concat(members.GroupBy(i => (i.Kind, i.EntityId)).Where(g => !keys.Contains(g.Key))
             .Select(g => new DiscoveryFavorite(owner, g.Key.Kind, g.Key.EntityId, g.Min(i => i.CreatedAtUtc)))).ToArray();
-        var selected = new List<DiscoveryFavorite>();
+        var available = favorites.ToDictionary(f => (f.Kind, f.EntityId));
+        var shops = await PlaceSlugs.FindAsync(db, "coffee_shop", Slugs("coffee_shop"), ct);
+        var roasters = await PlaceSlugs.FindAsync(db, "roaster", Slugs("roaster"), ct);
+        var selected = new List<DiscoveryFavorite>(request.Items.Length);
         foreach (var item in request.Items)
         {
-            var entityId = await ResolveAsync(item, ct);
-            var favorite = favorites.SingleOrDefault(f => f.Kind == item.Kind && f.EntityId == entityId);
-            if (favorite is null || selected.Any(f => f.Kind == item.Kind && f.EntityId == entityId))
+            var id = (item.Kind == "coffee_shop" ? shops : roasters).GetValueOrDefault(item.Slug);
+            // Taking it out of the dictionary also rejects the same place sent twice.
+            if (!available.Remove((item.Kind, id), out var favorite))
                 throw new DiscoveryException("Select distinct places from your favorites.", 400, "INVALID_COLLECTION");
             selected.Add(favorite);
         }
@@ -46,6 +48,8 @@ public sealed class FavoriteCollectionsStore(ShopsDbContext db, IPublicAddressSe
         db.FavoriteCollections.Add(collection);
         await db.SaveChangesAsync(ct);
         return response;
+
+        string[] Slugs(string kind) => request.Items.Where(i => i.Kind == kind).Select(i => i.Slug).Distinct(StringComparer.Ordinal).ToArray();
     }
 
     public async Task<FavoriteCollectionDto?> GetAsync(Guid id, CancellationToken ct)
@@ -82,16 +86,6 @@ public sealed class FavoriteCollectionsStore(ShopsDbContext db, IPublicAddressSe
         var collections = await db.FavoriteCollections.Include(c => c.Items).Where(c => c.OwnerId == owner).ToArrayAsync(ct);
         db.FavoriteCollections.RemoveRange(collections);
         await db.SaveChangesAsync(ct);
-    }
-
-    private async Task<Guid> ResolveAsync(FavoriteCollectionSelection item, CancellationToken ct)
-    {
-        if (db.PublicAddressesEnabled)
-            return (await addresses.ResolveAsync(item.Kind == "coffee_shop" ? PublicAddressKind.CoffeeShop : PublicAddressKind.Roaster,
-                item.Slug, ct))?.EntityId ?? Guid.Empty;
-        return item.Kind == "coffee_shop"
-            ? await db.Shops.Where(s => s.PublicSlug == item.Slug).Select(s => s.Id).SingleOrDefaultAsync(ct)
-            : await db.Roasters.Where(s => s.PublicSlug == item.Slug).Select(s => s.Id).SingleOrDefaultAsync(ct);
     }
 
     private static void Validate(CreateFavoriteCollectionRequest request)

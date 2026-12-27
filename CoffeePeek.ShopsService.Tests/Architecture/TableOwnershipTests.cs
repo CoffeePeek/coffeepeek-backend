@@ -23,7 +23,7 @@ public class TableOwnershipTests
                 "CoffeeShopEquipments", "CoffeeShopRoasters"
             ],
             ["Menus"] = ["CoffeeDrinkDefinitions", "ShopMenus", "ShopMenuItems", "ShopMenuPhotos", "MenuOcrJobs"],
-            ["Community"] = ["CheckIns", "CheckInPhotos", "CheckInPhotoVariantManifests", "CheckInHelpfulVotes", "ReviewReports"],
+            ["Community"] = ["CheckIns", "CheckInPhotos", "CheckInPhotoVariantManifests", "CheckInHelpfulVotes", "ReviewReports", "AuthorNameVersions"],
             ["CoffeeCatalog"] =
             [
                 "Roasters", "RoasterPhotos", "RoasterTags", "RoasterTagAssignments",

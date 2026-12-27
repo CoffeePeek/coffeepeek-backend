@@ -4,6 +4,7 @@ using CoffeePeek.MediaService.Repositories;
 using CoffeePeek.MediaService.Services;
 using CoffeePeek.Shared.Kernel;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace CoffeePeek.MediaService.Tests;
@@ -26,7 +27,7 @@ public sealed class CollectionCoverCleanupTests
         references.Setup(r => r.IsCurrentAsync(photo.OwnerId, photo.CollectionId.Value, photo.Id, ct)).ReturnsAsync(current);
         var uow = new Mock<IUnitOfWork>();
         uow.Setup(u => u.SaveChangesAsync(ct)).Returns(() => db.SaveChangesAsync(ct));
-        await new CollectionCoverCleanup(db, repo.Object, storage.Object, references.Object, TimeProvider.System, uow.Object).RunAsync(ct);
+        await new CollectionCoverCleanup(db, repo.Object, storage.Object, references.Object, TimeProvider.System, uow.Object, NullLogger<CollectionCoverCleanup>.Instance).RunAsync(ct);
         if (current == true)
         {
             Assert.Equal(PhotoStatus.Confirmed, photo.Status);
@@ -61,7 +62,7 @@ public sealed class CollectionCoverCleanupTests
         references.Setup(r => r.IsCurrentAsync(photo.OwnerId, photo.CollectionId.Value, photo.Id, ct)).ReturnsAsync(false);
         var uow = new Mock<IUnitOfWork>();
 
-        await new CollectionCoverCleanup(db, repo.Object, storage.Object, references.Object, TimeProvider.System, uow.Object).RunAsync(ct);
+        await new CollectionCoverCleanup(db, repo.Object, storage.Object, references.Object, TimeProvider.System, uow.Object, NullLogger<CollectionCoverCleanup>.Instance).RunAsync(ct);
 
         Assert.Equal(PhotoStatus.Pending, photo.Status);
         Assert.Single(db.Photos);
@@ -88,7 +89,7 @@ public sealed class CollectionCoverCleanupTests
         references.Setup(r => r.IsCurrentAsync(photo.OwnerId, photo.CollectionId.Value, photo.Id, ct)).ReturnsAsync(false);
         var uow = new Mock<IUnitOfWork>();
 
-        await new CollectionCoverCleanup(db, repo.Object, storage.Object, references.Object, TimeProvider.System, uow.Object).RunAsync(ct);
+        await new CollectionCoverCleanup(db, repo.Object, storage.Object, references.Object, TimeProvider.System, uow.Object, NullLogger<CollectionCoverCleanup>.Instance).RunAsync(ct);
 
         Assert.Equal(PhotoStatus.Pending, photo.Status);
         Assert.Single(db.Photos);
@@ -108,7 +109,7 @@ public sealed class CollectionCoverCleanupTests
         var repo = Repository(orphan); var storage = new Mock<IStorageService>();
         var references = new Mock<ICollectionCoverReferenceLookup>(MockBehavior.Strict); var uow = new Mock<IUnitOfWork>();
         uow.Setup(u => u.SaveChangesAsync(ct)).Returns(() => db.SaveChangesAsync(ct));
-        await new CollectionCoverCleanup(db, repo.Object, storage.Object, references.Object, TimeProvider.System, uow.Object).RunAsync(ct);
+        await new CollectionCoverCleanup(db, repo.Object, storage.Object, references.Object, TimeProvider.System, uow.Object, NullLogger<CollectionCoverCleanup>.Instance).RunAsync(ct);
         Assert.Equal(new[] { checkIn.Id, fresh.Id }.Order(), db.Photos.Select(p => p.Id).ToArray().Order());
         storage.Verify(s => s.Delete(orphan.StorageKey, BucketType.CheckIn, ct), Times.Once);
         storage.Verify(s => s.Delete($"collection-covers/sealed/{orphan.Id:N}.jpg", BucketType.CheckIn, ct), Times.Once);

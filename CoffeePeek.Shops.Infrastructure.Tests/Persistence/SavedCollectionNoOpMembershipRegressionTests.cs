@@ -155,9 +155,9 @@ public sealed class SavedCollectionNoOpMembershipRegressionTests
     }
 
     private static SavedCollectionsStore Store(ShopsDbContext db) => new(db,
-        Mock.Of<IPublicAddressService>(), Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
+        Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
 
-    private static DiscoveryFavoritesStore Favorites(ShopsDbContext db) => new(db, Mock.Of<IPublicAddressService>());
+    private static DiscoveryFavoritesStore Favorites(ShopsDbContext db) => new(db);
 
     private static ShopsDbContext Database() => new(new DbContextOptionsBuilder<ShopsDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
