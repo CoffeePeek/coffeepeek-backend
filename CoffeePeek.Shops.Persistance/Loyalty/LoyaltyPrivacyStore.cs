@@ -34,6 +34,11 @@ public sealed class LoyaltyPrivacyStore(ShopsDbContext db, TimeProvider clock) :
                 "RevokeRequestId" = COALESCE("RevokeRequestId", gen_random_uuid())
             FROM people WHERE g."BusinessId" = people."BusinessId" AND g."InvitationId" = people."Id"
             """, ct);
+        // The person may also be the owner who invited baristas and took their access away.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""UPDATE "LoyaltyStaffInvitations" SET "CreatorUserId" = gen_random_uuid() WHERE "CreatorUserId" = {userId}""", ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""UPDATE "LoyaltyStaffGrants" SET "RevokedByUserId" = gen_random_uuid() WHERE "RevokedByUserId" = {userId}""", ct);
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""UPDATE "LoyaltyVisits" SET "ShownByUserId" = gen_random_uuid() WHERE "ShownByUserId" = {userId}""", ct);
         await db.Set<LoyaltyOperationReceipt>().Where(x => x.ActorId == userId).ExecuteDeleteAsync(ct);

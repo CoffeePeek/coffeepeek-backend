@@ -127,8 +127,9 @@ public sealed class LoyaltyBaristaStore(ShopsDbContext db, LoyaltyProgramStore p
     {
         // The table still requires a code; it is never shown, because only the invited account can accept.
         var secret = tokens.Issue();
+        var now = Now; // Read once: a second, later reading would make the invitation longer than allowed.
         var invitation = new LoyaltyStaffInvitation(point.BusinessId, user, owner, Guid.NewGuid(),
-            LoyaltyProgramStore.Hash(new { user, point.Id }), secret.Hash, secret.ProtectedToken, Now, Now.Add(InvitationLifetime));
+            LoyaltyProgramStore.Hash(new { user, point.Id }), secret.Hash, secret.ProtectedToken, now, now.Add(InvitationLifetime));
         db.Add(invitation);
         db.Add(new LoyaltyInvitationPoint(point.BusinessId, invitation.Id, point.Id));
         return invitation;

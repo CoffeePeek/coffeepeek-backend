@@ -69,7 +69,8 @@ public sealed partial class LoyaltyVisitStore
             var card = await db.Set<LoyaltyMembership>().SingleAsync(x => x.BusinessId == visit.BusinessId && x.Id == visit.MembershipId, ct);
             var now = Now;
             card.RemoveStamp();
-            db.Add(new LoyaltyLedgerEntry(visit.BusinessId, card.Id, command.ActorId, null, null, credit.Id, LoyaltyLedgerKind.Correction,
+            // Signed with the card, like the stamp itself: the ledger cannot forget an account later. Only the owner cancels.
+            db.Add(new LoyaltyLedgerEntry(visit.BusinessId, card.Id, card.Id, null, null, credit.Id, LoyaltyLedgerKind.Correction,
                 -credit.StampDelta, reason, now, visit.Id));
             await db.SaveChangesAsync(ct);
             item = item with { Cancellation = new(now, reason), CanCancel = false };

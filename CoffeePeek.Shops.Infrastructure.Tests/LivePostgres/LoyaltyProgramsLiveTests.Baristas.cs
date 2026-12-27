@@ -63,6 +63,20 @@ public sealed partial class LoyaltyProgramsLiveTests
     }
 
     [Fact]
+    public async Task InvitationWorksWhileTheClockIsRunning()
+    {
+        var s = await Setup(); var barista = Person();
+        clock.Step = TimeSpan.FromMilliseconds(1);
+        var first = await Add(s, barista);
+        clock.Now = clock.Now.AddDays(8);
+        var renewed = await Add(s, barista);
+        Assert.NotEqual(first.Id, renewed.Id);
+        await Answer(barista, renewed.Id);
+        await Phone(s, barista);
+        Assert.Empty(await Remove(s, renewed.Id));
+    }
+
+    [Fact]
     public async Task BaristaSeesNeitherSettingsNorJournalNorOtherBaristas()
     {
         var s = await Setup(); var barista = Person();
@@ -207,6 +221,26 @@ public sealed partial class LoyaltyProgramsLiveTests
         Assert.False(await db.Set<LoyaltyStaffInvitation>().AnyAsync(x => gone.Contains(x.RecipientUserId), Ct));
         Assert.False(await db.Set<LoyaltyStaffGrant>().AnyAsync(x => gone.Contains(x.UserId), Ct));
         Assert.False(await db.Set<LoyaltyOperationReceipt>().AnyAsync(x => gone.Contains(x.ActorId), Ct));
+    }
+
+    [Fact]
+    public async Task DeletedOwnerIsForgottenAsTheOneWhoInvitedRemovedAndCancelled()
+    {
+        var s = await Setup(); Guid barista = Person(), guest = Person(), owner = s.Seed.Owner;
+        var invited = await Add(s, barista);
+        await Answer(barista, invited.Id);
+        var scan = await Scan(s, guest, await Phone(s, barista));
+        await Confirm(new(guest, Guid.NewGuid(), s.Seed.Shop.Id, s.Seed.Drink, scan.VisitToken!));
+        var visit = Assert.Single((await Visit(x => x.JournalAsync(new(owner, s.Seed.Shop.Id, null, null, 50), Ct))).Items);
+        await Visit(x => x.CancelStampAsync(new(owner, s.Seed.Shop.Id, visit.VisitId, "Mistake"), Ct));
+        await Remove(s, invited.Id);
+
+        await using var db = fixture.Context(false);
+        await new LoyaltyPrivacyStore(db, clock).ForgetPersonAsync(owner, Ct);
+
+        Assert.False(await db.Set<LoyaltyStaffInvitation>().AnyAsync(x => x.CreatorUserId == owner, Ct));
+        Assert.False(await db.Set<LoyaltyStaffGrant>().AnyAsync(x => x.RevokedByUserId == owner, Ct));
+        Assert.False(await db.Set<LoyaltyLedgerEntry>().AnyAsync(x => x.ActorId == owner, Ct));
     }
 
     [Fact]

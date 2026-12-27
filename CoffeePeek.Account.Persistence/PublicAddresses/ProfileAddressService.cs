@@ -82,11 +82,11 @@ public sealed class ProfileAddressService(AccountDbContext db, IOptions<MediaPub
         catch (DomainException) { return null; } // Nobody can have such a name.
         // Usernames are case-sensitive, slugs are not: the slug still finds "Anna" when "anna" was typed.
         var slug = name.Value.ToLowerInvariant();
-        var found = await db.Users.AsNoTracking().Where(u => (u.Username == name || u.PublicSlug == slug) &&
-                !u.IsSoftDelete && !u.IsBlocked)
-            .Select(u => new { u.Id, u.Username }).ToArrayAsync(ct);
+        // A hidden account still owns its exact name, so the name never leads to a different person.
+        var found = await db.Users.AsNoTracking().Where(u => u.Username == name || u.PublicSlug == slug)
+            .Select(u => new { u.Id, u.Username, Hidden = u.IsSoftDelete || u.IsBlocked }).ToArrayAsync(ct);
         var match = found.FirstOrDefault(u => u.Username == name) ?? found.FirstOrDefault();
-        return match is null ? null : (await GetProfilesByIdsAsync([match.Id], ct)).SingleOrDefault();
+        return match is null or { Hidden: true } ? null : (await GetProfilesByIdsAsync([match.Id], ct)).SingleOrDefault();
     }
 
     public async Task<PublicAddressBackfillResult> BackfillAsync(Guid? afterId, int limit, bool dryRun, CancellationToken ct)

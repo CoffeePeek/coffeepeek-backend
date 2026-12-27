@@ -96,6 +96,11 @@ public sealed class PublicProfileSummaryTests
         (await service.FindByUsernameAsync("Мария", Ct))!.UserName.Should().Be("Мария");
         (await service.FindByUsernameAsync("Blocked", Ct)).Should().BeNull();
         (await service.FindByUsernameAsync("not a name!", Ct)).Should().BeNull();
+
+        first.SetBlocked(true);
+        await db.SaveChangesAsync(Ct);
+        (await service.FindByUsernameAsync("Anna", Ct)).Should().BeNull("the name belongs to a hidden person, not to anna");
+        (await service.FindByUsernameAsync("anna", Ct))!.Address.EntityId.Should().Be(second.Id);
     }
 
     [Fact]
