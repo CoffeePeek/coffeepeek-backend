@@ -3,8 +3,6 @@ using CoffeePeek.Contract.Dtos.Discovery;
 using CoffeePeek.Shared.Domain.PublicAddresses;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shops.Application.Features.Discovery;
-using CoffeePeek.Shops.Application.PublicAddresses;
-using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate;
 using CoffeePeek.Shops.Persistance.Queries;
 using Microsoft.EntityFrameworkCore;
@@ -28,8 +26,8 @@ public sealed partial class SavedCollectionsStore
         }
 
         // Resolve current slugs to stable identities before checking availability of new items.
-        var shops = await ResolvePlaceIdsAsync<CoffeeShop>(shopSlugs.ToArray(), ct);
-        var roasters = await ResolvePlaceIdsAsync<Roaster>(roasterSlugs.ToArray(), ct);
+        var shops = await PlaceSlugs.FindAsync(db, "coffee_shop", shopSlugs.ToArray(), ct);
+        var roasters = await PlaceSlugs.FindAsync(db, "roaster", roasterSlugs.ToArray(), ct);
         var selected = new List<DiscoveryFavorite>(items.Length);
         var seen = new HashSet<(string Kind, Guid Id)>();
         foreach (var item in items)
@@ -44,15 +42,6 @@ public sealed partial class SavedCollectionsStore
         return selected;
     }
 
-    private async Task<Dictionary<string, Guid>> ResolvePlaceIdsAsync<T>(string[] slugs, CancellationToken ct)
-        where T : class, IPublicSlugOwner
-    {
-        if (slugs.Length == 0) return [];
-        return await db.Set<T>().AsNoTracking().Where(place => slugs.Contains(place.PublicSlug!))
-            .Select(place => new { Slug = place.PublicSlug!, place.Id })
-            .ToDictionaryAsync(place => place.Slug, place => place.Id, StringComparer.Ordinal, ct);
-    }
-
     private async Task EnsureVisibleAsync(DiscoveryFavorite[] items, CancellationToken ct)
     {
         if (items.Length == 0) return;
@@ -64,11 +53,7 @@ public sealed partial class SavedCollectionsStore
     {
         if (kind is not ("coffee_shop" or "roaster") || !PublicSlug.IsValid(slug))
             throw new DiscoveryException("Invalid collection place.", 400, "INVALID_COLLECTION");
-        if (db.PublicAddressesEnabled)
-            return (await addresses.ResolveAsync(kind == "coffee_shop" ? PublicAddressKind.CoffeeShop : PublicAddressKind.Roaster, slug!, ct))?.EntityId ?? Guid.Empty;
-        return kind == "coffee_shop"
-            ? await db.Shops.Where(s => s.PublicSlug == slug).Select(s => s.Id).SingleOrDefaultAsync(ct)
-            : await db.Roasters.Where(r => r.PublicSlug == slug).Select(r => r.Id).SingleOrDefaultAsync(ct);
+        return await PlaceSlugs.FindAsync(db, kind, slug!, ct);
     }
 
     private static void ValidateDetails(string title, string? description, string visibility)

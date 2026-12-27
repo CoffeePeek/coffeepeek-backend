@@ -146,7 +146,7 @@ public sealed class SavedCollectionUnavailableItemsRegressionTests
     }
 
     private static SavedCollectionsStore Store(ShopsDbContext db) => new(db,
-        new PublicAddressService(db), Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
+        Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
 
     private static ShopsDbContext Database(bool publicAddressesEnabled = false) => new(new DbContextOptionsBuilder<ShopsDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options,

@@ -23,7 +23,7 @@ public sealed class SearchCoffeeShopsHandlerTests
         shops.Setup(q => q.Search(It.IsAny<SearchCoffeeShopsQuery>(), ct))
             .ReturnsAsync(([new ShortShopDto { Id = shopId, Name = "shop" }], 1));
         var visits = new Mock<IQueryCheckInRepository>();
-        visits.Setup(r => r.GetVisitedShopIdsAsync(userId, ct)).ReturnsAsync([shopId]);
+        visits.Setup(r => r.GetVisitedShopIdsAsync(userId, new[] { shopId }, ct)).ReturnsAsync([shopId]);
 
         var result = await SearchCoffeeShopsHandler.Handle(
             new SearchCoffeeShopsQuery(UserId: authenticated ? userId : null, PageNumber: 1, PageSize: 10),
@@ -32,6 +32,6 @@ public sealed class SearchCoffeeShopsHandlerTests
         Assert.Equal(1, result.Data.TotalItems);
         Assert.Equal(10, result.Data.PageSize);
         Assert.Equal(authenticated, result.Data.CoffeeShops[0].IsVisited);
-        visits.Verify(r => r.GetVisitedShopIdsAsync(userId, ct), authenticated ? Times.Once() : Times.Never());
+        visits.Verify(r => r.GetVisitedShopIdsAsync(userId, new[] { shopId }, ct), authenticated ? Times.Once() : Times.Never());
     }
 }

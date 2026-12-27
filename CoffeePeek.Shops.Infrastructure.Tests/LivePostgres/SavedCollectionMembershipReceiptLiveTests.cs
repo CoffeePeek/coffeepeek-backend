@@ -29,7 +29,7 @@ public sealed class SavedCollectionMembershipReceiptLiveTests
             await writer.Database.MigrateAsync(ct);
             var (owner, target, collection) = await SeedAsync(writer, kind, ct);
             await using var reader = Context(connection);
-            var store = new SavedCollectionsStore(writer, Mock.Of<IPublicAddressService>(),
+            var store = new SavedCollectionsStore(writer,
                 Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
             await using (var transaction = await writer.Database.BeginTransactionAsync(ct))
             {

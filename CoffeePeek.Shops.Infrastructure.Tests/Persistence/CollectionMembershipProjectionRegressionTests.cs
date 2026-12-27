@@ -35,7 +35,7 @@ public sealed class CollectionMembershipProjectionRegressionTests
         Assert.All(result.Collections, item => { Assert.False(item.ContainsItem); Assert.Equal(0, item.ItemCount); });
         var loaded = await collections.ListAsync(owner, kind, "membership-target", ct);
         Assert.DoesNotContain(loaded, item => item.ContainsItem);
-        Assert.Empty(await new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>()).ListAsync(owner, ct));
+        Assert.Empty(await new DiscoveryFavoritesStore(db).ListAsync(owner, ct));
         Assert.Empty(await db.DiscoveryFavorites.Where(f => f.UserId == owner).ToArrayAsync(ct));
     }
 
@@ -59,7 +59,7 @@ public sealed class CollectionMembershipProjectionRegressionTests
         Assert.True(selected.ContainsItem);
         Assert.Equal(1, selected.ItemCount);
         Assert.Equal(target, Assert.Single(await db.DiscoveryFavorites.Where(f => f.UserId == owner).ToArrayAsync(ct)).EntityId);
-        Assert.Single(await new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>()).ListAsync(owner, ct));
+        Assert.Single(await new DiscoveryFavoritesStore(db).ListAsync(owner, ct));
     }
 
     [Theory]
@@ -86,11 +86,11 @@ public sealed class CollectionMembershipProjectionRegressionTests
         Assert.Equal(0, result.Collections.Single(item => item.Id == first.Id).ItemCount);
         Assert.True(result.Collections.Single(item => item.Id == second.Id).ContainsItem);
         Assert.Equal(1, result.Collections.Single(item => item.Id == second.Id).ItemCount);
-        Assert.Single(await new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>()).ListAsync(owner, ct));
+        Assert.Single(await new DiscoveryFavoritesStore(db).ListAsync(owner, ct));
     }
 
     private static SavedCollectionsStore Store(ShopsDbContext db) => new(db,
-        Mock.Of<IPublicAddressService>(), Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
+        Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
 
     private static ShopsDbContext Database() => new(new DbContextOptionsBuilder<ShopsDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);

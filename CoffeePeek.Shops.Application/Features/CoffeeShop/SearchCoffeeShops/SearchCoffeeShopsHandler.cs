@@ -26,7 +26,8 @@ public class SearchCoffeeShopsHandler
 
         if (queryRequest.UserId.HasValue)
         {
-            var visitedIds = await visitRepository.GetVisitedShopIdsAsync(queryRequest.UserId.Value, ct);
+            var visitedIds = await visitRepository.GetVisitedShopIdsAsync(queryRequest.UserId.Value,
+                response.CoffeeShops.Select(shop => shop.Id).ToArray(), ct);
             foreach (var shop in response.CoffeeShops)
                 shop.IsVisited = visitedIds.Contains(shop.Id);
         }

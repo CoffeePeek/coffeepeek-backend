@@ -23,6 +23,9 @@ public sealed class CheckInStreakCounter(DateOnly today, TimeZoneInfo zone)
         return true;
     }
 
+    /// <summary>Everything since <paramref name="day"/> was read and the streak is unbroken, so earlier days matter.</summary>
+    public bool ReachesBefore(DateOnly day) => expected < day;
+
     public CheckInStreakDto Snapshot() => new(days, checkedInToday, today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
         CalendarClock.At(today.AddDays(1), TimeOnly.MinValue, zone).ToUnixTimeSeconds());
 }

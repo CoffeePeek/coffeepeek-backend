@@ -26,7 +26,7 @@ public sealed class SavedCollectionsMigrationLiveTests
     private static ShopsDbContext Context(string connection) => new(new DbContextOptionsBuilder<ShopsDbContext>().UseNpgsql(connection).Options);
     private static FavoriteCollectionSelection Item(string slug) => new() { Kind = "roaster", Slug = slug };
     private static SavedCollectionsStore Store(ShopsDbContext db, ICollectionCoverStore? covers = null) =>
-        new(db, Mock.Of<IPublicAddressService>(), covers ?? Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
+        new(db, covers ?? Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
 
     [Fact]
     public async Task PopulatedUpgradeAndSchemaRollbackPreserveSnapshotRowsKeysAndOrderAndNeverExposePrivateRowsToLegacyQuery()
@@ -39,7 +39,7 @@ public sealed class SavedCollectionsMigrationLiveTests
             await db.GetService<IMigrator>().MigrateAsync(Previous, Ct);
             var owner = Guid.NewGuid();
             var favorites = await SeedPlacesAsync(db, owner);
-            var snapshots = new FavoriteCollectionsStore(db, Mock.Of<IPublicAddressService>());
+            var snapshots = new FavoriteCollectionsStore(db);
             // Seed the historical schema directly: the current writer also reads the later saved-library tables.
             var snapshot = new FavoriteCollection(owner, "Historical snapshot", favorites);
             db.FavoriteCollections.Add(snapshot);
