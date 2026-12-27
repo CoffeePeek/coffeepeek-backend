@@ -50,4 +50,14 @@ Shops читается раньше Account, поэтому новый поль�
 
 Чекины, отзывы, жалобы и права на заведения событие не затрагивает, и команда их не трогает.
 
-После успешной очистки на сервере эту папку, скрипт и тест `DeletedAccountCleanupLiveTests` можно удалить.
+## Удаление утилиты
+
+После успешной очистки на сервере уберите одним изменением, иначе не пройдут сборка и CI:
+
+- эту папку и `dev/cleanup-deleted-accounts.sh`;
+- `DeletedAccountCleanupLiveTests.cs` и `DeletedAccountCleanupDatabase.cs` в
+  `CoffeePeek.Shops.Infrastructure.Tests/LivePostgres`;
+- ссылки на проект в `CoffeePeek.slnx`, `CoffeePeek.Backend.ci.slnf` и `CoffeePeek.Shops.Infrastructure.Tests.csproj`;
+- строку `DeletedAccountCleanupLiveTests` в `.github/workflows/ci-cd.yml`.
+
+`git grep DeletedAccountCleanup` после этого ничего не должен находить.
