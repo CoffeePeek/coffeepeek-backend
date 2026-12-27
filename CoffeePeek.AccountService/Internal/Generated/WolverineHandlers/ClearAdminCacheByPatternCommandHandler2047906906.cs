@@ -8,11 +8,11 @@ namespace Internal.Generated.WolverineHandlers
     [global::System.CodeDom.Compiler.GeneratedCode("JasperFx", "1.0.0")]
     public sealed class ClearAdminCacheByPatternCommandHandler2047906906 : Wolverine.Runtime.Handlers.MessageHandler
     {
-        private readonly CoffeePeek.Shared.Domain.Interfaces.Infrastructure.ICacheService _cacheService;
+        private readonly CoffeePeek.Shared.Domain.Interfaces.Infrastructure.IAdminCacheService _adminCacheService;
 
-        public ClearAdminCacheByPatternCommandHandler2047906906(CoffeePeek.Shared.Domain.Interfaces.Infrastructure.ICacheService cacheService)
+        public ClearAdminCacheByPatternCommandHandler2047906906(CoffeePeek.Shared.Domain.Interfaces.Infrastructure.IAdminCacheService adminCacheService)
         {
-            _cacheService = cacheService;
+            _adminCacheService = adminCacheService;
         }
 
 
@@ -26,7 +26,7 @@ namespace Internal.Generated.WolverineHandlers
             System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Application.Features.Admin.Cache.ClearAdminCacheByPatternHandler");
             
             // The actual message execution
-            var outgoing1 = await CoffeePeek.Account.Application.Features.Admin.Cache.ClearAdminCacheByPatternHandler.Handle(clearAdminCacheByPatternCommand, _cacheService, cancellation).ConfigureAwait(false);
+            var outgoing1 = await CoffeePeek.Account.Application.Features.Admin.Cache.ClearAdminCacheByPatternHandler.Handle(clearAdminCacheByPatternCommand, _adminCacheService, cancellation).ConfigureAwait(false);
 
             
             // Outgoing, cascaded message

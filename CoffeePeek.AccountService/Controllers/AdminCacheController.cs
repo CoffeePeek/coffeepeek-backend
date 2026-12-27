@@ -13,6 +13,7 @@ namespace CoffeePeek.AccountService.Controllers;
 [Authorize(Policy = RoleConsts.Admin)]
 [Tags("Admin")]
 [ProducesErrorResponseType(typeof(ErrorResponse))]
+[ProducesResponseType<ErrorResponse>(StatusCodes.Status503ServiceUnavailable)]
 public class AdminCacheController(IMessageBus bus) : ControllerBase
 {
     /// <summary>Returns Redis keys matching the given pattern (SCAN-based, non-blocking).</summary>

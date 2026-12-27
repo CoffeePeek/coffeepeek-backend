@@ -343,4 +343,6 @@ Android omits ActivityKit tokens. On iOS 17.2+ the app registers the push-to-sta
 
 Account schedules 09:00, 20:00, 23:00 and 23:55 local time, with an expiry at local midnight. Successful check-in events wake the registered devices so the server can cancel the ongoing notification. Android uses data-only FCM payloads with type `check_in_streak` and stage 1–5. iOS uses an alert with category `CHECK_IN_STREAK` then ActivityKit start/update/end payloads where supported. Devices without a start token receive ordinary alerts. The existing `PushNotifications__Enabled` controls delivery and `PushNotifications__StreakEnabled=false` independently pauses the sequence. Apply the Account migration and deploy the Shops internal read endpoint before enabling delivery on updated clients.
 
+Deleting a check-in makes Shops publish `UserCheckInRemoved`. Account reads the streak again and plans the next stage of the day; it neither records a visit nor notifies at the moment of deletion.
+
 ActivityKit requires a mobile widget extension and APNs/Firebase delivery configuration. Remote notification processing, locked-device delivery, account transfer and second-device cancellation require a real test installation with authorization; mock sender tests do not certify delivery.

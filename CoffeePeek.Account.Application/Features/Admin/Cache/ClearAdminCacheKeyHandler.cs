@@ -7,13 +7,13 @@ public static class ClearAdminCacheKeyHandler
 {
     public static async Task<Response> Handle(
         ClearAdminCacheKeyCommand command,
-        ICacheService cacheService,
+        IAdminCacheService cache,
         CancellationToken ct)
     {
         if (!AdminCachePatternValidator.IsAllowedKey(command.Key))
             return Response.Error(400, "Key is not allowed.");
 
-        await cacheService.RemoveAsync(new CacheKey(command.Key));
+        await cache.RemoveAsync(new CacheKey(command.Key), ct);
         return Response.Success(message: "Cache key removed.");
     }
 }

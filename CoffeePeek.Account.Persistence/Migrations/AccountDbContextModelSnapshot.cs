@@ -22,6 +22,31 @@ namespace CoffeePeek.Account.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.AccountDeletionRequestAggregate.AccountDeletionReceipt", b =>
+                {
+                    b.Property<string>("TokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("KeepUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("RequestExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ResendAvailableAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TokenHash");
+
+                    b.HasIndex("KeepUntilUtc");
+
+                    b.ToTable("AccountDeletionReceipts");
+                });
+
             modelBuilder.Entity("CoffeePeek.Account.Domain.Entities.AccountDeletionRequestAggregate.AccountDeletionRequest", b =>
                 {
                     b.Property<Guid>("Id")

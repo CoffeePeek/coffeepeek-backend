@@ -24,6 +24,8 @@ public interface IPushNotificationStore
     Task<NotificationPreferencesDto> GetPreferencesAsync(Guid userId, CancellationToken ct);
     Task SetPreferencesAsync(Guid userId, NotificationPreferencesDto preferences, CancellationToken ct);
     Task RecordActivityAsync(Guid userId, DateTime atUtc, bool checkIn, CancellationToken ct);
+    /// <summary>Plans streak reminders again without recording a visit.</summary>
+    Task RecalculateStreakAsync(Guid userId, CancellationToken ct);
     Task EnqueueAsync(PushNotification notification, CancellationToken ct);
     Task QueueRemindersAsync(int inactiveDays, int repeatDays, CancellationToken ct);
     Task<PushDispatch?> ClaimAsync(CancellationToken ct);

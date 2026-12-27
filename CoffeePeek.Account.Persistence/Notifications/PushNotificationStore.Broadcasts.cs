@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using CoffeePeek.Account.Domain.Entities.Notifications;
+using CoffeePeek.Account.Persistence.Profiles;
 using CoffeePeek.Contract.Dtos.Notifications;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using Microsoft.EntityFrameworkCore;
@@ -71,23 +72,7 @@ public sealed partial class PushNotificationStore
                 recipients = recipients.Where(x => x.Id.CompareTo(after) > 0);
             var users = Now >= broadcast.ExpiresAtUtc ? []
                 : await recipients.OrderBy(x => x.Id).Select(x => x.Id).Take(200).ToArrayAsync(ct);
-            foreach (var userId in users)
-            {
-                await LockedAsync(userId, async () =>
-                {
-                    if (!await ActiveUserAsync(userId, ct)) return;
-                    // Stable across a worker restart or an ambiguous transaction commit.
-                    var notificationId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(
-                        $"broadcast:{broadcast.Id:N}:{userId:N}")).AsSpan(0, 16));
-                    await EnqueueCoreAsync(new PushNotification
-                    {
-                        Id = notificationId, UserId = userId, CreatedByUserId = broadcast.CreatedByUserId,
-                        Category = PushNotificationCategory.Custom, Title = broadcast.Title, Body = broadcast.Body,
-                        CreatedAtUtc = Now, ExpiresAtUtc = broadcast.ExpiresAtUtc
-                    }, ct);
-                    broadcast.QueuedUsers++;
-                }, ct);
-            }
+            await QueueRecipientsAsync(broadcast, users, ct);
             if (users.Length < 200)
                 broadcast.CompletedAtUtc = Now;
             if (users.Length > 0)
@@ -96,6 +81,32 @@ public sealed partial class PushNotificationStore
             await db.SaveChangesAsync(ct);
         }, ct);
         return processed;
+    }
+
+    private async Task QueueRecipientsAsync(NotificationBroadcast broadcast, Guid[] users, CancellationToken ct)
+    {
+        if (users.Length == 0) return;
+        // Everything below is read after the locks, so blocks, settings and devices cannot change until the commit.
+        await ProfileRelationshipTransaction.LockUsersAsync(db, users, ct);
+        var notifications = users.Select(userId => new PushNotification
+        {
+            // Stable across a worker restart or an ambiguous transaction commit.
+            Id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"broadcast:{broadcast.Id:N}:{userId:N}")).AsSpan(0, 16)),
+            UserId = userId, CreatedByUserId = broadcast.CreatedByUserId,
+            Category = PushNotificationCategory.Custom, Title = broadcast.Title, Body = broadcast.Body,
+            CreatedAtUtc = Now, ExpiresAtUtc = broadcast.ExpiresAtUtc
+        }).ToArray();
+        var ids = notifications.Select(n => n.Id).ToArray();
+        var active = await db.Users.Where(x => users.Contains(x.Id) && !x.IsBlocked && !x.IsSoftDelete).Select(x => x.Id).ToHashSetAsync(ct);
+        var existing = await db.PushNotifications.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        var preferences = await db.NotificationPreferences.AsNoTracking().Where(x => users.Contains(x.UserId)).ToDictionaryAsync(x => x.UserId, ct);
+        var devices = (await db.PushDevices.AsNoTracking().Where(x => users.Contains(x.UserId)).ToArrayAsync(ct)).ToLookup(x => x.UserId);
+        foreach (var notification in notifications.Where(n => active.Contains(n.UserId)))
+        {
+            if (existing.TryGetValue(notification.Id, out var queued)) EnsureSame(queued, notification);
+            else Queue(notification, preferences.GetValueOrDefault(notification.UserId), devices[notification.UserId]);
+            broadcast.QueuedUsers++;
+        }
     }
 
     private static NotificationBroadcastDto BroadcastDto(NotificationBroadcast row) =>

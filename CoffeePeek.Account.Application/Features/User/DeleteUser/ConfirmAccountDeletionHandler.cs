@@ -33,6 +33,12 @@ public static class ConfirmAccountDeletionHandler
 
         var tokenHash = tokenService.Hash(command.Token);
         var request = await deletionRequestRepository.GetByTokenHash(tokenHash, ct);
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+
+        // The request is deleted together with the user. The receipt answers a repeat; the event was already published.
+        if (request is null && await deletionRequestRepository.GetReceipt(tokenHash, nowUtc, ct) is { } receipt)
+            return (Response<AccountDeletionRequestResponse>.Success(new AccountDeletionRequestResponse(receipt.RequestId,
+                AccountDeletionRequestStatus.Processing, receipt.RequestExpiresAtUtc, receipt.ResendAvailableAtUtc)), null);
 
         if (request is null)
             return (Response<AccountDeletionRequestResponse>.Error(
@@ -44,7 +50,6 @@ public static class ConfirmAccountDeletionHandler
                 HttpStatusCode.Conflict,
                 "Account deletion request was cancelled."), null);
 
-        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         if (request.Status == AccountDeletionRequestStatus.PendingConfirmation &&
             nowUtc > request.ExpiresAtUtc)
             return (Response<AccountDeletionRequestResponse>.Error(
@@ -68,6 +73,7 @@ public static class ConfirmAccountDeletionHandler
         request.Confirm(command.Reason, command.OtherReason, nowUtc);
         user.RevokeAllSessions();
         await userRepository.Delete(user, ct);
+        await deletionRequestRepository.AddReceipt(new AccountDeletionReceipt(request, nowUtc), nowUtc, ct);
         // Wolverine commits after the handler; finish network calls before SaveChanges acquires the address lock.
         await revokedUserStore.RevokeAccessTokensAsync(user.Id, jwtOptions.Value, ct);
         await sessionTerminationNotifier.NotifyForceLogoutAsync(

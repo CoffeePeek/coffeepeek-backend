@@ -7,13 +7,13 @@ public static class ClearAdminCacheByPatternHandler
 {
     public static async Task<Response<ClearAdminCacheResponse>> Handle(
         ClearAdminCacheByPatternCommand command,
-        ICacheService cacheService,
+        IAdminCacheService cache,
         CancellationToken ct)
     {
         if (!AdminCachePatternValidator.IsAllowed(command.Pattern))
             return Response<ClearAdminCacheResponse>.Error("Pattern is not allowed. It must start with a literal 'prefix:' and cannot target revocation keys.");
 
-        var clearedCount = await cacheService.RemoveByPattern(command.Pattern, ct);
+        var clearedCount = await cache.RemoveByPatternAsync(command.Pattern, ct);
 
         return Response<ClearAdminCacheResponse>.Success(new ClearAdminCacheResponse(clearedCount, command.Pattern));
     }

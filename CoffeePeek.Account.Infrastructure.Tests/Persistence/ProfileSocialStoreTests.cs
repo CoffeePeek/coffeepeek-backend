@@ -95,6 +95,39 @@ public sealed class ProfileSocialStoreTests
         (await store.GetStateAsync(owner.Id, null, Ct)).IsFollowing.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FollowerCount_MatchesTheListTheViewerCanOpen(bool viewerBlocks)
+    {
+        await using var db = Db();
+        var viewer = NewUser("Viewer");
+        var owner = NewUser("Owner");
+        var other = NewUser("Other");
+        db.AddRange(viewer, owner, other);
+        await db.SaveChangesAsync(Ct);
+        var store = Store(db);
+        await store.SetAsync(viewer.Id, owner.Id, true, Ct);
+        await store.SetAsync(other.Id, owner.Id, true, Ct);
+        var block = viewerBlocks ? new UserBlock(viewer.Id, other.Id) : new UserBlock(other.Id, viewer.Id);
+        db.Add(block);
+        await db.SaveChangesAsync(Ct);
+
+        await Matches(viewer.Id, 1);
+        await Matches(null, 2);
+        await Matches(owner.Id, 2);
+        (await store.GetStateAsync(owner.Id, viewer.Id, Ct)).IsFollowing.Should().BeTrue();
+        db.Remove(block);
+        await db.SaveChangesAsync(Ct);
+        await Matches(viewer.Id, 2);
+
+        async Task Matches(Guid? reader, int expected)
+        {
+            (await store.GetStateAsync(owner.Id, reader, Ct)).FollowersCount.Should().Be(expected);
+            (await store.ListAsync(owner.Id, false, 1, 20, Ct, reader)).TotalCount.Should().Be(expected);
+        }
+    }
+
     [Fact]
     public async Task Lists_ArePagedAndValidateBounds()
     {
