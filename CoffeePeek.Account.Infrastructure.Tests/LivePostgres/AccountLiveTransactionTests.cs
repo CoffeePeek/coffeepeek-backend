@@ -57,7 +57,7 @@ public sealed class AccountLiveTransactionTests : IClassFixture<AccountLiveDatab
         var uow = new UnitOfWork<AccountDbContext>(db);
         Task deletion;
         if (admin)
-            deletion = AdminDeleteUserHandler.Handle(new(id, Guid.NewGuid()), users, uow, notifier.Object, revoked.Object, jwt, Ct);
+            deletion = AdminDeleteUserHandler.Handle(new(id, Guid.NewGuid()), users, uow, notifier.Object, revoked.Object, jwt, TimeProvider.System, Ct);
         else
         {
             var request = AccountDeletionRequest.Create(id, "hash", DateTime.UtcNow, TimeSpan.FromHours(24), TimeSpan.FromMinutes(5));

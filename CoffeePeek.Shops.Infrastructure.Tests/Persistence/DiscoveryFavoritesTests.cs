@@ -16,6 +16,24 @@ namespace CoffeePeek.Shops.Infrastructure.Tests.Persistence;
 public sealed class DiscoveryFavoritesTests
 {
     [Fact]
+    public async Task DeleteForOwnerRemovesEveryKindOnceAndKeepsOtherPeople()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var owner = Guid.NewGuid(); var other = Guid.NewGuid(); var entity = Guid.NewGuid();
+        db.DiscoveryFavorites.AddRange(new(owner, "coffee_shop", entity), new(owner, "roaster", entity),
+            new(owner, "drink", entity), new(other, "drink", entity));
+        await db.SaveChangesAsync(ct);
+        var store = new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>());
+
+        await store.DeleteForOwnerAsync(owner, ct);
+        await store.DeleteForOwnerAsync(owner, ct);
+
+        Assert.Equal(other, Assert.Single(await db.DiscoveryFavorites.ToArrayAsync(ct)).UserId);
+    }
+
+    [Fact]
     public async Task HeartAddsToCanonicalDefaultAndUnheartRemovesEveryOwnedMembership()
     {
         var ct = TestContext.Current.CancellationToken;

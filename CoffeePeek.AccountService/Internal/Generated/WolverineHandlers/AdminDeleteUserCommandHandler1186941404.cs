@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System;
 using System.Collections.Generic;
 
 namespace Internal.Generated.WolverineHandlers
@@ -19,8 +20,9 @@ namespace Internal.Generated.WolverineHandlers
         private readonly Microsoft.Extensions.Logging.ILogger<CoffeePeek.AccountService.Realtime.SignalRSessionTerminationNotifier> _loggerOfSignalRSessionTerminationNotifier;
         private readonly Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Auth.Options.JWTOptions> _optionsOfJwtOptions;
         private readonly System.Collections.Generic.IEnumerable<Wolverine.EntityFrameworkCore.IDomainEventScraper> _domainEventScraperIEnumerable;
+        private readonly System.TimeProvider _timeProvider;
 
-        public AdminDeleteUserCommandHandler1186941404(CoffeePeek.Shared.Auth.IRevokedUserStore revokedUserStore, Microsoft.AspNetCore.SignalR.IHubContext<CoffeePeek.AccountService.Realtime.SessionHub, CoffeePeek.AccountService.Realtime.ISessionHubClient> hubContextOfSessionHubAndSessionHubClient, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory serviceScopeFactory, Microsoft.Extensions.Logging.ILogger<CoffeePeek.AccountService.Realtime.SignalRSessionTerminationNotifier> loggerOfSignalRSessionTerminationNotifier, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Auth.Options.JWTOptions> optionsOfJwtOptions, System.Collections.Generic.IEnumerable<Wolverine.EntityFrameworkCore.IDomainEventScraper> domainEventScraperIEnumerable)
+        public AdminDeleteUserCommandHandler1186941404(CoffeePeek.Shared.Auth.IRevokedUserStore revokedUserStore, Microsoft.AspNetCore.SignalR.IHubContext<CoffeePeek.AccountService.Realtime.SessionHub, CoffeePeek.AccountService.Realtime.ISessionHubClient> hubContextOfSessionHubAndSessionHubClient, Microsoft.Extensions.DependencyInjection.IServiceScopeFactory serviceScopeFactory, Microsoft.Extensions.Logging.ILogger<CoffeePeek.AccountService.Realtime.SignalRSessionTerminationNotifier> loggerOfSignalRSessionTerminationNotifier, Microsoft.Extensions.Options.IOptions<CoffeePeek.Shared.Auth.Options.JWTOptions> optionsOfJwtOptions, System.Collections.Generic.IEnumerable<Wolverine.EntityFrameworkCore.IDomainEventScraper> domainEventScraperIEnumerable, System.TimeProvider timeProvider)
         {
             _revokedUserStore = revokedUserStore;
             _hubContextOfSessionHubAndSessionHubClient = hubContextOfSessionHubAndSessionHubClient;
@@ -28,6 +30,7 @@ namespace Internal.Generated.WolverineHandlers
             _loggerOfSignalRSessionTerminationNotifier = loggerOfSignalRSessionTerminationNotifier;
             _optionsOfJwtOptions = optionsOfJwtOptions;
             _domainEventScraperIEnumerable = domainEventScraperIEnumerable;
+            _timeProvider = timeProvider;
         }
 
 
@@ -60,11 +63,15 @@ namespace Internal.Generated.WolverineHandlers
                 System.Diagnostics.Activity.Current?.SetTag("handler.type", "CoffeePeek.Account.Application.Features.Admin.Users.AdminDeleteUserHandler");
                 
                 // The actual message execution
-                var outgoing1 = await CoffeePeek.Account.Application.Features.Admin.Users.AdminDeleteUserHandler.Handle(adminDeleteUserCommand, userRepository, unitOfWorkOfAccountDbContext, signalRSessionTerminationNotifier, _revokedUserStore, _optionsOfJwtOptions, cancellation).ConfigureAwait(false);
+                (var outgoing1, var outgoing2) = await CoffeePeek.Account.Application.Features.Admin.Users.AdminDeleteUserHandler.Handle(adminDeleteUserCommand, userRepository, unitOfWorkOfAccountDbContext, signalRSessionTerminationNotifier, _revokedUserStore, _optionsOfJwtOptions, _timeProvider, cancellation).ConfigureAwait(false);
 
                 
                 // Outgoing, cascaded message
                 await context.EnqueueCascadingAsync(outgoing1).ConfigureAwait(false);
+
+                
+                // Outgoing, cascaded message
+                await context.EnqueueCascadingAsync(outgoing2).ConfigureAwait(false);
 
                 
                 // Added by EF Core Transaction Middleware

@@ -102,4 +102,11 @@ public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressSer
         if (ownedTransaction != null) await ownedTransaction.CommitAsync(ct);
     }
 
+    public async Task DeleteForOwnerAsync(Guid owner, CancellationToken ct)
+    {
+        var favorites = await db.DiscoveryFavorites.Where(f => f.UserId == owner).ToArrayAsync(ct);
+        db.DiscoveryFavorites.RemoveRange(favorites);
+        await db.SaveChangesAsync(ct);
+    }
+
 }

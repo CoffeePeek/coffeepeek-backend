@@ -29,21 +29,23 @@ namespace Internal.Generated.WolverineHandlers
             Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<Wolverine.Runtime.ScopedMessageContextHolder>(serviceScope.ServiceProvider).Context = context;
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var shopsDbContext = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Persistance.Configuration.ShopsDbContext>(serviceScope.ServiceProvider);
-            var unitOfWorkOfShopsDbContext = new CoffeePeek.Shared.Persistence.Data.UnitOfWork<CoffeePeek.Shops.Persistance.Configuration.ShopsDbContext>(shopsDbContext);
-            var shelfBagRepository = new CoffeePeek.Shops.Persistance.Shelf.ShelfBagRepository(shopsDbContext);
             var loyaltyPrivacyStore = new CoffeePeek.Shops.Persistance.Loyalty.LoyaltyPrivacyStore(shopsDbContext, _timeProvider);
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var attributionPrivacyStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Attribution.IAttributionPrivacyStore>(serviceScope.ServiceProvider);
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
+            var discoveryFavoritesStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Discovery.IDiscoveryFavoritesStore>(serviceScope.ServiceProvider);
+            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
+            var shelfProfileStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Shelf.IShelfProfileStore>(serviceScope.ServiceProvider);
+            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var favoriteCollectionsStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Discovery.IFavoriteCollectionsStore>(serviceScope.ServiceProvider);
             // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
             var savedCollectionsStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Discovery.ISavedCollectionsStore>(serviceScope.ServiceProvider);
-            // This service has been marked as requiring service location independent of Wolverine's ability to use constructor injection of everything else
-            var shelfProfileStore = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<CoffeePeek.Shops.Application.Features.Shelf.IShelfProfileStore>(serviceScope.ServiceProvider);
+            var unitOfWorkOfShopsDbContext = new CoffeePeek.Shared.Persistence.Data.UnitOfWork<CoffeePeek.Shops.Persistance.Configuration.ShopsDbContext>(shopsDbContext);
+            var shelfBagRepository = new CoffeePeek.Shops.Persistance.Shelf.ShelfBagRepository(shopsDbContext);
             // The actual message body
             var accountDeletionRequestedV1 = (CoffeePeek.Contract.Events.Account.AccountDeletionRequestedV1)context.Envelope.Message;
 
-
+            
             // Enroll the DbContext & IMessagingContext in the outgoing Wolverine outbox transaction
             var efCoreEnvelopeTransaction = new Wolverine.EntityFrameworkCore.Internals.EfCoreEnvelopeTransaction(shopsDbContext, context, _domainEventScraperIEnumerable);
             await context.EnlistInOutboxAsync(efCoreEnvelopeTransaction).ConfigureAwait(false);
@@ -55,31 +57,35 @@ namespace Internal.Generated.WolverineHandlers
 
             try
             {
-
+                
                 // The actual message execution
                 await CoffeePeek.Shops.Application.Features.Shelf.DeleteAccountShelf.DeleteAccountShelfHandler.Handle(accountDeletionRequestedV1, shelfBagRepository, context, unitOfWorkOfShopsDbContext, cancellation).ConfigureAwait(false);
 
-
+                
                 // The actual message execution
                 await CoffeePeek.Shops.Application.Features.Shelf.DeleteAccountShelf.DeleteShelfProfilePreferenceHandler.Handle(accountDeletionRequestedV1, shelfProfileStore, cancellation).ConfigureAwait(false);
 
-
+                
                 // The actual message execution
                 await CoffeePeek.Shops.Application.Features.Loyalty.DeleteAccountLoyaltyHandler.Handle(accountDeletionRequestedV1, loyaltyPrivacyStore, cancellation).ConfigureAwait(false);
 
-
+                
                 // The actual message execution
                 await CoffeePeek.Shops.Application.Features.Discovery.DeleteAccountFavoriteCollectionsHandler.Handle(accountDeletionRequestedV1, favoriteCollectionsStore, cancellation).ConfigureAwait(false);
 
+                
+                // The actual message execution
+                await CoffeePeek.Shops.Application.Features.Discovery.DeleteAccountFavoritesHandler.Handle(accountDeletionRequestedV1, discoveryFavoritesStore, cancellation).ConfigureAwait(false);
 
+                
                 // The actual message execution
                 await CoffeePeek.Shops.Application.Features.Discovery.DeleteAccountSavedCollectionsHandler.Handle(accountDeletionRequestedV1, savedCollectionsStore, cancellation).ConfigureAwait(false);
 
-
+                
                 // The actual message execution
                 await CoffeePeek.Shops.Application.Features.Attribution.DeleteAccountAttributionHandler.Handle(accountDeletionRequestedV1, attributionPrivacyStore, cancellation).ConfigureAwait(false);
 
-
+                
                 // Added by EF Core Transaction Middleware
                 var result_of_SaveChangesAsync = await shopsDbContext.SaveChangesAsync(cancellation).ConfigureAwait(false);
 
@@ -98,7 +104,7 @@ namespace Internal.Generated.WolverineHandlers
     }
 
     // END: AccountDeletionRequestedV1Handler716491709
-
-
+    
+    
 }
 
