@@ -12,6 +12,9 @@ namespace CoffeePeek.Account.Persistence.Notifications;
 
 public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvider time) : IPushNotificationStore
 {
+    // Bounds one claim, so broadcasts and maintenance still run between long series of skipped deliveries.
+    private const int MaxExaminedPerClaim = 500;
+
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
     public Task RegisterDeviceAsync(Guid userId, Guid installationId, string token, CancellationToken ct) =>
@@ -169,34 +172,42 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
         }
     }
 
+    /// <summary>
+    /// Null means the queue has nothing due. Deliveries that must not be sent are finished in the same pass,
+    /// so a run of expired ones does not hold back the next live push.
+    /// </summary>
     public async Task<PushDispatch?> ClaimAsync(CancellationToken ct)
     {
-        db.ChangeTracker.Clear();
-        var now = Now;
-        var delivery = await db.PushDeliveries.Include(x => x.Notification)
-            .Where(x => x.FinishedAtUtc == null && x.NextAttemptAtUtc <= now
-                && (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= now))
-            .OrderBy(x => x.NextAttemptAtUtc).ThenBy(x => x.Id).FirstOrDefaultAsync(ct);
-        if (delivery is null) return null;
-        var n = delivery.Notification;
-        var device = await db.PushDevices.FindAsync([delivery.DeviceId], ct);
-        var preferences = await db.NotificationPreferences.FindAsync([n.UserId], ct);
-        if (device is null || device.UserId != n.UserId || device.Revision != delivery.DeviceRevision
-            || !await ActiveUserAsync(n.UserId, ct) || !Allowed(preferences, n.Category)
-            || (n.Category == PushNotificationCategory.NewShop && preferences?.AcceptsNewShop(n.CityId) != true)
-            || n.ExpiresAtUtc <= now || delivery.Attempts >= 8
-            || (n.Category == PushNotificationCategory.Inactivity && preferences is not null
-                && (preferences.LastSeenAtUtc > n.CreatedAtUtc || preferences.LastCheckInAtUtc > n.CreatedAtUtc)))
+        for (var examined = 0; examined < MaxExaminedPerClaim; examined++)
         {
-            delivery.FinishedAtUtc = now;
-            delivery.Outcome = "Skipped";
+            db.ChangeTracker.Clear();
+            var now = Now;
+            var delivery = await db.PushDeliveries.Include(x => x.Notification)
+                .Where(x => x.FinishedAtUtc == null && x.NextAttemptAtUtc <= now
+                    && (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= now))
+                .OrderBy(x => x.NextAttemptAtUtc).ThenBy(x => x.Id).FirstOrDefaultAsync(ct);
+            if (delivery is null) return null;
+            var n = delivery.Notification;
+            var device = await db.PushDevices.FindAsync([delivery.DeviceId], ct);
+            var preferences = await db.NotificationPreferences.FindAsync([n.UserId], ct);
+            if (device is null || device.UserId != n.UserId || device.Revision != delivery.DeviceRevision
+                || !await ActiveUserAsync(n.UserId, ct) || !Allowed(preferences, n.Category)
+                || (n.Category == PushNotificationCategory.NewShop && preferences?.AcceptsNewShop(n.CityId) != true)
+                || n.ExpiresAtUtc <= now || delivery.Attempts >= 8
+                || (n.Category == PushNotificationCategory.Inactivity && preferences is not null
+                    && (preferences.LastSeenAtUtc > n.CreatedAtUtc || preferences.LastCheckInAtUtc > n.CreatedAtUtc)))
+            {
+                delivery.FinishedAtUtc = now;
+                delivery.Outcome = "Skipped";
+            }
+            delivery.Revision = Guid.NewGuid();
+            delivery.LeaseUntilUtc = now.AddMinutes(2);
+            delivery.Attempts++;
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { continue; } // Another worker took this one.
+            if (delivery.FinishedAtUtc is null) return new(delivery.Id, delivery.Revision, device!.Token, n);
         }
-        delivery.Revision = Guid.NewGuid();
-        delivery.LeaseUntilUtc = now.AddMinutes(2);
-        delivery.Attempts++;
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return null; }
-        return delivery.FinishedAtUtc is null ? new(delivery.Id, delivery.Revision, device!.Token, n) : null;
+        return null;
     }
 
     public async Task CompleteAsync(PushDispatch dispatch, PushSendResult result, CancellationToken ct)

@@ -1,3 +1,4 @@
+using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Persistence.Profiles;
 using CoffeePeek.Contract.Dtos.Profiles;
 using CoffeePeek.Shared.Kernel.Options;
@@ -68,6 +69,38 @@ public sealed class AccountLiveProfileSocialTests : IClassFixture<AccountLiveDat
         (await check.UserRoasterCredits.CountAsync(c => c.UserId == author, Ct)).Should().Be(6);
         (await check.Users.SingleAsync(u => u.Id == author, Ct)).Statistics.AddedRoastersCount.Should().Be(6);
         await new RoasterContributionStore(check).CreditAsync(Guid.NewGuid(), Guid.NewGuid(), Ct);
+    }
+
+    [Theory]
+    [InlineData(UserContributionKind.CheckIn)]
+    [InlineData(UserContributionKind.ApprovedShop)]
+    public async Task ConcurrentContributions_CountEachEntityOnceAndLoseNone(UserContributionKind kind)
+    {
+        var author = await fixture.RegisterAsync("Counts" + Guid.NewGuid().ToString("N")[..8], true, Ct);
+        var replayed = Guid.NewGuid();
+        Guid[] entities = [.. Enumerable.Repeat(replayed, 5), .. Enumerable.Range(0, 5).Select(_ => Guid.NewGuid())];
+        async Task<bool> Credit(UserContributionKind what, Guid user, Guid entity)
+        {
+            await using var db = fixture.Context();
+            return await new UserContributionStore(db).CreditAsync(what, user, entity, Ct);
+        }
+
+        (await Task.WhenAll(entities.Select(x => Credit(kind, author, x)))).Should().AllBeEquivalentTo(true);
+        (await Credit(kind, author, replayed)).Should().BeTrue();
+
+        async Task<(int CheckIns, int Shops)> Counts()
+        {
+            await using var check = fixture.Context();
+            var statistics = (await check.Users.SingleAsync(u => u.Id == author, Ct)).Statistics;
+            return (statistics.CheckInCount, statistics.AddedShopsCount);
+        }
+        (await Counts()).Should().Be(kind == UserContributionKind.CheckIn ? (6, 0) : (0, 6));
+        // The same ID of another kind is a different contribution.
+        await Credit(kind == UserContributionKind.CheckIn ? UserContributionKind.ApprovedShop : UserContributionKind.CheckIn, author, replayed);
+        (await Counts()).Should().Be(kind == UserContributionKind.CheckIn ? (6, 1) : (1, 6));
+        (await Credit(kind, Guid.NewGuid(), Guid.NewGuid())).Should().BeFalse();
+        var empty = () => Credit(kind, author, Guid.Empty);
+        await empty.Should().ThrowAsync<ArgumentException>();
     }
 
     private static ProfileSocialStore Store(CoffeePeek.Account.Persistence.Configuration.AccountDbContext db) => new(db,

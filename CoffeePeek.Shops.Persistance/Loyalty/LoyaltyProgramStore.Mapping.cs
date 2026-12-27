@@ -30,7 +30,8 @@ public sealed partial class LoyaltyProgramStore
         var program = await db.Set<LoyaltyProgram>().AsNoTracking().SingleAsync(x => x.BusinessId == member.BusinessId && x.Id == member.ProgramId, ct);
         var rule = await RuleDto(member.BusinessId, member.RuleVersionId, ct);
         var next = program.CurrentRuleVersionId is { } id && id != member.RuleVersionId ? await RuleDto(member.BusinessId, id, ct) : null;
-        return new(member.Id, member.BusinessId, member.ProgramId, program.Name, program.Status, member.Progress, rule, next,
+        var progress = (await ExpiredCards(member.BusinessId, [member.Id], Now, ct)).Count > 0 ? 0 : member.Progress;
+        return new(member.Id, member.BusinessId, member.ProgramId, program.Name, program.Status, progress, rule, next,
             program.Status == LoyaltyProgramStatus.Active && (await ValidPoints(member.BusinessId, rule.PointIds, ct)).Length == rule.PointIds.Length && rule.PointIds.Length > 0);
     }
     internal async Task<LoyaltyPoint[]> ValidPoints(Guid businessId, Guid[] pointIds, CancellationToken ct, bool locked = false)

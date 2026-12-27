@@ -1,42 +1,42 @@
-using CoffeePeek.Account.Domain.Entities.RoleAggregate;
+using CoffeePeek.Account.Application.Common.Interfaces;
 using CoffeePeek.Account.Domain.Entities.UserAggregate;
 using CoffeePeek.Account.Infrastructure.Consumers;
 using CoffeePeek.Contract.Dtos.CoffeeShop;
 using CoffeePeek.Contract.Events.Moderation;
-using CoffeePeek.Shared.Kernel;
 using FluentAssertions;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace CoffeePeek.Account.Infrastructure.Tests.Consumers;
 
 public class ModerationShopApprovedAccountHandlerTests
 {
+    private static readonly ModerationShopApprovedEvent Message = new(Guid.NewGuid(),
+        new ShopDto { Id = Guid.NewGuid(), Name = "Cafe", Photos = [], CheckIns = [] });
+
     [Fact]
-    public async Task Handle_PassesCancellationTokenToGetByIdAndSaveChanges()
+    public async Task Handle_CreditsTheAuthorByShopIdAndForwardsCancellation()
     {
-        var userRepo = new Mock<IUserRepository>();
-        var unitOfWork = new Mock<IUnitOfWork>();
-        var logger = new Mock<ILogger<ModerationShopApprovedAccountHandler>>();
         using var cts = new CancellationTokenSource();
-        var ct = cts.Token;
+        var store = new Mock<IUserContributionStore>(MockBehavior.Strict);
+        store.Setup(s => s.CreditAsync(UserContributionKind.ApprovedShop, Message.UserId!.Value, Message.Shop.Id, cts.Token))
+            .ReturnsAsync(true);
 
-        var user = User.Register("user@example.com", "testuser", "hash", Role.Create("User"));
-        userRepo.Setup(r => r.GetById(user.Id, ct)).ReturnsAsync(user);
-        unitOfWork.Setup(u => u.SaveChangesAsync(ct)).ReturnsAsync(1);
+        await Handler(store.Object).Handle(Message, cts.Token);
 
-        var sut = new ModerationShopApprovedAccountHandler(userRepo.Object, unitOfWork.Object, logger.Object);
-        var message = new ModerationShopApprovedEvent(user.Id, new ShopDto
-        {
-            Name = "Cafe",
-            Photos = [],
-            CheckIns = []
-        });
-
-        await sut.Handle(message, ct);
-
-        user.Statistics.AddedShopsCount.Should().Be(1);
-        userRepo.Verify(r => r.GetById(user.Id, ct), Times.Once);
-        unitOfWork.Verify(u => u.SaveChangesAsync(ct), Times.Once);
+        store.VerifyAll();
     }
+
+    [Fact]
+    public async Task Handle_IgnoresAnonymousShopsAndFailsForMissingAuthor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await Handler(new Mock<IUserContributionStore>(MockBehavior.Strict).Object).Handle(Message with { UserId = null }, ct);
+
+        var act = () => Handler(Mock.Of<IUserContributionStore>()).Handle(Message, ct);
+        await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    private static ModerationShopApprovedAccountHandler Handler(IUserContributionStore store) =>
+        new(store, NullLogger<ModerationShopApprovedAccountHandler>.Instance);
 }
