@@ -36,7 +36,7 @@ public sealed class CanonicalSavedCollectionDefaultMigrationLiveTests
             await db.Database.MigrateAsync(Ct);
             Assert.False(db.Database.HasPendingModelChanges());
             Assert.Equal(legacySchema, await LegacySchemaAsync(db));
-            var store = new SavedCollectionsStore(db, Mock.Of<IPublicAddressService>(),
+            var store = new SavedCollectionsStore(db,
                 Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
             await using (var transaction = await db.Database.BeginTransactionAsync(Ct))
             {

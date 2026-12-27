@@ -854,6 +854,19 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CheckInAggregate.AuthorNameVersion", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("AuthorNameVersions", (string)null);
+                });
+
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CheckInAggregate.CheckIn", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1003,6 +1016,9 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.HasIndex("FirstPublishedAtUtc", "Id")
                         .IsDescending()
                         .HasFilter("\"DeletedAtUtc\" IS NULL AND \"Visibility\" = 1 AND \"ModerationState\" = 2 AND \"ApprovedRevision\" = \"ContentRevision\" AND \"FirstPublishedAtUtc\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "CreatedAtUtc")
+                        .HasFilter("\"DeletedAtUtc\" IS NULL");
 
                     b.HasIndex("UserId", "ShelfBagId")
                         .HasFilter("\"ShelfBagId\" IS NOT NULL");

@@ -179,7 +179,7 @@ public sealed partial class DiscoveryHttpContractTests : IAsyncLifetime
         addresses.Setup(a => a.ResolveAsync(PublicAddressKind.City, "minsk", It.IsAny<CancellationToken>())).ReturnsAsync(city);
         addresses.Setup(a => a.GetForReadAsync(PublicAddressKind.City, It.IsAny<Guid[]>(), It.IsAny<CancellationToken>())).ReturnsAsync([city]);
         addresses.Setup(a => a.GetForReadAsync(PublicAddressKind.CoffeeShop, It.IsAny<Guid[]>(), It.IsAny<CancellationToken>())).ReturnsAsync([shop]);
-        checkIns.Setup(c => c.GetVisitedShopIdsAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync([shopId]);
+        checkIns.Setup(c => c.GetVisitedShopIdsAsync(userId, new[] { shopId }, It.IsAny<CancellationToken>())).ReturnsAsync([shopId]);
         legacyShops.Setup(s => s.Search(It.IsAny<SearchCoffeeShopsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((new[] { new ShortShopDto { Id = shopId, CityId = cityId, Name = "Example coffee", Photos = [], Rating = 4.5m } }, 3));
 

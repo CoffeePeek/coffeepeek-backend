@@ -45,7 +45,7 @@ public sealed class SavedCollectionBatchLiveTests
                 { Kind = "roaster", Slug = roaster.PublicSlug! }).ToArray();
             var missing = new FavoriteCollectionSelection { Kind = "roaster", Slug = "missing-roaster" };
             var owner = Guid.NewGuid();
-            var store = new SavedCollectionsStore(db, new PublicAddressService(db),
+            var store = new SavedCollectionsStore(db,
                 Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
 

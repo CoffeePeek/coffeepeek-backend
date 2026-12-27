@@ -307,8 +307,8 @@ public sealed class DiscoveryQueryLiveTests : IClassFixture<ShopsLiveDatabase>
         await using var second = fixture.Context(false);
         var roaster = AddRoaster(first, Key()); await first.SaveChangesAsync(Ct);
         var user = Guid.NewGuid();
-        var firstStore = new DiscoveryFavoritesStore(first, Mock.Of<IPublicAddressService>());
-        var secondStore = new DiscoveryFavoritesStore(second, Mock.Of<IPublicAddressService>());
+        var firstStore = new DiscoveryFavoritesStore(first);
+        var secondStore = new DiscoveryFavoritesStore(second);
         await firstStore.SetAsync(user, "roaster", roaster.PublicSlug!, true, Ct);
         first.ChangeTracker.Clear();
         await first.DiscoveryFavorites.FindAsync([user, "roaster", roaster.Id], Ct);
@@ -327,7 +327,7 @@ public sealed class DiscoveryQueryLiveTests : IClassFixture<ShopsLiveDatabase>
         var user = Guid.NewGuid();
         await using (var transaction = await db.Database.BeginTransactionAsync(Ct))
         {
-            await new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>())
+            await new DiscoveryFavoritesStore(db)
                 .SetAsync(user, "roaster", roaster.PublicSlug!, true, Ct);
             Assert.Same(transaction, db.Database.CurrentTransaction);
             Assert.Single(await db.SavedCollections.Where(c => c.OwnerId == user && c.IsDefault).ToArrayAsync(Ct));
