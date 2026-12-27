@@ -236,7 +236,11 @@ public sealed partial class LoyaltyProgramsLiveTests
         await Remove(s, invited.Id);
 
         await using var db = fixture.Context(false);
-        await new LoyaltyPrivacyStore(db, clock).ForgetPersonAsync(owner, Ct);
+        await using (var tx = await db.Database.BeginTransactionAsync(Ct))
+        {
+            await new LoyaltyPrivacyStore(db, clock).ForgetPersonAsync(owner, Ct);
+            await tx.CommitAsync(Ct);
+        }
 
         Assert.False(await db.Set<LoyaltyStaffInvitation>().AnyAsync(x => x.CreatorUserId == owner, Ct));
         Assert.False(await db.Set<LoyaltyStaffGrant>().AnyAsync(x => x.RevokedByUserId == owner, Ct));

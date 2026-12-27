@@ -19,6 +19,7 @@ public sealed partial class LoyaltyOrderStore
             (paid && input.QuoteId is null) || input.QuoteRevision <= 0)
             throw Invalid();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, input.ActorId);
         var orders = db.Set<LoyaltyOrder>().AsNoTracking().Where(x => x.Id == input.OrderId && x.ActorId == input.ActorId);
         var point = await orders.Select(x => (Guid?)x.PointId).SingleOrDefaultAsync(ct) ?? throw Missing();
         var access = await presentations.RequireWorkAsync(input.ActorId, point, ct);

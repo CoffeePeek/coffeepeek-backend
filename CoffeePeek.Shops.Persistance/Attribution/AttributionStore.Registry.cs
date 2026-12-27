@@ -37,6 +37,7 @@ public sealed partial class AttributionStore
     public async Task<AttributionPublisherDto> PatchPublisherAsync(Guid id, AttributionPatchPublisherRequest request, long revision, Guid actor, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+        await LockActorAsync(actor, ct);
         await LockAsync("publisher:" + id, ct);
         var row = await db.Set<AcquisitionPublisher>().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new AttributionException("Publisher not found.", 404, "RESOURCE_NOT_FOUND");
         Revision(row.Revision, revision);
@@ -67,6 +68,7 @@ public sealed partial class AttributionStore
     public async Task<AttributionCampaignDto> PatchCampaignAsync(Guid id, AttributionPatchCampaignRequest request, long revision, Guid actor, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+        await LockActorAsync(actor, ct);
         await LockAsync("campaign:" + id, ct);
         var row = await db.Set<AcquisitionCampaign>().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new AttributionException("Campaign not found.", 404, "RESOURCE_NOT_FOUND");
         Revision(row.Revision, revision);
@@ -216,6 +218,7 @@ public sealed partial class AttributionStore
     public async Task<AttributionLinkDto> PatchLinkAsync(Guid id, AttributionPatchLinkRequest request, long revision, Guid actor, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+        await LockActorAsync(actor, ct);
         await LockAsync("link:" + id, ct);
         var row = await db.Set<AcquisitionLink>().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new AttributionException("Link not found.", 404, "LINK_NOT_FOUND");
         Revision(row.Revision, revision);

@@ -38,6 +38,7 @@ public sealed partial class LoyaltyPresentationStore(ShopsDbContext db, LoyaltyP
             .Where(x => x.Id == command.MembershipId && x.UserId == command.ActorId);
         var business = await owned.Select(x => (Guid?)x.BusinessId).SingleOrDefaultAsync(ct) ?? throw Missing();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, command.ActorId);
         await programs.BusinessAsync(business, ct);
         var member = await owned.SingleOrDefaultAsync(ct) ?? throw Missing();
         var previous = await db.Set<LoyaltyPresentation>().AsNoTracking().SingleOrDefaultAsync(x =>

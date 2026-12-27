@@ -11,6 +11,7 @@ public sealed partial class LoyaltyProgramStore
         Identity(command.ActorId, command.RequestId);
         var identity = await db.Set<LoyaltyProgram>().AsNoTracking().Where(x => x.Id == command.ProgramId).Select(x => new { x.BusinessId }).SingleOrDefaultAsync(ct) ?? throw Missing();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, command.ActorId);
         var business = await BusinessAsync(identity.BusinessId, ct);
         var program = await ProgramAsync(business.Id, command.ProgramId, ct);
         var hash = Hash(new { command.ProgramId });

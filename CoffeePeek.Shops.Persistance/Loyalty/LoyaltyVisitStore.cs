@@ -91,10 +91,14 @@ public sealed partial class LoyaltyVisitStore(ShopsDbContext db, LoyaltyProgramS
     }
 
     /// <summary>Only people who may show this café's QR today, so revoking access also stops a code already on screen.</summary>
-    private async Task<Guid[]> PresentersAsync(LoyaltyBusiness business, Guid point, CancellationToken ct) =>
-        [business.OwnerUserId, .. await db.Set<LoyaltyStaffGrant>().Where(x => x.BusinessId == business.Id && x.IsActive &&
+    private async Task<Guid[]> PresentersAsync(LoyaltyBusiness business, Guid point, CancellationToken ct)
+    {
+        Guid[] people = [business.OwnerUserId, .. await db.Set<LoyaltyStaffGrant>().Where(x => x.BusinessId == business.Id && x.IsActive &&
             db.Set<LoyaltyGrantPoint>().Any(g => g.BusinessId == business.Id && g.GrantId == x.Id && g.PointId == point))
             .Select(x => x.UserId).ToArrayAsync(ct)];
+        var deleted = await db.DeletedAccounts.Where(x => people.Contains(x.UserId)).Select(x => x.UserId).ToArrayAsync(ct);
+        return [.. people.Except(deleted)];
+    }
 
     private async Task<Source?> SourceAsync(string code, Cafe cafe, LoyaltyCodePurpose printed, LoyaltyCodePurpose phone,
         Guid[] scope, CancellationToken ct)

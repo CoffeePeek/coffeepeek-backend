@@ -40,6 +40,7 @@ public sealed class LoyaltyBaristaStore(ShopsDbContext db, LoyaltyProgramStore p
         if (user == command.ActorId) throw new ValidationException("The owner already has access.", "OWN_ACCOUNT");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, command.ActorId, user);
         var point = await OwnedPointAsync(command.ActorId, command.ShopId, ct);
         var current = await CurrentAsync(point, ct);
         var known = current.SingleOrDefault(x => x.Invitation.RecipientUserId == user);
@@ -59,6 +60,7 @@ public sealed class LoyaltyBaristaStore(ShopsDbContext db, LoyaltyProgramStore p
     public async Task<LoyaltyBaristaDto[]> RemoveAsync(RemoveLoyaltyBaristaCommand command, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, command.ActorId);
         var point = await OwnedPointAsync(command.ActorId, command.ShopId, ct);
         var current = await CurrentAsync(point, ct);
         if (current.SingleOrDefault(x => x.Invitation.Id == command.BaristaId) is { } removed)
@@ -96,6 +98,7 @@ public sealed class LoyaltyBaristaStore(ShopsDbContext db, LoyaltyProgramStore p
     {
         var actor = command.ActorId;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, actor);
         var businessId = await db.Set<LoyaltyStaffInvitation>().Where(x => x.Id == command.InvitationId && x.RecipientUserId == actor)
             .Select(x => (Guid?)x.BusinessId).SingleOrDefaultAsync(ct) ?? throw Missing();
         await programs.BusinessAsync(businessId, ct);

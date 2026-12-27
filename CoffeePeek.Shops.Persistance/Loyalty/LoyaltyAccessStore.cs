@@ -15,6 +15,7 @@ public sealed partial class LoyaltyAccessStore(ShopsDbContext db, ILoyaltyShopAc
         var ids = PointIds(command.PointIds);
         var now = clock.GetUtcNow().UtcDateTime;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, command.ActorId, command.RecipientUserId);
         var business = await LockBusinessAsync(command.BusinessId, ct);
         RequireOwner(business, command.ActorId);
         await RequireScopeAsync(business, ids, true, ct);
@@ -49,6 +50,7 @@ public sealed partial class LoyaltyAccessStore(ShopsDbContext db, ILoyaltyShopAc
     {
         RequireIdentity(command.ActorId, command.RequestId);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, command.ActorId);
         var business = await LockBusinessAsync(command.BusinessId, ct);
         var invite = await db.Set<LoyaltyStaffInvitation>().SingleOrDefaultAsync(x =>
             x.BusinessId == business.Id && x.Id == command.InvitationId && x.RecipientUserId == command.ActorId, ct)
@@ -84,6 +86,7 @@ public sealed partial class LoyaltyAccessStore(ShopsDbContext db, ILoyaltyShopAc
     {
         RequireIdentity(command.ActorId, command.RequestId);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, command.ActorId);
         var business = await LockBusinessAsync(command.BusinessId, ct);
         RequireOwner(business, command.ActorId);
         if (await db.Set<LoyaltyStaffGrant>().AnyAsync(x => x.BusinessId == business.Id &&

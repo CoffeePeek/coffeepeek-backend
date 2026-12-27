@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using CoffeePeek.Contract.Dtos.Attribution;
 using CoffeePeek.Shops.Application.Features.Attribution;
 using CoffeePeek.Shops.Domain.Aggregates.AttributionAggregate;
+using CoffeePeek.Shops.Persistance.AccountDeletion;
 using CoffeePeek.Shops.Persistance.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -29,6 +30,17 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
         var value = BinaryPrimitives.ReadInt64BigEndian(SHA256.HashData(Encoding.UTF8.GetBytes("coffeepeek-attribution:" + key)));
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({value})", ct);
     }
+    /// <summary>The account lock comes before every other one, as in the account cleanup.</summary>
+    private async Task LockActorAsync(Guid actor, CancellationToken ct)
+    {
+        await LockAsync("account:" + actor, ct);
+        await RequireAccountAsync(actor, ct);
+    }
+    private async Task RequireAccountAsync(Guid user, CancellationToken ct)
+    {
+        if (await DeletedAccountGuard.IsDeletedAsync(db, user, ct))
+            throw new AttributionException("Account was deleted.", 409, "ACCOUNT_DELETED");
+    }
     private async Task<AttributionResult<T>> ExecuteAsync<T>(string scope, object request, AttributionCall call, Func<Task<T>> operation, CancellationToken ct, bool analytics = false, params string[] lockKeys)
     {
         AttributionRules.Require(call.IdempotencyKey != Guid.Empty, "Idempotency-Key is required.");
@@ -38,10 +50,14 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
             .Where(x => x.TokenHash == AttributionSecrets.Hash(call.ObserverToken)).Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct);
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         var keys = lockKeys.Concat([$"idempotency:{scopeHash}:{call.IdempotencyKey}"]);
+        if (call.UserId is { } account)
+            keys = keys.Append("account:" + account);
         if (observerId.HasValue)
             keys = keys.Append($"observer:{observerId.Value}");
         foreach (var key in keys.Distinct().Order(StringComparer.Ordinal))
             await LockAsync(key, ct);
+        if (call.UserId is { } user)
+            await RequireAccountAsync(user, ct);
         try
         {
             var old = await db.Set<AttributionIdempotencyRecord>().SingleOrDefaultAsync(x => x.ScopeHash == scopeHash && x.RequestKey == call.IdempotencyKey, ct);

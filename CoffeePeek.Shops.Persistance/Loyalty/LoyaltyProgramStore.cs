@@ -19,6 +19,7 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
     {
         Identity(actor, request);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, actor);
         await OwnerAsync(actor, businessId, ct);
         var hash = Hash(payload);
         var replay = await ReceiptAsync<T>(actor, businessId, request, operation, hash, ct);
