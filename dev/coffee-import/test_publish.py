@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from bs4 import BeautifulSoup
 from catalogues import card_images
 from import_coffees import run
-from publish_coffees import Publisher, check_image_url, image_format, normalize_image
+from publish_coffees import MEDIA_FAILURES, MEDIA_PAUSE, Publisher, check_image_url, image_format, normalize_image
 from roast_by import ParseError
 
 
@@ -65,7 +65,7 @@ class PublisherCheck(unittest.TestCase):
             snapshot = {"source": "https://roast.by/", "products": [
                 {"sourceUrl": "https://roast.by/one/", "imageUrls": ["/first.png"]},
                 {"sourceUrl": "https://roast.by/two/", "imageUrls": ["/second.png"]}]}
-            def api(base, path, body, content_type):
+            def api(base, path, body, content_type, attempts=3):
                 if path == "/internal/coffee-photos":
                     raise TimeoutError("Media timeout")
                 request = json.loads(body)
@@ -77,6 +77,37 @@ class PublisherCheck(unittest.TestCase):
                 self.assertEqual(1, image.call_count)
                 self.assertTrue(all("photo_import_failed:MediaUnavailable" in p["reviewWarnings"] for p in snapshot["products"]))
 
+    def test_media_gets_one_probe_per_pause_and_later_sources_recover(self):
+        data = b"\x89PNG\r\n\x1a\nphoto"
+        stored = {"storageKey": "coffees/" + hashlib.sha256(data).hexdigest() + ".png", "contentType": "image/png", "sizeBytes": len(data)}
+        for outage, recovered in ((1, True), (99, False)):
+            with self.subTest(outage=outage), tempfile.TemporaryDirectory() as folder:
+                publisher = Publisher(folder, "http://localhost:5243", "http://localhost:5025", "a" * 32)
+                now, attempts, last = [1000.0], [], []
+                def api(base, path, body, content_type, **kw):
+                    if path != "/internal/coffee-photos":
+                        return {"status": "Applied"}
+                    attempts.append(kw.get("attempts", 3))
+                    if len(attempts) <= outage:
+                        raise TimeoutError("Media timeout")
+                    return stored
+                with (patch.object(publisher, "image", return_value=data), patch.object(publisher, "api", side_effect=api),
+                      patch("publish_coffees.time.monotonic", side_effect=lambda: now[0])):
+                    for source in range(8):
+                        snapshot = {"source": f"https://s{source}.by/", "products": [
+                            {"sourceUrl": f"https://s{source}.by/{n}/", "imageUrls": [f"/{n}a.png", f"/{n}b.png"]} for n in range(3)]}
+                        self.assertEqual("Applied", publisher.publish(snapshot)["status"])
+                        last = snapshot["products"]
+                        # A gallery is sent whole or not at all: an empty one leaves the stored gallery in place.
+                        self.assertTrue(all(len(p["storedPhotos"]) in (0, 2) for p in last))
+                        if source == 0:
+                            self.assertEqual(1, len(attempts))
+                        now[0] += MEDIA_PAUSE
+                self.assertEqual(recovered, all(p["storedPhotos"] for p in last))
+                self.assertEqual([3, 1], attempts[:2])
+                if not recovered:
+                    self.assertEqual(MEDIA_FAILURES, len(attempts))
+
     def test_photos_are_uploaded_before_catalogue_and_keep_source_provenance(self):
         data = b"\x89PNG\r\n\x1a\nphoto"
         url = "https://roast.by/photo.png"
@@ -85,7 +116,7 @@ class PublisherCheck(unittest.TestCase):
             publisher = Publisher(folder, "http://localhost:5243", "http://localhost:5025", "a" * 32)
             snapshot = {"source": "https://roast.by/", "products": [{"sourceUrl": "https://roast.by/coffee/",
                 "imageUrls": ["/photo.png", "/photo.png"]}]}
-            def api(base, path, body, content_type):
+            def api(base, path, body, content_type, attempts=3):
                 if path == "/internal/coffee-photos":
                     self.assertIn(data, body)
                     return {"id": "00000000-0000-0000-0000-000000000001", "storageKey": expected,
@@ -151,7 +182,7 @@ class PublisherCheck(unittest.TestCase):
                     {"sourceUrl": "https://roast.by/one/", "imageUrls": [first]},
                     {"sourceUrl": "https://roast.by/two/", "imageUrls": [second]}]}
                 sent, requests = [], []
-                def api(base, path, body, content_type):
+                def api(base, path, body, content_type, attempts=3):
                     if path == "/internal/coffee-photos":
                         return {"storageKey": "coffees/" + hashlib.sha256(data).hexdigest() + ".png",
                                 "contentType": "image/png", "sizeBytes": len(data)}
@@ -211,7 +242,7 @@ class PublisherCheck(unittest.TestCase):
                     if path.name == "old.json":
                         raise PermissionError("denied")
                     return original(path, *args, **kwargs)
-                def api(base, path, body, content_type):
+                def api(base, path, body, content_type, attempts=3):
                     sent.append((path, json.loads(body)))
                     return {"status": "Applied", "snapshotId": sent[0][1]["snapshotId"]}
                 with patch("import_coffees.SOURCES", {"roast": ("roast", ("roast.by",), lambda fetcher: snapshot)}), \

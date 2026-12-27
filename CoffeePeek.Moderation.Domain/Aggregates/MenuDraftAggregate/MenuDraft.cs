@@ -30,7 +30,8 @@ public sealed class MenuDraft
             ParseStatus = (int)MenuDraftParseStatus.None
         };
 
-    public void AttachPhotos(
+    /// <returns>False when every photo is already attached: nothing changes, and a running or finished parse stays valid.</returns>
+    public bool AttachPhotos(
         IReadOnlyList<(string FileName, string ContentType, string StorageKey, long SizeBytes)> photos,
         DateTime utcNow)
     {
@@ -55,11 +56,11 @@ public sealed class MenuDraft
             });
         }
 
-        if (_photos.Count != photoCount)
-            UpdatedAtUtc = utcNow;
-        ParseStatus = (int)MenuDraftParseStatus.Pending;
-        ParseRequestId = Guid.NewGuid();
-        ParseError = null;
+        if (_photos.Count == photoCount)
+            return false;
+        UpdatedAtUtc = utcNow;
+        MarkParsePending();
+        return true;
     }
 
     public void MarkParsePending()

@@ -27,12 +27,17 @@ IMAGE_HOSTS = {"roast.by", "spiritus.by", "espressoclub.by", "theweldercatherine
                "fornax.by", "verleshop.com"}
 
 
+# After a failed upload Media gets one probe per pause; that many failures in a row end uploads for the job.
+MEDIA_PAUSE = 120
+MEDIA_FAILURES = 4
+
+
 class ImportApplyError(ParseError):
     stage = "apply"
 
 
 class MediaUnavailable(ParseError):
-    """Stop repeated Media upload retries for the remainder of this daily job."""
+    """Media is down: skip its uploads until the next probe, or to the end of the job after a long outage."""
 
 
 def image_format(data):
@@ -84,17 +89,18 @@ class Publisher:
         self.services = build_opener(NoServiceRedirects())
         self.last_image_request = 0.0
         self.photo_cache = {}
-        self.media_unavailable = False
+        self.media_failures = 0
+        self.media_retry_at = 0.0
 
     @classmethod
     def from_environment(cls, output):
         return cls(output, os.environ.get("COFFEE_IMPORT_SHOPS_URL", ""),
                    os.environ.get("COFFEE_IMPORT_MEDIA_URL", ""), os.environ.get("COFFEE_IMPORT_TOKEN", ""))
 
-    def api(self, base, path, data, content_type):
+    def api(self, base, path, data, content_type, attempts=3):
         req = Request(base + path, data=data, headers={"Content-Type": content_type,
                       "X-Coffee-Import-Token": self.token, "User-Agent": "CoffeePeek-CoffeeImport/1.0"})
-        for attempt in range(3):
+        for attempt in range(attempts):
             try:
                 with self.services.open(req, timeout=120) as response:
                     body = response.read(1024 * 1024 + 1)
@@ -102,7 +108,7 @@ class Publisher:
                         raise ParseError("Private API response is too large")
                     return json.loads(body)
             except HTTPError as exc:
-                if exc.code not in (429, 500, 502, 503, 504) or attempt == 2:
+                if exc.code not in (429, 500, 502, 503, 504) or attempt == attempts - 1:
                     detail = ""
                     try:
                         body = exc.read(8193)
@@ -121,7 +127,7 @@ class Publisher:
                     suffix = f": {detail}" if detail else ""
                     raise ParseError(f"Private API {path} rejected the request (HTTP {exc.code}){suffix}") from exc
             except (URLError, HTTPException, TimeoutError, ConnectionError):
-                if attempt == 2:
+                if attempt == attempts - 1:
                     raise
             time.sleep(2 ** attempt)
 
@@ -182,10 +188,15 @@ class Publisher:
                     raise
             time.sleep(2 ** attempt)
 
+    def media_failed(self, message):
+        self.media_failures += 1
+        self.media_retry_at = time.monotonic() + MEDIA_PAUSE
+        return MediaUnavailable(message)
+
     def photo(self, url):
         if url in self.photo_cache:
             return {**self.photo_cache[url], "sourceUrl": url}
-        if self.media_unavailable:
+        if self.media_failures >= MEDIA_FAILURES or self.media_failures and time.monotonic() < self.media_retry_at:
             raise MediaUnavailable("Media upload unavailable earlier in this run")
         data = self.image(url)
         content_type, extension = image_format(data)
@@ -194,19 +205,17 @@ class Publisher:
                 f"Content-Type: {content_type}\r\n\r\n").encode()
         try:
             result = self.api(self.media_url, "/internal/coffee-photos", head + data + f"\r\n--{boundary}--\r\n".encode(),
-                              "multipart/form-data; boundary=" + boundary)
+                              "multipart/form-data; boundary=" + boundary, attempts=1 if self.media_failures else 3)
         except (URLError, HTTPException, TimeoutError, ConnectionError, OSError) as exc:
-            self.media_unavailable = True
-            raise MediaUnavailable("Media upload transport failed") from exc
+            raise self.media_failed("Media upload transport failed") from exc
         except json.JSONDecodeError as exc:
-            self.media_unavailable = True
-            raise MediaUnavailable("Media returned invalid JSON") from exc
+            raise self.media_failed("Media returned invalid JSON") from exc
         except ParseError as exc:
             # Validation failures may be scoped to the image, not the service.
             if any(f"(HTTP {code})" in str(exc) for code in (401, 403, 429, 500, 502, 503, 504)):
-                self.media_unavailable = True
-                raise MediaUnavailable("Media upload endpoint unavailable") from exc
+                raise self.media_failed("Media upload endpoint unavailable") from exc
             raise
+        self.media_failures = 0
         expected = "coffees/" + hashlib.sha256(data).hexdigest() + "." + extension
         if not isinstance(result, dict) or result.get("storageKey") != expected or result.get("contentType") != content_type or result.get("sizeBytes") != len(data):
             raise ParseError("Media returned unexpected image metadata")

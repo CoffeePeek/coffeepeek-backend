@@ -40,6 +40,29 @@ public class MenuDraftTests
     }
 
     [Fact]
+    public void AttachingTheSamePhotos_KeepsTheRunningAndTheFinishedParse()
+    {
+        (string, string, string, long) one = ("menu.jpg", "image/jpeg", "menus/one", 100), two = ("back.png", "image/png", "menus/two", 200);
+        var menu = Pending();
+        var first = menu.ParseRequestId;
+        menu.AttachPhotos([one, one], DateTime.UtcNow).Should().BeFalse();
+        (menu.ParseRequestId == first).Should().BeTrue();
+        menu.ApplyParseResult(true, null, null, [], [], DateTime.UtcNow, first).Should().BeTrue();
+
+        menu.AttachPhotos([one], DateTime.UtcNow).Should().BeFalse();
+        menu.ParseStatus.Should().Be((int)MenuDraftParseStatus.Ready);
+
+        menu.AttachPhotos([one, two], DateTime.UtcNow).Should().BeTrue();
+        menu.Photos.Should().HaveCount(2);
+        menu.ParseStatus.Should().Be((int)MenuDraftParseStatus.Pending);
+        var second = menu.ParseRequestId;
+        (second == first).Should().BeFalse();
+
+        menu.MarkParsePending();
+        (menu.ParseRequestId == second).Should().BeFalse();
+    }
+
+    [Fact]
     public void UpdatedDate_MovesForContentButNotForParseRequestOrFailure()
     {
         var attached = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -68,6 +91,7 @@ public class MenuDraftTests
         menu.ApplyManualItems([new() { Slug = "latte", Availability = 1, Price = 7 }], saved);
 
         menu.AttachPhotos([("menu.jpg", "image/jpeg", "menus/one", 100)], saved.AddDays(1));
+        menu.MarkParsePending();
         menu.ApplyParseResult(true, null, null, [new() { Slug = "latte", Availability = 1, Price = 9 }], [],
             saved.AddDays(2), menu.ParseRequestId).Should().BeTrue();
         menu.ApplyManualItems([new() { Slug = " LATTE ", Availability = 1, Price = 7 }], saved.AddDays(3));
