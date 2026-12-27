@@ -8,6 +8,7 @@ public sealed class LoyaltyPrivacyStore(ShopsDbContext db, TimeProvider clock) :
 {
     public async Task ForgetPersonAsync(Guid userId, CancellationToken ct)
     {
+        await LoyaltyPersonLock.LockForAccountDeletionAsync(db, userId, ct);
         var now = clock.GetUtcNow().UtcDateTime;
         // Foreign keys repeat the person's id, so each group changes in one statement. Every card gets its own
         // random id: two cafés must not be able to tell that their cards had the same guest.

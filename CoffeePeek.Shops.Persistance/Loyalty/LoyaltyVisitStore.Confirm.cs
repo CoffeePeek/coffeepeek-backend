@@ -2,6 +2,8 @@ using System.Text.Json;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shops.Application.Features.Loyalty;
 using CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate;
+using CoffeePeek.Shops.Persistance.AccountDeletion;
+using Microsoft.EntityFrameworkCore;
 
 namespace CoffeePeek.Shops.Persistance.Loyalty;
 
@@ -16,6 +18,9 @@ public sealed partial class LoyaltyVisitStore
             throw new ValidationException("Request, café, drink and visit token are required.", "INVALID_REQUEST");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var point = await PointAsync(command.ShopId, ct);
+        var presenter = await PresenterAsync(command, point, ct);
+        await LoyaltyPersonLock.AcquireAsync(db, presenter is { } shownBy ? [command.ActorId, shownBy] : [command.ActorId], ct);
+        await DeletedAccountGuard.EnsureNotDeletedAsync(db, command.ActorId, ct);
         // The business row serializes this guest's parallel requests, including the ones that create the card.
         var business = await programs.BusinessAsync(point.BusinessId, ct);
         var hash = LoyaltyProgramStore.Hash(new { command.ShopId, command.DrinkId });
@@ -34,6 +39,15 @@ public sealed partial class LoyaltyVisitStore
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return result;
+    }
+
+    /// <summary>The visit names whoever showed the QR, so that person is locked too. Their access is checked after the locks.</summary>
+    private async Task<Guid?> PresenterAsync(ConfirmLoyaltyVisitCommand command, LoyaltyPoint point, CancellationToken ct)
+    {
+        var business = await db.Set<LoyaltyBusiness>().AsNoTracking().SingleAsync(x => x.Id == point.BusinessId, ct);
+        foreach (var user in await PresentersAsync(business, point.Id, ct))
+            if (codes.Matches(command.VisitToken, LoyaltyCodePurpose.PhoneVisit, out _, [command.ActorId, command.ShopId, user])) return user;
+        return null;
     }
 
     private async Task<Source> RequireAllowedAsync(ConfirmLoyaltyVisitCommand command, Cafe cafe, Card card, CancellationToken ct)

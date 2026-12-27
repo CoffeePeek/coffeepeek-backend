@@ -19,6 +19,7 @@ public sealed partial class LoyaltyProgramStore
         var target = await db.Set<LoyaltyCampaign>().Where(x => x.Id == campaignId && x.Published)
             .Select(x => new { x.BusinessId, x.ProgramId }).SingleOrDefaultAsync(ct) ?? throw Missing();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, actor);
         // Same lock order as program pause and campaign stop. Read fresh state after waiting.
         var business = target.BusinessId;
         await BusinessAsync(business, ct);

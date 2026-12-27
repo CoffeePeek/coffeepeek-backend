@@ -305,6 +305,78 @@ public sealed class AttributionCoreLiveTests : IClassFixture<ShopsLiveDatabase>
         Assert.Equal("", observer.SdkDistinctId);
     }
 
+    [Theory]
+    [InlineData("claim")]
+    [InlineData("touch")]
+    [InlineData("installation")]
+    [InlineData("share")]
+    [InlineData("patch")]
+    public async Task WriteThatWaitsForAccountCleanup_IsRejectedAndLeavesNothing(string area)
+    {
+        var actor = accounts.Add();
+        var link = await Link();
+        var guest = await Touch(link);
+        var own = await Touch(link, actor, Context(actor, "android"));
+        await using var cleaner = fixture.Context();
+        await using var cleaning = await cleaner.Database.BeginTransactionAsync(Ct);
+        await Store(cleaner).DeleteAccountAsync(actor, Ct);
+
+        await using var writer = fixture.Context();
+        var writing = Write(Store(writer));
+        await LivePostgresServer.WaitForAdvisoryWaitersAsync(fixture.ConnectionString, LockKey("account:" + actor), 1, Ct);
+        await cleaning.CommitAsync(Ct);
+
+        Assert.Equal("ACCOUNT_DELETED", (await Assert.ThrowsAsync<AttributionException>(() => writing)).ErrorCode);
+        Assert.False(await HasTraces(actor));
+
+        Task Write(AttributionStore store) => area switch
+        {
+            "claim" => store.ClaimAsync(new(1, guest.Receipt, Context(actor)), Call(actor, guest.ObserverToken), Ct),
+            "touch" => store.TouchAsync(new(1, Guid.NewGuid(), new("tracked_link", Code: link.Code), Context(actor)), Call(actor), Ct),
+            "installation" => store.InstallationAsync(new(1, Guid.NewGuid(), "android", "google_play", true, Context(actor, "android")), Call(actor, own.ObserverToken), Ct),
+            "share" => store.CreateShareAsync(new(new("home"), "profile_bio"), Call(actor), Ct),
+            _ => store.PatchLinkAsync(link.Id, new() { Title = JsonSerializer.SerializeToElement("Late") }, link.Revision, actor, Ct)
+        };
+    }
+
+    [Fact]
+    public async Task ClaimThatCommitsDuringAccountCleanup_IsErased()
+    {
+        var actor = accounts.Add();
+        var guest = await Touch(await Link());
+        await using var holder = fixture.Context();
+        await using var holding = await holder.Database.BeginTransactionAsync(Ct);
+        var receipt = LockKey("receipt:" + AttributionSecrets.Hash(guest.Receipt));
+        await holder.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({receipt})", Ct);
+        await using var writer = fixture.Context();
+        var writing = Store(writer).ClaimAsync(new(1, guest.Receipt, Context(actor)), Call(actor, guest.ObserverToken), Ct);
+        await LivePostgresServer.WaitForAdvisoryWaitersAsync(fixture.ConnectionString, receipt, 1, Ct);
+
+        await using var cleaner = fixture.Context();
+        await using var cleaning = await cleaner.Database.BeginTransactionAsync(Ct);
+        var cleanup = Store(cleaner).DeleteAccountAsync(actor, Ct);
+        await LivePostgresServer.WaitForAdvisoryWaitersAsync(fixture.ConnectionString, LockKey("account:" + actor), 1, Ct);
+        await holding.CommitAsync(Ct);
+        await writing;
+        Assert.True(await HasTraces(actor));
+        await cleanup;
+        await cleaning.CommitAsync(Ct);
+
+        Assert.False(await HasTraces(actor));
+    }
+
+    private static long LockKey(string name) => System.Buffers.Binary.BinaryPrimitives.ReadInt64BigEndian(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("coffeepeek-attribution:" + name)));
+
+    private async Task<bool> HasTraces(Guid user)
+    {
+        await using var db = fixture.Context();
+        return await db.Set<AttributionTouch>().AnyAsync(x => x.UserId == user, Ct) || await db.Set<AccountAttribution>().AnyAsync(x => x.UserId == user, Ct)
+            || await db.Set<AttributionObserver>().AnyAsync(x => x.UserId == user, Ct) || await db.Set<AttributionInstallation>().AnyAsync(x => x.UserId == user, Ct)
+            || await db.Set<AttributionOutboxEvent>().AnyAsync(x => x.UserId == user, Ct) || await db.Set<AttributionAuditEntry>().AnyAsync(x => x.ActorId == user, Ct)
+            || await db.Set<AcquisitionShare>().AnyAsync(x => x.OwnerUserId == user, Ct);
+    }
+
     [Fact]
     public async Task ModelMatchesMigrationAndFunctionalResolveRechecksVisibility()
     {

@@ -1,4 +1,5 @@
 using CoffeePeek.Shops.Domain.Aggregates.AttributionAggregate;
+using CoffeePeek.Shops.Persistance.AccountDeletion;
 using Microsoft.EntityFrameworkCore;
 namespace CoffeePeek.Shops.Persistance.Attribution;
 
@@ -7,6 +8,7 @@ public sealed partial class AttributionStore
     public async Task DeleteAccountAsync(Guid userId, CancellationToken ct)
     {
         await LockAsync("account:" + userId, ct);
+        await DeletedAccountGuard.MarkAsync(db, userId, ct);
         var observers = await db.Set<AttributionObserver>().Where(x => x.UserId == userId).ToArrayAsync(ct);
         var observerIds = observers.Select(x => x.Id).ToArray();
         foreach (var id in observerIds.Order())

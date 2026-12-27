@@ -48,6 +48,11 @@ public sealed partial class LoyaltyPresentationStore
 
         if (shop == Guid.Empty) throw Missing();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // A scan stores the guest's id as well as the barista's.
+        var scanned = command.ScanToken is { } scan ? Hash(scan) : null;
+        var guest = scanned is null ? null : await Tickets.Where(x => x.Fingerprint == scanned)
+            .Select(x => (Guid?)x.ActorId).FirstOrDefaultAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, guest is { } other ? [actor, other] : [actor]);
         var point = await db.Set<LoyaltyPoint>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.ShopId == shop && x.IsActive, ct) ?? throw Missing();
         var business = point.BusinessId;
