@@ -210,6 +210,21 @@ public sealed partial class LoyaltyProgramsLiveTests
     }
 
     [Fact]
+    public async Task ScanOfASwitchedOffPrintedQr_IsNotAnEarlyReturn()
+    {
+        var s = await Setup(); var guest = Guid.NewGuid(); var printed = await Printed(s); var from = clock.Now;
+        s = await Republish(s, x => x with { PrintedQrStamps = false });
+        for (var day = 0; day < 3; day++)
+        {
+            await Confirm(new(guest, Guid.NewGuid(), s.Seed.Shop.Id, s.Seed.Drink, (await Scan(s, guest, await Phone(s))).VisitToken!));
+            Assert.Equal(LoyaltyVisitStatus.LimitActive, (await Scan(s, guest, printed)).Status);
+            clock.Now = clock.Now.AddDays(1);
+        }
+        Assert.Empty((await Summary(s, from, clock.Now)).FlaggedGuests);
+        Assert.All((await Journal(s)).Items, x => Assert.Null(x.RepeatAttemptAtUtc));
+    }
+
+    [Fact]
     public async Task PrintedOnlyGuestsStandOutOnlyWhereThePhoneQrIsUsed()
     {
         var s = await Setup(); Guid guest = Guid.NewGuid(), regular = Guid.NewGuid(); var from = clock.Now;

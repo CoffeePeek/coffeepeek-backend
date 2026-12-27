@@ -7,6 +7,8 @@ public static partial class AttributionRules
     public static readonly string[] Sources = ["instagram", "threads", "telegram", "google", "yandex", "bing", "partner", "newsletter", "offline", "coffeepeek_user", "app_store", "google_play", "unknown"];
     public static readonly string[] Media = ["organic_social", "paid_social", "organic_search", "paid_search", "referral", "email", "qr", "unknown"];
     public static readonly string[] Placements = ["profile_bio", "story", "post", "ad", "qr_counter", "qr_table", "qr_menu", "landing", "shop_detail", "coffee_detail", "roaster_detail", "profile", "check_in", "collection", "settings"];
+    /// <summary>Where the app shows its own share button. Advertising placements belong to marketing links only.</summary>
+    public static readonly string[] SharePlacements = ["shop_detail", "coffee_detail", "roaster_detail", "profile", "check_in", "collection", "settings"];
     public static AttributionSourceDto Unknown => new("unknown", "unknown", null, null, null);
     [GeneratedRegex("\\A[a-z][a-z0-9_]{0,63}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex CodePattern();
@@ -14,6 +16,10 @@ public static partial class AttributionRules
     private static partial Regex PublicCodePattern();
     [GeneratedRegex("\\A[0-9]+(?:[._][0-9]+){0,3}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex VersionPattern();
+    [GeneratedRegex("\\A[A-Za-z0-9._+-]{1,64}\\z", RegexOptions.CultureInvariant)]
+    private static partial Regex AppVersionPattern();
+    [GeneratedRegex("[^A-Za-z0-9._+-]+", RegexOptions.CultureInvariant)]
+    private static partial Regex UnsupportedAppVersionPattern();
     public static void Require(bool valid, string message = "Invalid attribution request.")
     {
         if (!valid)
@@ -35,6 +41,17 @@ public static partial class AttributionRules
         return value!;
     }
     public static void Version(int version) => Require(version == 1, "Unsupported attribution contract version.");
+    /// <summary>
+    /// The version as it is stored in events: "2.4.2 (3575)" becomes "2.4.2-3575". Without this the sender would silently
+    /// drop an event the client was already told is accepted.
+    /// </summary>
+    public static string AppVersion(string? value)
+    {
+        var version = UnsupportedAppVersionPattern().Replace(Text(value, 64), "-").Trim('-');
+        Require(IsAppVersion(version), "Invalid app version.");
+        return version;
+    }
+    public static bool IsAppVersion(string value) => AppVersionPattern().IsMatch(value);
     public static void Page(AttributionListQuery q)
     {
         Require(q.Page >= 1 && q.Page <= 100000 && q.PageSize is >= 1 and <= 100);
@@ -48,7 +65,7 @@ public static partial class AttributionRules
     public static void Context(AttributionClientContext? c, Guid? actor)
     {
         Require(c is not null);
-        Text(c!.AppVersion, 64);
+        AppVersion(c!.AppVersion);
         Text(c.SdkDistinctId, 200);
         Require(c.SdkDistinctId.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_'), "Invalid SDK identifier.");
         Require(c.Platform is "web" or "android" or "ios" && c.Environment is "production" or "development" or "staging");

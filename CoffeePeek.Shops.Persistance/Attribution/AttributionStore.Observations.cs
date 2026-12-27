@@ -13,6 +13,9 @@ public sealed partial class AttributionStore
         AttributionRules.Entry(request.Entry);
         var account = await PermissionAsync(request.Context, call.UserId, ct);
         AttributionHandoff? handoff = request.Entry.Kind == "handoff" ? Handoff(request.Entry.HandoffToken!) : null;
+        // Only Google Play hands the referrer over, and only to Android: a handoff for another store proves nothing about it.
+        if (request.Entry.Transport == "play_referrer")
+            AttributionRules.Require(handoff!.Channel == "google_play" && request.Context.Platform == "android", "Handoff does not belong to Google Play.");
         Guid? originObserver = null;
         if (handoff?.TouchId is { } originTouch)
             originObserver = await db.Set<AttributionTouch>().AsNoTracking().Where(x => x.Id == originTouch).Select(x => (Guid?)x.ObserverId).SingleOrDefaultAsync(ct);
@@ -21,7 +24,12 @@ public sealed partial class AttributionStore
             keys.Add("observer:" + originObserver.Value);
         if (call.UserId.HasValue)
             keys.Add("account:" + call.UserId.Value);
-        return await ExecuteAsync("touch:" + (call.UserId?.ToString() ?? "guest") + ":" + request.ObservationId, request, call, async () =>
+        // Only a guest's first observation has neither an account nor an observer yet, so its own id bounds the key.
+        // The same rule used to apply to everyone: those records still answer retries.
+        var firstScope = "touch:" + (call.UserId?.ToString() ?? "guest") + ":" + request.ObservationId;
+        var scope = call.UserId.HasValue ? "touch:" + call.UserId.Value
+            : string.IsNullOrEmpty(call.ObserverToken) ? firstScope : "touch:observer:" + AttributionSecrets.Hash(call.ObserverToken);
+        return await ExecuteAsync(scope, request, call, async () =>
         {
             AttributionObserver observer;
             string token;
@@ -83,6 +91,9 @@ public sealed partial class AttributionStore
                         throw new AttributionException("Handoff belongs to another account.", 409, "ATTRIBUTION_ALREADY_CLAIMED");
                     if (original.LinkId != link?.Id)
                         throw new AttributionException("Handoff link does not match its evidence.");
+                    // Without a link the source lives only in the original observation.
+                    if (link is null)
+                        source = Read<AttributionSourceDto>(original.SourceJson);
                 }
             }
             var now = Now;
@@ -126,7 +137,7 @@ public sealed partial class AttributionStore
                 await EventAsync("link_opened", "click:" + clickId, observer, request.Context, source, method, call.UserId, extra, ct);
             // A signed-in touch is not automatically an acquisition claim; self-referral is checked by ClaimAsync.
             return new AttributionTouchDto(touch.Id, clickId, link?.Id, share?.Id, now, source, method, receipt, touch.ReceiptExpiresAtUtc, token, observer.AllowedUntilUtc);
-        }, ct, true, keys.ToArray());
+        }, ct, true, firstScope, keys.ToArray());
     }
     public async Task<AttributionResult<AttributionClaimDto>> ClaimAsync(AttributionClaimRequest request, AttributionCall call, CancellationToken ct)
     {
@@ -185,7 +196,7 @@ public sealed partial class AttributionStore
                 ["association"] = association
             }, ct);
             return new AttributionClaimDto("attached", touch.Id, association, state.Revision);
-        }, ct, true, keys);
+        }, ct, true, null, keys);
         return result with
         {
             StatusCode = 200
@@ -205,7 +216,7 @@ public sealed partial class AttributionStore
             var observer = await ObserverAsync(call, request.Context, false, ct, account?.PreferenceRevision);
             var touch = request.Receipt is null ? null : await ReceiptAsync(request.Receipt, call.UserId, ct);
             if (request.ReportedStoreInstallStartedAtUtc.HasValue)
-                AttributionRules.Require(touch?.Method == "play_referrer" && request.Platform == "android" && request.ReportedStoreInstallStartedAtUtc <= Now);
+                AttributionRules.Require(touch?.Method == "play_referrer" && request.Platform == "android" && request.InstallChannel == "google_play" && request.ReportedStoreInstallStartedAtUtc <= Now);
             var old = await db.Set<AttributionInstallation>().SingleOrDefaultAsync(x => x.InstallationId == request.InstallationId, ct);
             if (old is not null)
             {
@@ -237,7 +248,7 @@ public sealed partial class AttributionStore
                     ["click_id"] = touch?.ClickId?.ToString()
                 }, ct);
             return new AttributionInstallationDto(row.Id, row.ObservedAtUtc, row.FirstRunObserved, source.Source == "unknown" ? "unknown" : "known");
-        }, ct, true, "installation:" + request.InstallationId, "observer:" + origin?.ObserverId);
+        }, ct, true, null, "installation:" + request.InstallationId, "observer:" + origin?.ObserverId);
         return existed ? result with
         {
             StatusCode = 200

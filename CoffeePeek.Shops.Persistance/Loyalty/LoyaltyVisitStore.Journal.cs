@@ -1,3 +1,4 @@
+using System.Data;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shops.Application.Features.Loyalty;
 using CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate;
@@ -16,8 +17,8 @@ public sealed partial class LoyaltyVisitStore
     public async Task<LoyaltyPage<LoyaltyJournalItem>> JournalAsync(GetLoyaltyJournalQuery query, CancellationToken ct)
     {
         if (query.Limit is < 1 or > 100) throw new ValidationException("Limit must be from 1 to 100.", "INVALID_REQUEST");
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var point = await OwnedPointAsync(query.ActorId, query.ShopId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var point = await OwnedPointAsync(query.ActorId, query.ShopId, LoyaltyBusinessLock.None, ct);
         var scope = $"visits:{point.Id}:{query.GuestId}";
         var cursor = pages.Decode(query.Cursor, query.ActorId, scope);
         var rows = VisitsAt(point);
@@ -36,8 +37,8 @@ public sealed partial class LoyaltyVisitStore
         DateTime from = query.From.UtcDateTime, to = query.To.UtcDateTime;
         if (from >= to || to - from > TimeSpan.FromDays(MaxSummaryDays))
             throw new ValidationException("Choose a period of up to one year.", "INVALID_REQUEST");
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var point = await OwnedPointAsync(query.ActorId, query.ShopId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var point = await OwnedPointAsync(query.ActorId, query.ShopId, LoyaltyBusinessLock.None, ct);
         var visits = VisitsAt(point).Where(x => x.CreatedAtUtc >= from && x.CreatedAtUtc < to);
         var counted = visits.Where(x => !Cancellations.Any(c => c.BusinessId == x.BusinessId && c.VisitId == x.Id));
         var stamps = await counted.CountAsync(x => x.Result == LoyaltyVisitResult.Stamp, ct);
@@ -57,7 +58,7 @@ public sealed partial class LoyaltyVisitStore
             throw new ValidationException("Give a reason of up to 500 characters.", "INVALID_REQUEST");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Locks the business row, like every change of a card.
-        var point = await OwnedPointAsync(command.ActorId, command.ShopId, ct);
+        var point = await OwnedPointAsync(command.ActorId, command.ShopId, LoyaltyBusinessLock.Exclusive, ct);
         var visit = await VisitsAt(point).SingleOrDefaultAsync(x => x.Id == command.VisitId, ct) ?? throw Missing();
         var item = (await JournalItemsAsync([visit], ct)).Single();
         if (item.Cancellation is null)
@@ -85,11 +86,12 @@ public sealed partial class LoyaltyVisitStore
     private IQueryable<LoyaltyVisit> VisitsAt(LoyaltyPoint point) =>
         db.Set<LoyaltyVisit>().AsNoTracking().Where(x => x.BusinessId == point.BusinessId && x.PointId == point.Id);
 
-    private async Task<LoyaltyPoint> OwnedPointAsync(Guid actor, Guid shop, CancellationToken ct)
+    /// <summary>Reports read a snapshot without locks, so a long period does not hold up the stamps of the network.</summary>
+    private async Task<LoyaltyPoint> OwnedPointAsync(Guid actor, Guid shop, LoyaltyBusinessLock held, CancellationToken ct)
     {
         Actor(actor);
         var point = await PointAsync(shop, ct);
-        await programs.OwnerAsync(actor, point.BusinessId, ct);
+        await programs.OwnerAsync(actor, point.BusinessId, ct, held);
         return point;
     }
 

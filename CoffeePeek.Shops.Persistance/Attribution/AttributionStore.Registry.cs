@@ -32,7 +32,7 @@ public sealed partial class AttributionStore
             db.Add(row);
             Audit(actor, row.Id, "campaign_created");
             return Task.FromResult(Map(row));
-        }, ct, false, "campaign-code:" + code);
+        }, ct, lockKeys: "campaign-code:" + code);
     }
     public async Task<AttributionPublisherDto> PatchPublisherAsync(Guid id, AttributionPatchPublisherRequest request, long revision, Guid actor, CancellationToken ct)
     {
@@ -150,7 +150,7 @@ public sealed partial class AttributionStore
     {
         var actor = Actor(call);
         AttributionRules.Destination(request.Destination);
-        AttributionRules.Require(AttributionRules.Placements.Contains(request.Placement));
+        AttributionRules.Require(AttributionRules.SharePlacements.Contains(request.Placement));
         return ExecuteAsync("share:" + actor, request, call, async () =>
         {
             var canonicalPath = await destinations.ResolveAsync(request.Destination, ct);

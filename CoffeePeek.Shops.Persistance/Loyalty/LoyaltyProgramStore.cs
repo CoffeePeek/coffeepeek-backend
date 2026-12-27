@@ -38,15 +38,22 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
         if (row.Fingerprint != hash) throw new ConflictException("Request id was reused.", "IDEMPOTENCY_CONFLICT");
         return JsonSerializer.Deserialize<T>(row.ResponseJson, Json)!;
     }
-    internal async Task<LoyaltyBusiness> BusinessAsync(Guid id, CancellationToken ct) =>
-        await db.Set<LoyaltyBusiness>().FromSqlInterpolated($"SELECT * FROM \"LoyaltyBusinesses\" WHERE \"Id\" = {id} FOR UPDATE")
-            .AsNoTracking().SingleOrDefaultAsync(ct) ?? throw Missing();
-    internal async Task<LoyaltyBusiness> OwnerAsync(Guid actor, Guid id, CancellationToken ct)
+    internal async Task<LoyaltyBusiness> BusinessAsync(Guid id, CancellationToken ct, LoyaltyBusinessLock held = LoyaltyBusinessLock.Exclusive)
     {
-        var business = await BusinessAsync(id, ct);
+        var rows = held switch
+        {
+            LoyaltyBusinessLock.None => db.Set<LoyaltyBusiness>().Where(x => x.Id == id),
+            LoyaltyBusinessLock.Shared => db.Set<LoyaltyBusiness>().FromSqlInterpolated($"SELECT * FROM \"LoyaltyBusinesses\" WHERE \"Id\" = {id} FOR SHARE"),
+            _ => db.Set<LoyaltyBusiness>().FromSqlInterpolated($"SELECT * FROM \"LoyaltyBusinesses\" WHERE \"Id\" = {id} FOR UPDATE")
+        };
+        return await rows.AsNoTracking().SingleOrDefaultAsync(ct) ?? throw Missing();
+    }
+    internal async Task<LoyaltyBusiness> OwnerAsync(Guid actor, Guid id, CancellationToken ct, LoyaltyBusinessLock held = LoyaltyBusinessLock.Exclusive)
+    {
+        var business = await BusinessAsync(id, ct, held);
         if (actor == Guid.Empty || business.OwnerUserId != actor) throw Missing();
         var points = await db.Set<LoyaltyPoint>().AsNoTracking().Where(x => x.BusinessId == id && x.IsActive).ToArrayAsync(ct);
-        var bindings = await shops.ReadAsync(actor, points.Select(x => x.ShopId).ToArray(), true, ct);
+        var bindings = await shops.ReadAsync(actor, points.Select(x => x.ShopId).ToArray(), held != LoyaltyBusinessLock.None, ct);
         if (points.Length == 0 || points.Any(p => !bindings.Any(s => s.ShopId == p.ShopId && s.OwnershipRevision == p.OwnerBindingRevision)))
             throw new ForbiddenException("Business ownership changed.", "WORK_ACCESS_REVOKED");
         return business;
