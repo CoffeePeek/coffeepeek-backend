@@ -52,7 +52,12 @@ public partial class MapsterConfiguration
             .Map(d => d.ShopContact, s => s.Contact)
             .Map(d => d.Schedules, s => s.Schedules)
             .Ignore(dest => dest.Menu)
-            .AfterMapping((src, dest) => dest.Menu = MenuDraftMapper.ToDto(src.Menu, mediaOptions));
+            .Ignore(dest => dest.MenuFiles)
+            .AfterMapping((src, dest) =>
+            {
+                dest.Menu = MenuDraftMapper.ToDto(src.Menu, mediaOptions);
+                dest.MenuFiles = MenuDraftMapper.ToFiles(src.Menu);
+            });
 
         config.NewConfig<ModerationShopRoaster, RoasterDto>()
             .Map(dest => dest.Id, src => src.RoasterId);

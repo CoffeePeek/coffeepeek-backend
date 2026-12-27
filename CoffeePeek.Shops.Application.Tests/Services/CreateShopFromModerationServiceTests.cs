@@ -42,6 +42,22 @@ public class CreateShopFromModerationServiceTests
         _shopRepoMock.Verify(x => x.Add(It.IsAny<Domain.Aggregates.CoffeeShopAggregate.CoffeeShop>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData(true, "image/png", 4321)]
+    [InlineData(false, "image/jpeg", 0)] // An event published before the files were part of it.
+    public async Task MenuPhotos_KeepTheirTypeAndSize(bool withFiles, string type, long size)
+    {
+        var dto = CreateMinimalShopDto();
+        dto.Menu = new ShopMenuDto(null, "BYN", default, null, null, [],
+            [new() { Id = Guid.NewGuid(), FileName = "menu.png", StorageKey = "menus/1" }]);
+        dto.MenuFiles = withFiles ? [new("menu.png", "image/png", "menus/1", 4321)] : null;
+
+        await CreateSut().CreateShopFromApprovedEventAsync(dto, null, Guid.NewGuid(), _ct);
+
+        _applyMenuMock.Verify(x => x.ApplySnapshotAsync(It.IsAny<Guid>(), It.Is<ShopMenuSnapshot>(s =>
+            s.Photos.Single() == new ShopMenuPhotoSnapshot("menu.png", type, "menus/1", size, null)), false, null, _ct), Times.Once);
+    }
+
     [Fact]
     public async Task ApprovalPublishesNewShopOnlyWhenItAppearsOnMap()
     {
