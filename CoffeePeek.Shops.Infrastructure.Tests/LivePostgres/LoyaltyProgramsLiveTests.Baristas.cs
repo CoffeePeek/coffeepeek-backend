@@ -178,6 +178,38 @@ public sealed partial class LoyaltyProgramsLiveTests
     }
 
     [Fact]
+    public async Task DeletedAccountLeavesTheCafeItsCountsButNoTraceOfThePerson()
+    {
+        var s = await Setup(); Guid barista = Person(), waiting = Person(), guest = Person();
+        await Answer(barista, (await Add(s, barista)).Id);
+        await Add(s, waiting);
+        var scan = await Scan(s, guest, await Phone(s, barista));
+        await Confirm(new(guest, Guid.NewGuid(), s.Seed.Shop.Id, s.Seed.Drink, scan.VisitToken!));
+        var before = Assert.Single((await Visit(x => x.JournalAsync(new(s.Seed.Owner, s.Seed.Shop.Id, null, null, 50), Ct))).Items);
+
+        await using var db = fixture.Context(false);
+        foreach (var person in new[] { guest, barista, waiting })
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(Ct);
+            await new LoyaltyPrivacyStore(db, clock).ForgetPersonAsync(person, Ct);
+            await tx.CommitAsync(Ct);
+        }
+
+        Assert.Equal(before, Assert.Single((await Visit(x => x.JournalAsync(new(s.Seed.Owner, s.Seed.Shop.Id, null, null, 50), Ct))).Items));
+        Assert.Equal(0, (await Scan(s, guest, await Printed(s))).Stamps);
+        Assert.Empty(await BaristaList(s));
+        Assert.Empty(await Waiting(waiting));
+        await Fails<ForbiddenException>("WORK_ACCESS_REVOKED", () => Phone(s, barista));
+        Guid[] gone = [guest, barista, waiting];
+        Assert.False(await db.Set<LoyaltyMembership>().AnyAsync(x => gone.Contains(x.UserId), Ct));
+        Assert.False(await db.Set<LoyaltyLedgerEntry>().AnyAsync(x => gone.Contains(x.ActorId), Ct));
+        Assert.False(await db.Set<LoyaltyVisit>().AnyAsync(x => x.ShownByUserId != null && gone.Contains(x.ShownByUserId.Value), Ct));
+        Assert.False(await db.Set<LoyaltyStaffInvitation>().AnyAsync(x => gone.Contains(x.RecipientUserId), Ct));
+        Assert.False(await db.Set<LoyaltyStaffGrant>().AnyAsync(x => gone.Contains(x.UserId), Ct));
+        Assert.False(await db.Set<LoyaltyOperationReceipt>().AnyAsync(x => gone.Contains(x.ActorId), Ct));
+    }
+
+    [Fact]
     public async Task BaristaAccessThroughRealGatewayAndGeneratedHandlers()
     {
         var s = await Setup(); Guid barista = Guid.NewGuid(), guest = Guid.NewGuid(); var shopId = s.Seed.Shop.Id;
