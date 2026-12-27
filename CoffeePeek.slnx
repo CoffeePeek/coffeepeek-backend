@@ -7,6 +7,7 @@
   <Folder Name="/CoffeePeek.Development/">
     <Project Path="CoffePeek.AppHost/CoffePeek.AppHost.csproj" />
     <Project Path="CoffePeek.ServiceDefaults/CoffePeek.ServiceDefaults.csproj" />
+    <Project Path="dev/DeletedAccountCleanup/DeletedAccountCleanup.csproj" />
   </Folder>
   <Folder Name="/CoffeePeek/">
     <Project Path="CoffeePeek.Gateway/CoffeePeek.Gateway.csproj" />
