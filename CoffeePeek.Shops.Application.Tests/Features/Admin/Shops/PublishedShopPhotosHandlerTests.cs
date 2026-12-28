@@ -54,6 +54,29 @@ public class PublishedShopPhotosHandlerTests
                     new ClaimedShopPhotoDto(Guid.NewGuid(), key, "verified.jpg", "image/jpeg", 512)).ToArray()));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SubmitterAndSubmissionAreReturnedToAdministratorsOnly(bool owner)
+    {
+        var shop = new DomainCoffeeShop(Guid.NewGuid(), "Shop", null, DomainPriceRange.Cheap, Guid.NewGuid());
+        var actor = Guid.NewGuid();
+        var ownerId = owner ? actor : (Guid?)null;
+        _shops.Setup(r => r.TryAttachGalleryPhotosAsync(shop.Id, ownerId, It.IsAny<IReadOnlyList<ShopPhoto>>(), _ct))
+            .ReturnsAsync(true)
+            .Callback<Guid, Guid?, IReadOnlyList<ShopPhoto>, CancellationToken>((_, _, photos, _) => shop.AddPhotos(photos));
+        _shops.Setup(r => r.GetByIdAsync(shop.Id, _ct)).ReturnsAsync(shop);
+        _shops.Setup(r => r.GetByIdForOwnerAsync(shop.Id, actor, _ct)).ReturnsAsync(shop);
+
+        var added = await AddPublishedShopPhotosHandler.Handle(new AddPublishedShopPhotosCommand(shop.Id, actor, ownerId,
+            [new UploadedPhotoDto("a.jpg", "image/jpeg", "key-a", 12)]),
+            _shops.Object, _uow.Object, _media, _photos.Object, _bus.Object, _ct);
+
+        added.Data.CreatorId.Should().Be(owner ? null : shop.CreatorId);
+        added.Data.ModerationId.Should().Be(owner ? null : shop.ModerationId);
+        added.Data.Photos.Should().ContainSingle();
+    }
+
     [Fact]
     public async Task AddPhotos_AppendsToGallery()
     {

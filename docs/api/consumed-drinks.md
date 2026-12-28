@@ -2,6 +2,8 @@
 
 `GET /api/catalogs/drinks` returns `Response<ConsumedDrinkOptionDto[]>` with active catalog entries and a final `other` option (`category: null`). The existing `GET /api/menu/drinks` remains the catalog for shop menus and does not include Other.
 
+Both drink lists and the public `/api/Catalogs/*` lists are sent with `Cache-Control: public,max-age=120`, so an administrator's change can take up to two minutes to reach clients. `/api/admin/drinks` is never cached.
+
 Create a check-in or submit/edit a review using these optional fields:
 
 ```json

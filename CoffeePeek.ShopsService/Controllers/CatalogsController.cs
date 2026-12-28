@@ -7,7 +7,7 @@ namespace CoffeePeek.ShopsService.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[ResponseCache(Duration = 120, Location = ResponseCacheLocation.Any)]
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 public class CatalogsController(PublicDiscoveryService discovery) : ControllerBase
 {

@@ -10,15 +10,16 @@ namespace CoffeePeek.Shops.Application.Features.Admin.Shops;
 
 public static class AdminPublishedShopMapper
 {
-    public static AdminPublishedShopDto Map(DomainCoffeeShop shop, MediaPublicUrlOptions mediaOptions) => new(
+    /// <param name="forOwner">Hides who submitted the shop, and through which submission; only administrators need it.</param>
+    public static AdminPublishedShopDto Map(DomainCoffeeShop shop, MediaPublicUrlOptions mediaOptions, bool forOwner = false) => new(
         shop.Id,
         shop.Name,
         shop.Location?.CityId ?? Guid.Empty,
         shop.Status,
         shop.Type is null ? null : (CoffeeShopType)(int)shop.Type.Value,
-        shop.CreatorId,
+        forOwner ? null : shop.CreatorId,
         shop.OwnerUserId,
-        shop.ModerationId,
+        forOwner ? null : shop.ModerationId,
         shop.CreatedAtUtc,
         shop.IsHidden,
         MapPhotos(shop.ShopPhotos, mediaOptions),

@@ -88,6 +88,8 @@ public sealed class PublicDiscoveryService(IPublicAddressService addresses, IPro
             Address = PublicAddressDto.From(current), City = Find(cities, x.CityId), Beans = Beans(x.CoffeeBeans, beans),
             Equipments = Equipments(x.Equipments, equipments), BrewMethods = Methods(x.BrewMethods, methods),
             Tags = Tags(x.Tags, tags),
+            // OCR diagnostics belong to the owner and admin menu editors only.
+            Menu = x.Menu is null ? null : x.Menu with { ParseError = null, SuggestedPriceRange = null },
             Roasters = Roasters(x.Roasters, roasters), CheckIns = visitsPublic, UserCheckIns = visits
         };
     }

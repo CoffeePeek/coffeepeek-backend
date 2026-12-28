@@ -9,7 +9,7 @@ namespace CoffeePeek.ShopsService.Controllers;
 [ApiController]
 [Route("api/menu")]
 [AllowAnonymous]
-[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[ResponseCache(Duration = 120, Location = ResponseCacheLocation.Any)]
 [Tags("Catalogs")]
 [Produces("application/json")]
 [ProducesErrorResponseType(typeof(ErrorResponse))]
@@ -20,6 +20,9 @@ public class MenuController(IMessageBus bus) : ControllerBase
     public async Task<IActionResult> GetDrinks(CancellationToken ct)
     {
         var response = await bus.InvokeAsync<Response<GetMenuDrinksResponse>>(new GetMenuDrinksQuery(), ct);
-        return response.IsSuccess ? Ok(response) : BadRequest(response);
+        if (response.IsSuccess)
+            return Ok(response);
+        Response.Headers.CacheControl = "no-store";
+        return BadRequest(response);
     }
 }
