@@ -41,7 +41,8 @@ public static class AddPublishedShopPhotosHandler
         var existingKeys = shop.ShopPhotos.Select(p => p.StorageKey).ToHashSet(StringComparer.Ordinal);
         var newVerified = verified.Where(p => !existingKeys.Contains(p.StorageKey)).ToArray();
         if (newVerified.Length == 0)
-            return Response<AdminPublishedShopDto>.Success(AdminPublishedShopMapper.Map(shop, mediaOptions.Value));
+            return Response<AdminPublishedShopDto>.Success(AdminPublishedShopMapper.Map(
+                shop, mediaOptions.Value, forOwner: command.OwnerUserId.HasValue));
 
         var photos = newVerified.Select(p => new ShopPhoto(
             p.FileName,
@@ -67,7 +68,8 @@ public static class AddPublishedShopPhotosHandler
         if (shop is null)
             return Response<AdminPublishedShopDto>.Error(System.Net.HttpStatusCode.NotFound, "Shop not found.");
 
-        return Response<AdminPublishedShopDto>.Success(AdminPublishedShopMapper.Map(shop, mediaOptions.Value));
+        return Response<AdminPublishedShopDto>.Success(AdminPublishedShopMapper.Map(
+                shop, mediaOptions.Value, forOwner: command.OwnerUserId.HasValue));
     }
 
     internal static Task<DomainCoffeeShop?> LoadShopAsync(

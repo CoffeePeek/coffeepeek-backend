@@ -11,6 +11,6 @@ public record OwnershipClaimDto(Guid Id, BusinessType BusinessType, Guid Busines
     public static OwnershipClaimDto From(BusinessOwnershipClaim claim, Guid? currentOwnerUserId, bool admin) =>
         new(claim.Id, claim.BusinessType, claim.BusinessId, claim.BusinessNameSnapshot,
             claim.BusinessSlugSnapshot, claim.ApplicantUserId, claim.Contact, claim.Evidence, claim.Status,
-            claim.CreatedAtUtc, claim.ReviewedByUserId, claim.ReviewedAtUtc, claim.DecisionReason,
+            claim.CreatedAtUtc, admin ? claim.ReviewedByUserId : null, claim.ReviewedAtUtc, claim.DecisionReason,
             currentOwnerUserId == claim.ApplicantUserId, admin ? currentOwnerUserId : null, claim.EvidencePhotoIds.ToArray());
 }
