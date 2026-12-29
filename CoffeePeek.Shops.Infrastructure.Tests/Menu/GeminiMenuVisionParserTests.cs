@@ -73,6 +73,40 @@ public sealed class GeminiMenuVisionParserTests
         }
     }
 
+    [Theory]
+    [InlineData("""{"error":{"code":400,"message":"API key test-key not valid","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}""",
+        "Gemini HTTP 400 (INVALID_ARGUMENT, API_KEY_INVALID).")]
+    [InlineData("""[{"error":{"message":"Unable to process input image. Please retry","status":"INVALID_ARGUMENT"}}]""",
+        "Gemini HTTP 400 (INVALID_ARGUMENT, INPUT_IMAGE_REJECTED).")]
+    [InlineData("""{"error":{"status":"INVALID_ARGUMENT","details":[{"fieldViolations":[{"field":"contents[0].parts[0].inline_data.mime_type","description":"test-key"}]}]}}""",
+        "Gemini HTTP 400 (INVALID_ARGUMENT, contents[0].parts[0].inline_data.mime_type).")]
+    [InlineData("""{"error":{"status":"TEST-KEY","details":[null,{"reason":"key test-key"},{"fieldViolations":[{"field":"https://example.test?key=test-key"}]}]}}""",
+        "Gemini HTTP 400.")]
+    [InlineData("""{"error":{"status":5,"details":"text"}}""", "Gemini HTTP 400.")]
+    [InlineData("[]", "Gemini HTTP 400.")]
+    [InlineData("<html>test-key</html>", "Gemini HTTP 400.")]
+    public async Task RejectionKeepsOnlySafeProviderCodes(string body, string expected)
+    {
+        var logs = new Mock<ILogger<GeminiMenuVisionParser>>();
+        var handler = new StubHandler((_, _) => Task.FromResult(Json(HttpStatusCode.BadRequest, body)));
+        var result = await Create(handler, logger: logs.Object).ParseAsync([new MenuVisionPhoto([1], "image/jpeg")], TestContext.Current.CancellationToken);
+        Assert.Equal(expected, Assert.IsType<MenuVisionFailure>(result.Value).Error);
+        var log = Assert.Single(logs.Invocations, c => c.Method.Name == nameof(ILogger.Log)).Arguments[2].ToString()!;
+        Assert.DoesNotContain("test-key", log, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("1 photos, 1 bytes", log);
+    }
+
+    [Fact]
+    public async Task RejectionDropsCodesContainingTheKeyAndOverlongFields()
+    {
+        // Both values have the shape of a valid code, so only the key check and the length limit can drop them.
+        var body = """{"error":{"status":"SECRETKEY1","details":[{"reason":"PREFIX_SECRETKEY1"},{"fieldViolations":[{"field":"LONG"}]}]}}"""
+            .Replace("LONG", new string('a', 65));
+        var handler = new StubHandler((_, _) => Task.FromResult(Json(HttpStatusCode.BadRequest, body)));
+        var result = await Create(handler, apiKey: "SECRETKEY1").ParseAsync([new MenuVisionPhoto([1], "image/jpeg")], TestContext.Current.CancellationToken);
+        Assert.Equal("Gemini HTTP 400.", Assert.IsType<MenuVisionFailure>(result.Value).Error);
+    }
+
     [Fact]
     public async Task CallerCancellation_IsPropagated()
     {
@@ -98,13 +132,13 @@ public sealed class GeminiMenuVisionParserTests
     }
 
     private static GeminiMenuVisionParser Create(HttpMessageHandler handler, bool queryKey = false,
-        ILogger<GeminiMenuVisionParser>? logger = null)
+        ILogger<GeminiMenuVisionParser>? logger = null, string apiKey = "test-key")
     {
         var clients = new Mock<IHttpClientFactory>();
         clients.Setup(c => c.CreateClient("gemini")).Returns(() => new HttpClient(handler));
         return new GeminiMenuVisionParser(clients.Object, Options.Create(new GeminiOptions
         {
-            ApiKey = "test-key", BaseUrl = "https://example.test/v1beta", UseApiKeyQueryParameter = queryKey
+            ApiKey = apiKey, BaseUrl = "https://example.test/v1beta", UseApiKeyQueryParameter = queryKey
         }), logger ?? NullLogger<GeminiMenuVisionParser>.Instance);
     }
 
