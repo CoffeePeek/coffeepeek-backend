@@ -30,6 +30,8 @@ public sealed class StorageAuditFailure
     public int? HttpStatus { get; }
     public string? S3Code { get; }
     public SocketError? SocketError { get; }
+    /// <summary>Storage could not be reached, so the audit says nothing about the policy. Everything else fails closed.</summary>
+    public bool IsTransient => Kind is StorageAuditFailureKind.Timeout or StorageAuditFailureKind.Network;
     public string SafeDescription => Kind.ToString() +
         (HttpStatus is { } status ? $"; HTTP={status}" : "") +
         (S3Code is { } code ? $"; S3={code}" : "") +

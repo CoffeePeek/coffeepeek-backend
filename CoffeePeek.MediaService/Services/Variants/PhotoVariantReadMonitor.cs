@@ -36,8 +36,10 @@ public sealed class PhotoVariantReadMonitor(IServiceScopeFactory scopes, PhotoVa
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             var failure = StorageAuditFailure.FromException(error, ct);
-            state.Lease.Invalidate(failure);
-            logger.LogWarning("Private variant storage policy audit failed; downloads disabled. Failure={FailureReason}", failure.SafeDescription);
+            if (state.Lease.RecordFailure(failure))
+                logger.LogWarning("Private variant storage policy audit failed; last successful audit is still valid. Failure={FailureReason}", failure.SafeDescription);
+            else
+                logger.LogError("Private variant storage is not ready; downloads disabled. Failure={FailureReason}", failure.SafeDescription);
         }
     }
 

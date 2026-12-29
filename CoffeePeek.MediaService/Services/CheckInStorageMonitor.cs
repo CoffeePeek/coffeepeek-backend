@@ -46,10 +46,11 @@ public sealed class CheckInStorageMonitor(IServiceScopeFactory scopes, CheckInSt
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             failure = StorageAuditFailure.FromException(error, callerCancellation);
-            logger.LogWarning("Private photo storage policy audit failed. Failure={FailureReason}", failure.SafeDescription);
         }
-        state.Invalidate(failure);
-        logger.LogError("Private photo storage readiness revoked. Failure={FailureReason}", failure.SafeDescription);
+        if (state.RecordFailure(failure))
+            logger.LogWarning("Private photo storage policy audit failed; last successful audit is still valid. Failure={FailureReason}", failure.SafeDescription);
+        else
+            logger.LogError("Private photo storage is not ready. Failure={FailureReason}", failure.SafeDescription);
     }
 
     public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>
