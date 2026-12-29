@@ -205,6 +205,7 @@ public sealed class OperationalLogArchiveTests
     [InlineData("shops", "CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedQuery", "Feed author not found.", "not-found")]
     [InlineData("shops", "CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedQuery", "Feed filter not found.", "not-found")]
     [InlineData("shops", "CoffeePeek.Shops.Application.Features.Loyalty.GetPublicLoyaltyProgramQuery", "Loyalty resource not found.", "not-found")]
+    [InlineData("shops", "CoffeePeek.Shops.Application.Features.Loyalty.ScanLoyaltyQrQuery", "Loyalty resource not found.", "not-found")]
     [InlineData("shops", "CoffeePeek.Shops.Application.Features.Attribution.CreateShareAttributionCommand", "Invalid attribution request.", "attribution")]
     public void ServiceLogger_OmitsKnownInputDenialsButKeepsInfrastructureAndConsumerFailures(
         string service, string category, string message, string type)
@@ -270,7 +271,12 @@ public sealed class OperationalLogArchiveTests
                 var expectedStatus = observer ? 401 : 409;
                 const string invocation = "Invocation of {Message} failed!";
                 logger.LogError(Denial(expectedCode, expectedStatus), invocation, "expected-rejection");
-                if (!observer)
+                if (observer)
+                {
+                    logger.LogError(Denial("OBSERVER_REVOKED", 410), invocation, "expected-revoked");
+                    logger.LogError(Denial("OBSERVER_REVOKED", 401), invocation, "revoked-wrong-status");
+                }
+                else
                     logger.LogError(new ConflictException("Username already exists.", expectedCode), invocation, "expected-with-implicit-status");
                 logger.LogError(Denial("OTHER_CODE", expectedStatus), invocation, "wrong-code");
                 logger.LogError(Denial(expectedCode, observer ? 400 : 503), invocation, "wrong-status");
@@ -284,6 +290,8 @@ public sealed class OperationalLogArchiveTests
             var log = File.ReadAllText(Assert.Single(Directory.EnumerateFiles(path, service + "-*.jsonl")));
             Assert.DoesNotContain("expected-rejection", log);
             Assert.DoesNotContain("expected-with-implicit-status", log);
+            Assert.DoesNotContain("expected-revoked", log);
+            if (service == "shops") Assert.Contains("revoked-wrong-status", log);
             foreach (var retained in new[] { "wrong-code", "wrong-status", "wrong-type", "wrapped-failure", "wrong-template", "wrong-category", "bounded-warning" })
                 Assert.Contains(retained, log);
         }

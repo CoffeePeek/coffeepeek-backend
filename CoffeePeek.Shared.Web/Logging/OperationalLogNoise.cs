@@ -20,7 +20,7 @@ public static class OperationalLogNoise
         {
             ("shops", "CoffeePeek.Shops.Application.Features.Attribution.TouchAttributionCommand", _) =>
                 denial.GetType().FullName == "CoffeePeek.Shops.Application.Features.Attribution.AttributionException" &&
-                denial.StatusCode == 401 && denial.ErrorCode == "OBSERVER_EXPIRED",
+                (denial.StatusCode, denial.ErrorCode) is (401, "OBSERVER_EXPIRED") or (410, "OBSERVER_REVOKED"),
             ("account", "CoffeePeek.Account.Application.Features.User.SelectUsername.SelectUsernameCommand" or
                 "CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateUsername.UpdateProfileUsernameCommand", ConflictException) =>
                 denial.ErrorCode == "USERNAME_TAKEN" && denial.StatusCode is null or 409,
@@ -30,7 +30,8 @@ public static class OperationalLogNoise
                 denial.Message == "Invalid attribution request.",
             ("shops", "CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedQuery", NotFoundException) =>
                 denial.Message is "Feed author not found." or "Feed filter not found.",
-            ("shops", "CoffeePeek.Shops.Application.Features.Loyalty.GetPublicLoyaltyProgramQuery", NotFoundException) =>
+            ("shops", "CoffeePeek.Shops.Application.Features.Loyalty.GetPublicLoyaltyProgramQuery" or
+                "CoffeePeek.Shops.Application.Features.Loyalty.ScanLoyaltyQrQuery", NotFoundException) =>
                 denial.Message == "Loyalty resource not found.",
             ("account", "CoffeePeek.Account.Application.Features.Auth.RegisterUser.RegisterUserCommand", DomainException) =>
                 denial.Message is "Username already exists" or "Email already exists" or
