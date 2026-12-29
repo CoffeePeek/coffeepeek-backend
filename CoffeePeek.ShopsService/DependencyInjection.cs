@@ -45,7 +45,10 @@ public static class DependencyInjection
                 // Attribution v1 never returns deserializer messages containing request values.
                 if (context.ActionDescriptor is ControllerActionDescriptor action &&
                     typeof(CoffeePeek.ShopsService.Controllers.AttributionControllerBase).IsAssignableFrom(action.ControllerTypeInfo))
+                {
+                    CoffeePeek.ShopsService.Middleware.AttributionExceptionFilter.LogInvalidModel(context);
                     return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new CoffeePeek.Shared.Kernel.Response.ErrorResponse("Invalid attribution request.", "VALIDATION_FAILED"));
+                }
                 if (!CoffeePeek.ShopsService.Discovery.DiscoveryExceptionFilter.IsDiscoveryAction(context.ActionDescriptor))
                     return previous(context);
                 var errors = context.ModelState.Where(e => e.Value?.Errors.Count > 0).ToDictionary(e => e.Key,

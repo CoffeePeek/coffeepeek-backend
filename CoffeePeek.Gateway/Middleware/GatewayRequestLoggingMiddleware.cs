@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using System.Net.Sockets;
-using CoffeePeek.Gateway.Extensions;
 using CoffeePeek.Shared.Web.Logging;
 using Yarp.ReverseProxy.Forwarder;
 using Yarp.ReverseProxy.Model;
@@ -14,10 +12,14 @@ namespace CoffeePeek.Gateway.Middleware;
 /// - Matched YARP route ID and cluster ID
 /// - Response status code
 /// - Elapsed time in milliseconds
-/// Records only server failures and actionable access/rate-limit responses.
+/// Records only server failures, actionable access/rate-limit responses and slow requests.
 /// </summary>
-public class GatewayRequestLoggingMiddleware(RequestDelegate next, ILogger<GatewayRequestLoggingMiddleware> logger)
+public class GatewayRequestLoggingMiddleware(RequestDelegate next, ILogger<GatewayRequestLoggingMiddleware> logger,
+    TimeProvider? clock = null)
 {
+    public static readonly TimeSpan SlowRequest = TimeSpan.FromSeconds(2);
+    private readonly TimeProvider clock = clock ?? TimeProvider.System;
+
     public async Task InvokeAsync(HttpContext context)
     {
         if (RequestLoggingExtensions.IsHealthCheckPath(context.Request.Path))
@@ -26,17 +28,11 @@ public class GatewayRequestLoggingMiddleware(RequestDelegate next, ILogger<Gatew
             return;
         }
 
-        var stopwatch = Stopwatch.StartNew();
+        var started = clock.GetTimestamp();
 
         await next(context);
 
-        stopwatch.Stop();
-
-        // Correlation ID is set by CorrelationIdTransformProvider during proxying.
-        // For non-proxied requests (health checks, Scalar UI) it falls back to TraceIdentifier.
-        var correlationId = context.Items.TryGetValue(CorrelationIdTransformProvider.CorrelationIdHeader, out var cid)
-            ? cid as string
-            : context.TraceIdentifier;
+        var correlationId = CorrelationId.Resolve(context);
 
         // YARP sets IReverseProxyFeature on the HttpContext after routing
         // For non-proxied requests (health checks, Scalar UI), the feature won't be available
@@ -46,7 +42,8 @@ public class GatewayRequestLoggingMiddleware(RequestDelegate next, ILogger<Gatew
 
         var statusCode = context.Response.StatusCode;
         var method = context.Request.Method;
-        var elapsed = stopwatch.ElapsedMilliseconds;
+        var duration = clock.GetElapsedTime(started);
+        var elapsed = (long)duration.TotalMilliseconds;
 
         if (statusCode >= 500)
         {
@@ -69,6 +66,13 @@ public class GatewayRequestLoggingMiddleware(RequestDelegate next, ILogger<Gatew
         {
             logger.LogWarning(
                 "Gateway [{CorrelationId}] {Method} route={RouteId} cluster={ClusterId} → {StatusCode} ({Elapsed}ms)",
+                correlationId, method, routeId, clusterId, statusCode, elapsed);
+        }
+        // Realtime connections stay open by design. A slow client can also make a request slow.
+        else if (duration >= SlowRequest && !context.Request.Path.StartsWithSegments("/realtime"))
+        {
+            logger.LogWarning(
+                "Gateway [{CorrelationId}] slow {Method} route={RouteId} cluster={ClusterId} → {StatusCode} ({Elapsed}ms)",
                 correlationId, method, routeId, clusterId, statusCode, elapsed);
         }
     }

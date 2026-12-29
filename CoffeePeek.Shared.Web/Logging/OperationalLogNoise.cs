@@ -18,16 +18,16 @@ public static class OperationalLogNoise
         // consumers (for example a missing menu catalog entry) remain actionable errors.
         return (service, category, denial) switch
         {
+            // AttributionExceptionFilter reports the same rejection with the operation and the failed rule.
+            ("shops", _, _) when category.StartsWith("CoffeePeek.Shops.Application.Features.Attribution.", StringComparison.Ordinal) &&
+                                 (denial.StatusCode, denial.ErrorCode) is (400, "VALIDATION_FAILED") =>
+                denial.GetType().FullName == "CoffeePeek.Shops.Application.Features.Attribution.AttributionException",
             ("shops", "CoffeePeek.Shops.Application.Features.Attribution.TouchAttributionCommand", _) =>
                 denial.GetType().FullName == "CoffeePeek.Shops.Application.Features.Attribution.AttributionException" &&
                 (denial.StatusCode, denial.ErrorCode) is (401, "OBSERVER_EXPIRED") or (410, "OBSERVER_REVOKED"),
             ("account", "CoffeePeek.Account.Application.Features.User.SelectUsername.SelectUsernameCommand" or
                 "CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateUsername.UpdateProfileUsernameCommand", ConflictException) =>
                 denial.ErrorCode == "USERNAME_TAKEN" && denial.StatusCode is null or 409,
-            ("shops", "CoffeePeek.Shops.Application.Features.Attribution.CreateShareAttributionCommand", _) =>
-                denial.GetType().FullName == "CoffeePeek.Shops.Application.Features.Attribution.AttributionException" &&
-                denial.StatusCode == 400 && denial.ErrorCode == "VALIDATION_FAILED" &&
-                denial.Message == "Invalid attribution request.",
             ("shops", "CoffeePeek.Shops.Application.Features.Feed.GetCheckInFeedQuery", NotFoundException) =>
                 denial.Message is "Feed author not found." or "Feed filter not found.",
             ("shops", "CoffeePeek.Shops.Application.Features.Loyalty.GetPublicLoyaltyProgramQuery" or
@@ -82,13 +82,27 @@ public static class OperationalLogNoise
             ("moderation", "ModerationRoasterContact" or "ModerationShopContact");
     }
 
+    /// <summary>
+    /// The photo storage monitors report the start and the end of an outage themselves, while the container
+    /// health check would repeat the same failure every few seconds.
+    /// </summary>
+    internal static bool IsRepeatedStorageHealthFailure(string service, LogEvent entry) =>
+        service == "media" && OperationalLogFormatter.GetEventId(entry) == 103 &&
+        entry.Properties.TryGetValue("SourceContext", out var source) &&
+        source is ScalarValue { Value: "Microsoft.Extensions.Diagnostics.HealthChecks.DefaultHealthCheckService" } &&
+        entry.Properties.TryGetValue("HealthCheckName", out var check) &&
+        check is ScalarValue { Value: "checkin-private-storage" or "checkin-private-variants" };
+
     public static bool IsRoutineInformation(string category, int? eventId) => category switch
     {
         "Wolverine.Configuration.HandlerDiscovery" or
         "Wolverine.RabbitMQ.Internal.RabbitMqListener" or
+        "Wolverine.RabbitMQ.Internal.RabbitMqSender" or
         "Wolverine.Runtime.Agents.NodeAgentController" or
         "Wolverine.Runtime.WolverineRuntime" or
         "Wolverine.Transports.ListeningAgent" => true,
+        // An anonymous request reached a protected endpoint. Untrusted identity headers use another event.
+        "CoffeePeek.Shared.Auth.HeaderAuthenticationHandler" => eventId == 12,
         // Forwarding and response status are already covered for failed requests by the gateway.
         "Yarp.ReverseProxy.Forwarder.HttpForwarder" => eventId is 9 or 56,
         "Yarp.ReverseProxy.Configuration.ConfigProvider.ConfigurationConfigProvider" => eventId == 1,

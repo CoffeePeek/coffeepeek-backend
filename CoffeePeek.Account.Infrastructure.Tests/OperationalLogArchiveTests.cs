@@ -86,6 +86,95 @@ public sealed class OperationalLogArchiveTests
     }
 
     [Fact]
+    public void ServiceLogger_OmitsRoutineSignInAndBrokerEventsButKeepsUntrustedIdentity()
+    {
+        var path = NewTemporaryDirectory();
+        try
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Configuration["OperationalLogs:Path"] = path;
+            builder.AddSerilogLogging("account");
+            using (var host = builder.Build())
+            {
+                var loggers = host.Services.GetRequiredService<ILoggerFactory>();
+                var authentication = loggers.CreateLogger("CoffeePeek.Shared.Auth.HeaderAuthenticationHandler");
+                authentication.LogInformation(new EventId(12), "anonymous-request");
+                authentication.LogInformation(new EventId(7), "untrusted-identity");
+                var sender = loggers.CreateLogger("Wolverine.RabbitMQ.Internal.RabbitMqSender");
+                sender.LogInformation("Declared Rabbit Mq exchange");
+                sender.LogError("broker-failure");
+            }
+
+            Assert.Collection(File.ReadAllLines(Assert.Single(Directory.EnumerateFiles(path, "account-*.jsonl"))),
+                line => Assert.Contains("untrusted-identity", line),
+                line => Assert.Contains("broker-failure", line));
+        }
+        finally { Directory.Delete(path, true); }
+    }
+
+    [Fact]
+    public void MediaLogger_OmitsOnlyHealthFailuresThatStorageMonitorsReport()
+    {
+        var path = NewTemporaryDirectory();
+        try
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Configuration["OperationalLogs:Path"] = path;
+            builder.AddSerilogLogging("media");
+            using (var host = builder.Build())
+            {
+                var health = host.Services.GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("Microsoft.Extensions.Diagnostics.HealthChecks.DefaultHealthCheckService");
+                foreach (var name in new[] { "checkin-private-storage", "checkin-private-variants", "postgres" })
+                    health.LogError(new EventId(103), "Health check {HealthCheckName} is unhealthy", name);
+            }
+
+            Assert.Contains("postgres",
+                Assert.Single(File.ReadAllLines(Assert.Single(Directory.EnumerateFiles(path, "media-*.jsonl")))));
+        }
+        finally { Directory.Delete(path, true); }
+    }
+
+    [Theory]
+    [InlineData("mobile-7f3a:1", "mobile-7f3a:1")]
+    [InlineData("person@example.test", "server-trace")]
+    [InlineData("two words", "server-trace")]
+    [InlineData(null, "server-trace")]
+    public async Task WebLogger_RecordsReleaseVersionAndRequestCorrelation(string? header, string expected)
+    {
+        var path = NewTemporaryDirectory();
+        try
+        {
+            var builder = WebApplication.CreateSlimBuilder();
+            builder.Configuration["OperationalLogs:Path"] = path;
+            builder.Configuration["ServiceVersion"] = "sha-test";
+            builder.Configuration["urls"] = "http://127.0.0.1:0";
+            builder.AddSerilogLogging("shops");
+            var ct = TestContext.Current.CancellationToken;
+            await using (var app = builder.Build())
+            {
+                await app.StartAsync(ct);
+                var requests = app.Services.GetRequiredService<IHttpContextAccessor>();
+                var context = new DefaultHttpContext { TraceIdentifier = "server-trace" };
+                if (header is not null) context.Request.Headers[CorrelationId.HeaderName] = header;
+                requests.HttpContext = context;
+                app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("CoffeePeek.Test").LogWarning("in-request");
+                requests.HttpContext = null;
+                await app.StopAsync(ct);
+            }
+
+            var entries = File.ReadAllLines(Assert.Single(Directory.EnumerateFiles(path, "shops-*.jsonl")))
+                .Select(line => JsonDocument.Parse(line).RootElement).ToArray();
+            string? Message(JsonElement entry) => entry.GetProperty("message").GetString();
+            Assert.Contains(entries, e => Message(e) == "Service started. Version=\"sha-test\"");
+            Assert.Contains(entries, e => Message(e) == "Service stopping. Version=\"sha-test\"");
+            var request = Assert.Single(entries, e => Message(e) == "in-request");
+            Assert.Equal(expected, request.GetProperty("correlationId").GetString());
+        }
+        finally { Directory.Delete(path, true); }
+    }
+
+    [Fact]
     public void ServiceLogger_OmitsOnlyKnownOptionalContactModelWarnings()
     {
         var path = NewTemporaryDirectory();
@@ -207,6 +296,7 @@ public sealed class OperationalLogArchiveTests
     [InlineData("shops", "CoffeePeek.Shops.Application.Features.Loyalty.GetPublicLoyaltyProgramQuery", "Loyalty resource not found.", "not-found")]
     [InlineData("shops", "CoffeePeek.Shops.Application.Features.Loyalty.ScanLoyaltyQrQuery", "Loyalty resource not found.", "not-found")]
     [InlineData("shops", "CoffeePeek.Shops.Application.Features.Attribution.CreateShareAttributionCommand", "Invalid attribution request.", "attribution")]
+    [InlineData("shops", "CoffeePeek.Shops.Application.Features.Attribution.TouchAttributionCommand", "Invalid app version.", "attribution")]
     public void ServiceLogger_OmitsKnownInputDenialsButKeepsInfrastructureAndConsumerFailures(
         string service, string category, string message, string type)
     {

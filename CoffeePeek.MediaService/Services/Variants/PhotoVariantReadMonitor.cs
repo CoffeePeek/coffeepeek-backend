@@ -8,6 +8,8 @@ public sealed class PhotoVariantReadMonitor(IServiceScopeFactory scopes, PhotoVa
     IOptions<PhotoVariantOptions> options, TimeProvider clock, ILogger<PhotoVariantReadMonitor> logger)
     : BackgroundService, IHealthCheck
 {
+    private readonly StorageAuditReporter reporter = new(logger, "Private variant storage");
+
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
         if (!options.Value.ReadEnabled) return;
@@ -32,14 +34,12 @@ public sealed class PhotoVariantReadMonitor(IServiceScopeFactory scopes, PhotoVa
             using var scope = scopes.CreateScope();
             await scope.ServiceProvider.GetRequiredService<IPhotoVariantReader>().AuditPrivacyAsync(timeout.Token);
             state.Lease.MarkVerified(observedAt);
+            reporter.Succeeded();
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             var failure = StorageAuditFailure.FromException(error, ct);
-            if (state.Lease.RecordFailure(failure))
-                logger.LogWarning("Private variant storage policy audit failed; last successful audit is still valid. Failure={FailureReason}", failure.SafeDescription);
-            else
-                logger.LogError("Private variant storage is not ready; downloads disabled. Failure={FailureReason}", failure.SafeDescription);
+            reporter.Failed(state.Lease.RecordFailure(failure), failure);
         }
     }
 

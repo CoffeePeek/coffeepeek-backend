@@ -6,6 +6,8 @@ namespace CoffeePeek.MediaService.Services;
 public sealed class CheckInStorageMonitor(IServiceScopeFactory scopes, CheckInStorageState state,
     TimeProvider clock, ILogger<CheckInStorageMonitor> logger) : BackgroundService, IHealthCheck
 {
+    private readonly StorageAuditReporter reporter = new(logger, "Private photo storage");
+
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -40,6 +42,7 @@ public sealed class CheckInStorageMonitor(IServiceScopeFactory scopes, CheckInSt
             if (await scope.ServiceProvider.GetRequiredService<IStorageService>().IsCheckInBucketPrivateAsync(ct))
             {
                 state.MarkVerified(observedAt);
+                reporter.Succeeded();
                 return;
             }
         }
@@ -47,10 +50,7 @@ public sealed class CheckInStorageMonitor(IServiceScopeFactory scopes, CheckInSt
         {
             failure = StorageAuditFailure.FromException(error, callerCancellation);
         }
-        if (state.RecordFailure(failure))
-            logger.LogWarning("Private photo storage policy audit failed; last successful audit is still valid. Failure={FailureReason}", failure.SafeDescription);
-        else
-            logger.LogError("Private photo storage is not ready. Failure={FailureReason}", failure.SafeDescription);
+        reporter.Failed(state.RecordFailure(failure), failure);
     }
 
     public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default) =>

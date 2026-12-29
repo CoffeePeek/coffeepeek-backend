@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using CoffeePeek.Contract.Dtos.Attribution;
 namespace CoffeePeek.Shops.Application.Features.Attribution;
@@ -20,24 +21,26 @@ public static partial class AttributionRules
     private static partial Regex AppVersionPattern();
     [GeneratedRegex("[^A-Za-z0-9._+-]+", RegexOptions.CultureInvariant)]
     private static partial Regex UnsupportedAppVersionPattern();
-    public static void Require(bool valid, string message = "Invalid attribution request.")
+    public static void Require(bool valid, string message = "Invalid attribution request.",
+        [CallerArgumentExpression(nameof(valid))] string? rule = null)
     {
         if (!valid)
-            throw new AttributionException(message);
+            throw new AttributionException(message, rule: rule);
     }
-    public static string Text(string? value, int max = 120)
+    public static string Text(string? value, int max = 120,
+        [CallerArgumentExpression(nameof(value))] string? field = null)
     {
-        Require(!string.IsNullOrWhiteSpace(value) && value.Trim().Length <= max);
+        Require(!string.IsNullOrWhiteSpace(value) && value.Trim().Length <= max, rule: $"{field} is 1-{max} characters");
         return value!.Trim();
     }
-    public static string Code(string? value)
+    public static string Code(string? value, [CallerArgumentExpression(nameof(value))] string? field = null)
     {
-        Require(value is not null && CodePattern().IsMatch(value));
+        Require(value is not null && CodePattern().IsMatch(value), rule: field + " is a lowercase code");
         return value!;
     }
-    public static string PublicCode(string? value)
+    public static string PublicCode(string? value, [CallerArgumentExpression(nameof(value))] string? field = null)
     {
-        Require(value is not null && PublicCodePattern().IsMatch(value));
+        Require(value is not null && PublicCodePattern().IsMatch(value), rule: field + " is a public code");
         return value!;
     }
     public static void Version(int version) => Require(version == 1, "Unsupported attribution contract version.");

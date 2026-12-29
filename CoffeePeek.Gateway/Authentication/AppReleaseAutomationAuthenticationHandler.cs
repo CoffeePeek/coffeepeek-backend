@@ -25,7 +25,10 @@ public sealed class AppReleaseAutomationAuthenticationHandler(
 
         var currentOptions = automationOptions.CurrentValue;
         if (!AppReleaseAutomationTokenValidator.IsValid(currentOptions.Token, header.Parameter))
-            return Task.FromResult(AuthenticateResult.Fail("Invalid app release automation token."));
+            // The policy also accepts an admin JWT, which the JWT scheme checks on its own.
+            return Task.FromResult(header.Parameter?.Count(ch => ch == '.') == 2
+                ? AuthenticateResult.NoResult()
+                : AuthenticateResult.Fail("Invalid app release automation token."));
 
         var claims = new[]
         {
