@@ -56,6 +56,6 @@ internal static partial class GeminiErrorReason
     private static partial Regex CodePattern();
 
     // For example contents[0].parts[0].inline_data.mime_type.
-    [GeneratedRegex(@"\A[a-z][a-zA-Z_]*(\[\d{1,3}\])?(\.[a-z][a-zA-Z_]*(\[\d{1,3}\])?){0,7}\z")]
+    [GeneratedRegex(@"\A[a-z][a-zA-Z_]{0,63}(\[\d{1,3}\])?(\.[a-z][a-zA-Z_]{0,63}(\[\d{1,3}\])?){0,7}\z")]
     private static partial Regex FieldPattern();
 }

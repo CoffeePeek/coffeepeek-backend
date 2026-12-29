@@ -97,6 +97,17 @@ public sealed class GeminiMenuVisionParserTests
     }
 
     [Fact]
+    public async Task RejectionDropsCodesContainingTheKeyAndOverlongFields()
+    {
+        // Both values have the shape of a valid code, so only the key check and the length limit can drop them.
+        var body = """{"error":{"status":"SECRETKEY1","details":[{"reason":"PREFIX_SECRETKEY1"},{"fieldViolations":[{"field":"LONG"}]}]}}"""
+            .Replace("LONG", new string('a', 65));
+        var handler = new StubHandler((_, _) => Task.FromResult(Json(HttpStatusCode.BadRequest, body)));
+        var result = await Create(handler, apiKey: "SECRETKEY1").ParseAsync([new MenuVisionPhoto([1], "image/jpeg")], TestContext.Current.CancellationToken);
+        Assert.Equal("Gemini HTTP 400.", Assert.IsType<MenuVisionFailure>(result.Value).Error);
+    }
+
+    [Fact]
     public async Task CallerCancellation_IsPropagated()
     {
         using var cancellation = new CancellationTokenSource();
@@ -121,13 +132,13 @@ public sealed class GeminiMenuVisionParserTests
     }
 
     private static GeminiMenuVisionParser Create(HttpMessageHandler handler, bool queryKey = false,
-        ILogger<GeminiMenuVisionParser>? logger = null)
+        ILogger<GeminiMenuVisionParser>? logger = null, string apiKey = "test-key")
     {
         var clients = new Mock<IHttpClientFactory>();
         clients.Setup(c => c.CreateClient("gemini")).Returns(() => new HttpClient(handler));
         return new GeminiMenuVisionParser(clients.Object, Options.Create(new GeminiOptions
         {
-            ApiKey = "test-key", BaseUrl = "https://example.test/v1beta", UseApiKeyQueryParameter = queryKey
+            ApiKey = apiKey, BaseUrl = "https://example.test/v1beta", UseApiKeyQueryParameter = queryKey
         }), logger ?? NullLogger<GeminiMenuVisionParser>.Instance);
     }
 
