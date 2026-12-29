@@ -59,4 +59,14 @@ Status applies to individual archived occurrences. A repeat gets its own ID and 
 
 `GET /api/admin/logs/export` accepts the same filters and sort, plus `format=csv` (default) or `format=jsonl`. It downloads all matching records, up to 10,000. A larger result returns HTTP 422 with `errorCode: LOG_EXPORT_TOO_LARGE`; narrow the time range or other filters and retry. CSV flattens resolution to `resolvedAtUtc` and `resolvedBy`, protects spreadsheet formula cells, and uses UTF-8 with BOM.
 
+## What is recorded
+
+- `correlationId` is the `X-Correlation-Id` response header. Search for it with `q` to find a client's request in every service. The gateway keeps a client value of up to 128 letters, digits, `-`, `_`, `.` or `:`, and replaces anything else. Background message handlers have no correlation ID.
+- `Service started` and `Service stopping` carry the deployed image tag.
+- The gateway records responses with status 5xx, 403 or 429, and other requests that take 2 seconds or longer. Realtime connections are excluded. A slow client connection also counts toward the duration.
+- Attribution rejections name the operation and the failed rule or fields, without request values.
+- Private storage outages are recorded when they start, when the reason changes, every 5 minutes while they last, and when they end.
+- Telegram polling network failures take one line. The third failure in a row includes the stack trace.
+- Anonymous requests to protected endpoints and RabbitMQ sender setup are not recorded.
+
 The log writer stores one JSON entry per line in daily, service-specific files. The writer removes files after seven days; the reader also excludes older entries before cleanup runs. The configured `OperationalLogs:Path` must be a shared directory visible to Gateway and the services.

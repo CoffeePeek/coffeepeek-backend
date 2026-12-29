@@ -47,4 +47,16 @@ public sealed class AttributionRulesTests
         var context = new AttributionClientContext("web", "1", "development", "browser_opt_in", "acquisition-v1", Guid.NewGuid().ToString());
         Assert.Throws<AttributionException>(() => AttributionRules.Context(context, Guid.NewGuid()));
     }
+    [Fact]
+    public void FailedRuleNamesTheFieldWithoutItsValue()
+    {
+        var destination = Assert.Throws<AttributionException>(() => AttributionRules.Destination(null));
+        Assert.Equal("d is not null", destination.Rule);
+        var request = new { Receipt = "", Campaign = "PRIVATE value" };
+        var text = Assert.Throws<AttributionException>(() => AttributionRules.Text(request.Receipt, 4096));
+        Assert.Equal("request.Receipt is 1-4096 characters", text.Rule);
+        Assert.Equal("Invalid attribution request.", text.Message);
+        var code = Assert.Throws<AttributionException>(() => AttributionRules.Code(request.Campaign));
+        Assert.Equal("request.Campaign is a lowercase code", code.Rule);
+    }
 }

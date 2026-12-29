@@ -1,3 +1,4 @@
+using CoffeePeek.Shared.Web.Logging;
 using Yarp.ReverseProxy.Transforms;
 using Yarp.ReverseProxy.Transforms.Builder;
 
@@ -10,7 +11,7 @@ namespace CoffeePeek.Gateway.Extensions;
 /// </summary>
 public class CorrelationIdTransformProvider : ITransformProvider
 {
-    public const string CorrelationIdHeader = "X-Correlation-Id";
+    public const string CorrelationIdHeader = CorrelationId.HeaderName;
 
     public void ValidateRoute(TransformRouteValidationContext context) { }
 
@@ -26,14 +27,14 @@ public class CorrelationIdTransformProvider : ITransformProvider
         {
             var httpContext = transformContext.HttpContext;
 
-            // Reuse existing correlation ID from the client, or generate a new one
-            var correlationId = httpContext.Request.Headers[CorrelationIdHeader].FirstOrDefault()
-                                ?? httpContext.TraceIdentifier;
+            // Reuse a valid correlation ID from the client, or generate a new one
+            var correlationId = CorrelationId.Resolve(httpContext);
 
             // Store in HttpContext.Items so the response transform can access it
             httpContext.Items[CorrelationIdHeader] = correlationId;
 
-            // Forward to downstream service
+            // Forward to downstream service. YARP has already copied the client's header, so replace it.
+            transformContext.ProxyRequest.Headers.Remove(CorrelationIdHeader);
             transformContext.ProxyRequest.Headers.TryAddWithoutValidation(CorrelationIdHeader, correlationId);
 
             return ValueTask.CompletedTask;

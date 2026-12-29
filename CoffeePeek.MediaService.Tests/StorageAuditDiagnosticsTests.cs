@@ -247,6 +247,25 @@ public sealed class StorageAuditDiagnosticsTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task AnOutageIsLoggedWhenItStartsPersistsAndEnds(bool variants)
+    {
+        using var audit = new AuditFixture(variants);
+        for (var i = 0; i < 29; i++) await audit.RunAsync(new TaskCanceledException(Secret));
+        Assert.Equal([LogLevel.Error], audit.Levels);
+        await audit.RunAsync(new TaskCanceledException(Secret));
+        Assert.Equal([LogLevel.Error, LogLevel.Error], audit.Levels);
+
+        await audit.RunAsync(null);
+        await audit.RunAsync(null);
+        Assert.Equal([LogLevel.Error, LogLevel.Error, LogLevel.Information], audit.Levels);
+        await audit.RunNotPrivateAsync();
+        Assert.Equal(LogLevel.Error, audit.Levels.Last());
+        Assert.Equal(4, audit.Levels.Count());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task StartupFailsWhenTheFirstAuditTimesOut(bool variants)
     {
         using var audit = new AuditFixture(variants);
