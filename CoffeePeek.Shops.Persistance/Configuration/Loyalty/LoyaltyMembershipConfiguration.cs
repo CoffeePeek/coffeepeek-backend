@@ -9,7 +9,7 @@ public sealed class LoyaltyMembershipConfiguration : IEntityTypeConfiguration<Lo
 {
     public void Configure(EntityTypeBuilder<LoyaltyMembership> entity)
     {
-        entity.ToTable("LoyaltyMemberships", table => table.HasCheckConstraint("CK_LoyaltyMemberships_Values", "\"Threshold\" > 0 AND \"Progress\" >= 0 AND \"Progress\" < \"Threshold\""));
+        entity.ToTable("LoyaltyMemberships", table => table.HasCheckConstraint("CK_LoyaltyMemberships_Values", "\"Threshold\" > 0 AND \"Progress\" >= 0 AND \"Progress\" <= \"Threshold\""));
         entity.HasKey(x => new { x.BusinessId, x.Id });
         entity.HasIndex(x => x.Id).IsUnique();
         entity.Property(x => x.Revision).IsConcurrencyToken();

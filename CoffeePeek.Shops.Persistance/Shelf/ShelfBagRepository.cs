@@ -1,4 +1,5 @@
 using CoffeePeek.Shops.Domain.Aggregates.ShelfAggregate;
+using CoffeePeek.Shops.Persistance.AccountDeletion;
 using CoffeePeek.Shops.Persistance.Configuration;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,7 +7,19 @@ namespace CoffeePeek.Shops.Persistance.Shelf;
 
 public sealed class ShelfBagRepository(ShopsDbContext db) : IShelfBagRepository
 {
-    public Task LockOwnerAsync(Guid userId, CancellationToken ct = default) =>
+    public async Task LockOwnerAsync(Guid userId, CancellationToken ct = default)
+    {
+        await AcquireAsync(userId, ct);
+        await DeletedAccountGuard.EnsureNotDeletedAsync(db, userId, ct);
+    }
+
+    public async Task LockForAccountDeletionAsync(Guid userId, CancellationToken ct = default)
+    {
+        await AcquireAsync(userId, ct);
+        await DeletedAccountGuard.MarkAsync(db, userId, ct);
+    }
+
+    private Task AcquireAsync(Guid userId, CancellationToken ct) =>
         // Transaction-scoped: released on commit/rollback of the Wolverine handler transaction.
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"shelf:" + userId}, 0))", ct);
 

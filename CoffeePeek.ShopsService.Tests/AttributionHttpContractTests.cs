@@ -24,6 +24,8 @@ public sealed class AttributionHttpContractTests
         builder.Services.Configure<AttributionOptions>(o => o.AnalyticsEnabled = false);
         builder.Services.AddSingleton(store.Object);
         builder.Services.AddSingleton(new Mock<Wolverine.IMessageBus>(MockBehavior.Strict).Object);
+        var logs = new RejectionLog();
+        builder.Logging.ClearProviders().AddProvider(logs);
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         await using var app = builder.Build();
         app.UseAuthentication();
@@ -69,8 +71,20 @@ public sealed class AttributionHttpContractTests
             Assert.Equal(HttpStatusCode.Forbidden, userDenied.StatusCode);
             store.Verify(x => x.ResolveAsync("abcdefghijklmnop", It.IsAny<CancellationToken>()), Times.Once);
             store.VerifyNoOtherCalls();
+            Assert.Contains(logs.Messages, m => m.Contains("rejected with VALIDATION_FAILED and 400: A single UUID Idempotency-Key is required."));
+            Assert.Contains(logs.Messages, m => m.Contains("invalid fields "));
+            Assert.All(logs.Messages, m => Assert.DoesNotContain("PII_MUST_NOT_ECHO", m));
         }
         finally { await app.StopAsync(ct); }
+    }
+    private sealed class RejectionLog : ILoggerProvider, ILogger
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Messages { get; } = [];
+        public ILogger CreateLogger(string category) => category.EndsWith("AttributionExceptionFilter") ? this : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? error, Func<TState, Exception?, string> format) => Messages.Enqueue(format(state, error));
+        public void Dispose() { }
     }
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 }

@@ -7,7 +7,7 @@ namespace CoffeePeek.Shops.Infrastructure.Attribution;
 public static class AttributionCapturePayload
 {
     private static readonly HashSet<string> Ids = ["event_id", "campaign_id", "publisher_account_id", "link_id", "share_id", "click_id", "touch_id", "installation_id", "conversion_id"];
-    private static readonly HashSet<string> Codes = ["placement", "entry_point"];
+    private static readonly HashSet<string> Codes = ["placement", "entry_point", "campaign_code"];
     public static bool TryRead(AttributionDeliveryItem item, out JsonObject? payload)
     {
         payload = null;
@@ -59,7 +59,7 @@ public static class AttributionCapturePayload
                     "platform" or "page_type" => value.GetValue<string>() == "server",
                     "auth_state" => value.GetValue<string>() == (item.UserId.HasValue ? "signed_in" : "guest"),
                     "environment" => value.GetValue<string>() is "production" or "staging" or "development",
-                    "app_version" or "client_app_version" => Version(value.GetValue<string>()),
+                    "app_version" or "client_app_version" => AttributionRules.IsAppVersion(value.GetValue<string>()),
                     "attribution_status" => value.GetValue<string>() is "known" or "unknown" or "pending",
                     "acquisition_source" => AttributionRules.Sources.Contains(value.GetValue<string>()),
                     "acquisition_medium" => AttributionRules.Media.Contains(value.GetValue<string>()),
@@ -103,5 +103,4 @@ public static class AttributionCapturePayload
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) { return false; }
     }
-    private static bool Version(string value) => value.Length is > 0 and <= 64 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' or '+');
 }

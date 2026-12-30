@@ -119,7 +119,7 @@ public class CreateShopFromModerationService(
         {
             await applyMenu.ApplySnapshotAsync(
                 shop.Id,
-                ToSnapshot(shopDto.Menu),
+                ToSnapshot(shopDto.Menu, shopDto.MenuFiles),
                 applySuggestedPriceRange: false,
                 creatorId,
                 cancellationToken);
@@ -137,9 +137,8 @@ public class CreateShopFromModerationService(
         return shop.Id;
     }
 
-    private static ShopMenuSnapshot ToSnapshot(ShopMenuDto menu) =>
+    private static ShopMenuSnapshot ToSnapshot(ShopMenuDto menu, ShopMenuPhotoSnapshot[]? files) =>
         new(
-            menu.CapturedAtUtc,
             menu.Currency,
             menu.SuggestedPriceRange,
             menu.Items
@@ -147,7 +146,8 @@ public class CreateShopFromModerationService(
                 .Select(i => new ShopMenuItemSnapshot(
                     i.Slug, i.Availability, i.Price, i.Source))
                 .ToArray(),
-            menu.Photos
+            // Events published before MenuFiles existed carry neither the type nor the size.
+            files ?? menu.Photos
                 .Select(p => new ShopMenuPhotoSnapshot(p.FileName, "image/jpeg", p.StorageKey, 0))
                 .ToArray());
 }

@@ -1,7 +1,6 @@
 using CoffeePeek.Contract.Dtos.Discovery;
 using CoffeePeek.Shared.Kernel.Options;
 using CoffeePeek.Shops.Application.Features.Discovery;
-using CoffeePeek.Shops.Application.PublicAddresses;
 using CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate;
 using CoffeePeek.Shops.Persistance.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +9,7 @@ using Wolverine;
 
 namespace CoffeePeek.Shops.Persistance.Discovery;
 
-public sealed partial class SavedCollectionsStore(ShopsDbContext db, IPublicAddressService addresses,
-    ICollectionCoverStore covers, IMessageBus bus, IOptions<MediaPublicUrlOptions>? media = null) : ISavedCollectionsStore
+public sealed partial class SavedCollectionsStore(ShopsDbContext db, ICollectionCoverStore covers, IMessageBus bus, IOptions<MediaPublicUrlOptions>? media = null) : ISavedCollectionsStore
 {
     public async Task<SavedCollectionSummary[]> ListAsync(Guid owner, string? kind, string? slug, CancellationToken ct)
     {

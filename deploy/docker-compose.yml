@@ -19,6 +19,7 @@ x-app-healthcheck: &app-healthcheck
 
 x-dotnet-common: &dotnet-common
   ASPNETCORE_ENVIRONMENT: Production
+  ServiceVersion: ${IMAGE_TAG:-unknown}
   ASPNETCORE_HTTP_PORTS: "8080"
   DOTNET_RUNNING_IN_CONTAINER: "true"
   DataProtection__KeyDirectory: /app/data-protection

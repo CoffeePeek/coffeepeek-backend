@@ -42,6 +42,20 @@ public sealed class InternalPublicProfileSummaryControllerTests
         profiles.Verify(p => p.GetProfilesByIdsAsync(ids, Ct), Times.Once);
     }
 
+    [Fact]
+    public async Task FindByUsername_NeedsTheInternalSecretAndReports404()
+    {
+        var found = new PublicProfileSummaryDto(new PublicAddressMetadata(Guid.NewGuid(), "anna", "/users/anna", 1), null);
+        var profiles = new Mock<IProfileAddressService>();
+        profiles.Setup(p => p.FindByUsernameAsync("Anna", Ct)).ReturnsAsync(found);
+        (await Controller(profiles.Object).FindByUsername("Anna", Ct)).Should().BeOfType<UnauthorizedResult>();
+        var controller = Controller(profiles.Object);
+        controller.Request.Headers[GatewayHeaderConsts.XGatewayAuth] = "internal-secret";
+
+        (await controller.FindByUsername("Anna", Ct)).Should().BeOfType<OkObjectResult>().Which.Value.Should().BeSameAs(found);
+        (await controller.FindByUsername("nobody", Ct)).Should().BeOfType<NotFoundResult>();
+    }
+
     private static InternalPublicAddressesController Controller(IProfileAddressService profiles) =>
         new(profiles, Microsoft.Extensions.Options.Options.Create(new GatewayAuthOptions { SecretKey = "internal-secret" }))
         {

@@ -9,7 +9,7 @@ public sealed class MenuDraft
     public const string DefaultCurrency = "BYN";
     public const int MaxParseErrorLength = 1000;
 
-    public DateTime? CapturedAtUtc { get; private set; }
+    /// <summary>Last change to drinks, prices or photos; identical saves, parse requests and failures do not move it.</summary>
     public DateTime? UpdatedAtUtc { get; private set; }
     public string Currency { get; private set; } = DefaultCurrency;
     public int ParseStatus { get; private set; }
@@ -30,7 +30,8 @@ public sealed class MenuDraft
             ParseStatus = (int)MenuDraftParseStatus.None
         };
 
-    public void AttachPhotos(
+    /// <returns>False when every photo is already attached: nothing changes, and a running or finished parse stays valid.</returns>
+    public bool AttachPhotos(
         IReadOnlyList<(string FileName, string ContentType, string StorageKey, long SizeBytes)> photos,
         DateTime utcNow)
     {
@@ -39,6 +40,7 @@ public sealed class MenuDraft
             throw new DomainException("Menu photos require valid upload metadata.");
         if (Photos.Select(p => p.StorageKey).Concat(photos.Select(p => p.StorageKey)).Distinct().Count() > MaxPhotos)
             throw new DomainException($"A menu can contain at most {MaxPhotos} photos.");
+        var photoCount = _photos.Count;
         foreach (var photo in photos)
         {
             if (Photos.Any(p => p.StorageKey == photo.StorageKey))
@@ -54,11 +56,11 @@ public sealed class MenuDraft
             });
         }
 
-        CapturedAtUtc ??= utcNow;
+        if (_photos.Count == photoCount)
+            return false;
         UpdatedAtUtc = utcNow;
-        ParseStatus = (int)MenuDraftParseStatus.Pending;
-        ParseRequestId = Guid.NewGuid();
-        ParseError = null;
+        MarkParsePending();
+        return true;
     }
 
     public void MarkParsePending()
@@ -68,7 +70,6 @@ public sealed class MenuDraft
         ParseStatus = (int)MenuDraftParseStatus.Pending;
         ParseRequestId = Guid.NewGuid();
         ParseError = null;
-        UpdatedAtUtc = DateTime.UtcNow;
     }
 
     public bool ApplyParseResult(
@@ -90,7 +91,6 @@ public sealed class MenuDraft
             if (suggestedPriceRange.HasValue && !Enum.IsDefined((PriceRange)suggestedPriceRange.Value))
                 throw new DomainException("Unknown suggested price range.");
         }
-        UpdatedAtUtc = utcNow;
         if (!success)
         {
             ParseStatus = (int)MenuDraftParseStatus.Failed;
@@ -98,9 +98,11 @@ public sealed class MenuDraft
             return true;
         }
 
+        var before = Offers();
         _items.RemoveAll(i => i.Source != (int)MenuDraftItemSource.Manual);
         _items.AddRange(items.Where(parsed => !_items.Any(manual =>
             string.Equals(manual.Slug.Trim(), parsed.Slug.Trim(), StringComparison.OrdinalIgnoreCase))));
+        MarkUpdatedIfOffersChanged(before, utcNow);
         _unmatched.Clear();
         _unmatched.AddRange(unmatched);
         SuggestedPriceRange = suggestedPriceRange;
@@ -112,6 +114,7 @@ public sealed class MenuDraft
     public void ApplyManualItems(IReadOnlyList<MenuDraftItem> edits, DateTime utcNow)
     {
         ValidateItems(edits);
+        var before = Offers();
         foreach (var edit in edits)
         {
             var existing = Items.FirstOrDefault(i =>
@@ -132,10 +135,20 @@ public sealed class MenuDraft
                 _items[_items.IndexOf(existing)] = replacement;
         }
 
-        UpdatedAtUtc = utcNow;
+        MarkUpdatedIfOffersChanged(before, utcNow);
         ParseRequestId = null;
         ParseStatus = (int)MenuDraftParseStatus.Ready;
         ParseError = null;
+    }
+
+    private (string, int, decimal?)[] Offers() =>
+        _items.Select(item => (Slug: item.Slug.Trim().ToLowerInvariant(), item.Availability, item.Price))
+            .OrderBy(offer => offer.Slug, StringComparer.Ordinal).ToArray();
+
+    private void MarkUpdatedIfOffersChanged((string, int, decimal?)[] before, DateTime utcNow)
+    {
+        if (!before.SequenceEqual(Offers()))
+            UpdatedAtUtc = utcNow;
     }
 
     private static void ValidateItems(IReadOnlyList<MenuDraftItem> items)

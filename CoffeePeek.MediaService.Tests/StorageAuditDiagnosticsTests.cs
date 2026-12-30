@@ -176,6 +176,105 @@ public sealed class StorageAuditDiagnosticsTests
         Assert.Throws<CoffeePeek.Shared.Kernel.Exceptions.ServiceUnavailableException>(state.RequireReady);
     }
 
+    [Fact]
+    public void OnlyTimeoutAndNetworkFailuresAreTransient()
+    {
+        Assert.True(Failure(new TaskCanceledException(Secret)).IsTransient);
+        Assert.True(Failure(new HttpRequestException(Secret, new SocketException((int)SocketError.ConnectionRefused))).IsTransient);
+        Assert.True(Failure(new IOException(Secret)).IsTransient);
+
+        Assert.False(StorageAuditFailure.PolicyUnverified.IsTransient);
+        Assert.False(StorageAuditFailure.Unverified.IsTransient);
+        Assert.False(StorageAuditFailure.FromException(new TaskCanceledException(Secret), new CancellationToken(true)).IsTransient);
+        Assert.False(Failure(StorageError(HttpStatusCode.Forbidden, "AccessDenied")).IsTransient);
+        Assert.False(Failure(StorageError(HttpStatusCode.ServiceUnavailable, "ServiceUnavailable")).IsTransient);
+        Assert.False(Failure(new HttpRequestException(Secret, null, HttpStatusCode.BadGateway)).IsTransient);
+        Assert.False(Failure(new HttpRequestException(Secret, new AuthenticationException(Secret))).IsTransient);
+        Assert.False(Failure(new XmlException(Secret)).IsTransient);
+        Assert.False(Failure(new Exception(Secret)).IsTransient);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TransientFailuresKeepTheLeaseOnlyUntilItExpires(bool variants)
+    {
+        using var audit = new AuditFixture(variants);
+        await audit.RunAsync(null);
+        Assert.True(audit.State.IsReady);
+
+        audit.Clock.Advance(TimeSpan.FromSeconds(10));
+        await audit.RunAsync(new TaskCanceledException(Secret));
+        Assert.True(audit.State.IsReady);
+        Assert.Equal(HealthStatus.Healthy, await audit.HealthAsync());
+        Assert.Equal(LogLevel.Warning, Assert.Single(audit.Levels));
+
+        // Failed audits must not renew the lease: it still ends 30 seconds after the success.
+        audit.Clock.Advance(TimeSpan.FromSeconds(19));
+        await audit.RunAsync(new IOException(Secret));
+        Assert.True(audit.State.IsReady);
+        audit.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(audit.State.IsReady);
+        await audit.RunAsync(new TaskCanceledException(Secret));
+        Assert.False(audit.State.IsReady);
+        Assert.Equal("Timeout", audit.State.SafeFailureDescription);
+        Assert.Equal(HealthStatus.Unhealthy, await audit.HealthAsync());
+        Assert.Equal([LogLevel.Warning, LogLevel.Warning, LogLevel.Error], audit.Levels);
+
+        await audit.RunAsync(null);
+        Assert.True(audit.State.IsReady);
+        Assert.Null(audit.State.LastFailure);
+        Assert.Equal(HealthStatus.Healthy, await audit.HealthAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NonPrivateBucketRevokesAValidLeaseAndATimeoutCannotRestoreIt(bool variants)
+    {
+        using var audit = new AuditFixture(variants);
+        await audit.RunAsync(null);
+        await audit.RunNotPrivateAsync();
+        Assert.False(audit.State.IsReady);
+        Assert.Equal(LogLevel.Error, Assert.Single(audit.Levels));
+
+        await audit.RunAsync(new TaskCanceledException(Secret));
+        Assert.False(audit.State.IsReady);
+        await audit.RunAsync(null);
+        Assert.True(audit.State.IsReady);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnOutageIsLoggedWhenItStartsPersistsAndEnds(bool variants)
+    {
+        using var audit = new AuditFixture(variants);
+        for (var i = 0; i < 29; i++) await audit.RunAsync(new TaskCanceledException(Secret));
+        Assert.Equal([LogLevel.Error], audit.Levels);
+        await audit.RunAsync(new TaskCanceledException(Secret));
+        Assert.Equal([LogLevel.Error, LogLevel.Error], audit.Levels);
+
+        await audit.RunAsync(null);
+        await audit.RunAsync(null);
+        Assert.Equal([LogLevel.Error, LogLevel.Error, LogLevel.Information], audit.Levels);
+        await audit.RunNotPrivateAsync();
+        Assert.Equal(LogLevel.Error, audit.Levels.Last());
+        Assert.Equal(4, audit.Levels.Count());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StartupFailsWhenTheFirstAuditTimesOut(bool variants)
+    {
+        using var audit = new AuditFixture(variants);
+        await Assert.ThrowsAsync<CoffeePeek.Shared.Kernel.Exceptions.ServiceUnavailableException>(
+            () => audit.StartAsync(new TaskCanceledException(Secret)));
+        Assert.False(audit.State.IsReady);
+        Assert.Equal(LogLevel.Error, Assert.Single(audit.Levels));
+    }
+
     private static StorageAuditFailure Failure(Exception error) =>
         StorageAuditFailure.FromException(error, TestContext.Current.CancellationToken);
 
@@ -190,6 +289,84 @@ public sealed class StorageAuditDiagnosticsTests
         {
             Code = code, Message = Secret, Resource = "/private-object", Key = "secret-object", HostId = "secret-host"
         }, new ResponseResult(request, response));
+    }
+
+    /// <summary>Drives either monitor with the same audit outcomes.</summary>
+    private sealed class AuditFixture : IDisposable
+    {
+        private readonly Mock<IStorageService> storage = new();
+        private readonly Mock<IPhotoVariantReader> reader = new();
+        private readonly ServiceProvider provider;
+        private readonly CheckInStorageMonitor original;
+        private readonly PhotoVariantReadMonitor variant;
+        private readonly CaptureLogger<CheckInStorageMonitor> originalLogs = new();
+        private readonly CaptureLogger<PhotoVariantReadMonitor> variantLogs = new();
+        private readonly bool variants;
+
+        public AuditFixture(bool variants)
+        {
+            this.variants = variants;
+            provider = new ServiceCollection().AddSingleton(storage.Object).AddSingleton(reader.Object).BuildServiceProvider();
+            var scopes = provider.GetRequiredService<IServiceScopeFactory>();
+            var originalState = new CheckInStorageState(Clock);
+            var variantState = new PhotoVariantReadState(Clock);
+            State = variants ? variantState.Lease : originalState;
+            original = new CheckInStorageMonitor(scopes, originalState, Clock, originalLogs);
+            variant = new PhotoVariantReadMonitor(scopes, variantState,
+                Options.Create(new PhotoVariantOptions { ReadEnabled = true }), Clock, variantLogs);
+        }
+
+        public Clock Clock { get; } = new();
+        public CheckInStorageState State { get; }
+        public IEnumerable<LogLevel> Levels => (variants ? variantLogs.Messages : originalLogs.Messages).Select(m => m.Level);
+
+        public Task RunAsync(Exception? error)
+        {
+            Setup(error);
+            return AuditAsync();
+        }
+
+        public Task RunNotPrivateAsync()
+        {
+            // The variant reader reports a public bucket by throwing; see PhotoVariantReader.AuditPrivacyAsync.
+            Setup(new InvalidOperationException("Variants bucket is not private."));
+            storage.Setup(s => s.IsCheckInBucketPrivateAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            return AuditAsync();
+        }
+
+        public Task StartAsync(Exception error)
+        {
+            Setup(error);
+            var ct = TestContext.Current.CancellationToken;
+            return variants ? variant.StartAsync(ct) : original.StartAsync(ct);
+        }
+
+        public async Task<HealthStatus> HealthAsync()
+        {
+            IHealthCheck check = variants ? variant : original;
+            return (await check.CheckHealthAsync(new(), TestContext.Current.CancellationToken)).Status;
+        }
+
+        public void Dispose()
+        {
+            original.Dispose();
+            variant.Dispose();
+            provider.Dispose();
+        }
+
+        private Task AuditAsync()
+        {
+            var ct = TestContext.Current.CancellationToken;
+            return variants ? variant.AuditAsync(ct) : original.AuditAsync(ct);
+        }
+
+        private void Setup(Exception? error)
+        {
+            storage.Setup(s => s.IsCheckInBucketPrivateAsync(It.IsAny<CancellationToken>()))
+                .Returns(error is null ? Task.FromResult(true) : Task.FromException<bool>(error));
+            reader.Setup(r => r.AuditPrivacyAsync(It.IsAny<CancellationToken>()))
+                .Returns(error is null ? Task.CompletedTask : Task.FromException(error));
+        }
     }
 
     private sealed class CaptureLogger<T> : ILogger<T>

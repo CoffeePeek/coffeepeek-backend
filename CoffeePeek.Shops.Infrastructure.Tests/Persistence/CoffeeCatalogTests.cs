@@ -256,6 +256,36 @@ public class CoffeeCatalogTests
     }
 
     [Fact]
+    public async Task ProductBothOfferedAndNotPurchasable_IsRejectedWithoutChangingTheCatalogue()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        await db.Database.EnsureCreatedAsync(ct);
+        var roaster = new Roaster("ROAST"); db.Roasters.Add(roaster); await db.SaveChangesAsync(ct);
+        var store = Store(db, roaster.Id);
+        await store.ImportAsync(Snapshot('a', DateTimeOffset.UtcNow.AddMinutes(-2)), ct);
+        async Task<object[]> State()
+        {
+            db.ChangeTracker.Clear();
+            var version = (await db.CoffeeProducts.SingleAsync(ct)).Version;
+            return [version, .. (await db.Set<CoffeeVariant>().OrderBy(v => v.ExternalVariantId).ToArrayAsync(ct))
+                .Select(v => (object)(v.ExternalVariantId, v.Price, v.Availability, v.CheckedAtUtc))];
+        }
+        var before = await State();
+        var next = Snapshot('b', DateTimeOffset.UtcNow.AddMinutes(-1));
+        next.Snapshot.Products[0].Variants[0].Price = 99;
+        next.Snapshot.Excluded = [new() { SourceProductId = "p1", Reason = "not_purchasable" }];
+        await Assert.ThrowsAsync<CoffeeCatalogException>(() => store.ImportAsync(next, ct));
+        Assert.Equal(before, await State());
+
+        // An unrelated unavailable product, or another exclusion reason, is not a contradiction.
+        next.Snapshot.Excluded = [new() { SourceProductId = "p2", Reason = "not_purchasable" }, new() { SourceProductId = "p1", Reason = "not_whole_beans" }];
+        Assert.Equal("Applied", (await store.ImportAsync(next, ct)).Status);
+        Assert.Contains(await db.Set<CoffeeVariant>().ToArrayAsync(ct), v => v.Price == 99);
+    }
+
+    [Fact]
     public async Task ReportedPreApplyFailureCanResumeWithSameSnapshotIdentity()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -321,6 +351,73 @@ public class CoffeeCatalogTests
         Assert.All(source.Variants, variant => Assert.Equal(
             completeCoverage ? CoffeeAvailability.Unknown : CoffeeAvailability.InStock,
             variant.Availability));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task PartialOrUnverifiedPaginationPreservesMissingCoffee(bool verifiedPages, bool parseError)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        await db.Database.EnsureCreatedAsync(ct);
+        var roaster = new Roaster("ROAST"); db.Roasters.Add(roaster); await db.SaveChangesAsync(ct);
+        var store = Store(db, roaster.Id);
+        var first = Snapshot('a', DateTimeOffset.UtcNow.AddDays(-10));
+        var missing = JsonSerializer.Deserialize<CoffeeSnapshotProduct>(JsonSerializer.Serialize(first.Snapshot.Products[0]))!;
+        missing.SourceProductId = "p2";
+        missing.Variants[0].ExternalVariantId = "p2-v1";
+        missing.Variants[1].ExternalVariantId = "p2-v2";
+        first.Snapshot.Products = [first.Snapshot.Products[0], missing];
+        first.Snapshot.Coverage[0] = new() { DiscoveredProducts = 2 };
+        await store.ImportAsync(first, ct);
+
+        var next = Snapshot('b', DateTimeOffset.UtcNow.AddDays(-1));
+        next.Snapshot.Coverage[0] = new() { DiscoveredProducts = 1, PaginationVerified = verifiedPages };
+        if (parseError) next.Snapshot.Excluded = [new() { SourceProductId = "p2", Reason = "parse_error" }];
+        next.Snapshot.Products[0].Variants[0].Price = 25;
+        await store.ImportAsync(next, ct);
+        db.ChangeTracker.Clear();
+        var source = await db.CoffeeProductSources.Include(s => s.Variants).SingleAsync(s => s.ExternalProductId == "p2", ct);
+        Assert.All(source.Variants, v => Assert.Equal(CoffeeAvailability.InStock, v.Availability));
+        var final = Snapshot('c', DateTimeOffset.UtcNow.AddMinutes(-1));
+        final.Snapshot.Coverage = next.Snapshot.Coverage;
+        final.Snapshot.Excluded = next.Snapshot.Excluded;
+        await store.ImportAsync(final, ct);
+        db.ChangeTracker.Clear();
+        source = await db.CoffeeProductSources.Include(s => s.Variants).SingleAsync(s => s.ExternalProductId == "p2", ct);
+        Assert.All(source.Variants, v => Assert.Equal(verifiedPages && !parseError ? CoffeeAvailability.Unknown : CoffeeAvailability.InStock, v.Availability));
+    }
+
+    [Fact]
+    public async Task PartialCountedSnapshotDoesNotRetireMissingCoffee()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        await db.Database.EnsureCreatedAsync(ct);
+        var roaster = new Roaster("ROAST"); db.Roasters.Add(roaster); await db.SaveChangesAsync(ct);
+        var store = Store(db, roaster.Id);
+        var first = Snapshot('a', DateTimeOffset.UtcNow.AddMinutes(-2));
+        var missing = JsonSerializer.Deserialize<CoffeeSnapshotProduct>(JsonSerializer.Serialize(first.Snapshot.Products[0]))!;
+        missing.SourceProductId = "p2";
+        missing.Variants[0].ExternalVariantId = "p2-v1";
+        missing.Variants[1].ExternalVariantId = "p2-v2";
+        first.Snapshot.Products = [first.Snapshot.Products[0], missing];
+        first.Snapshot.Coverage[0] = new() { ExpectedProducts = 2, DiscoveredProducts = 2 };
+        await store.ImportAsync(first, ct);
+        var next = Snapshot('b', DateTimeOffset.UtcNow.AddMinutes(-1));
+        next.Snapshot.Coverage[0] = new() { ExpectedProducts = 2, DiscoveredProducts = 2 };
+        next.Snapshot.Excluded = [new() { SourceProductId = "p2", Reason = "parse_error" }];
+        next.Snapshot.Products[0].Variants[0].Price = 25;
+        var result = await store.ImportAsync(next, ct);
+        Assert.False(result.MissingAvailabilityApplied);
+        db.ChangeTracker.Clear();
+        var sources = await db.CoffeeProductSources.Include(s => s.Variants).ToArrayAsync(ct);
+        Assert.All(sources.Single(s => s.ExternalProductId == "p2").Variants, v => Assert.Equal(CoffeeAvailability.InStock, v.Availability));
+        Assert.Equal(25m, sources.Single(s => s.ExternalProductId == "p1").Variants.Single(v => v.ExternalVariantId == "v1").Price);
     }
 
     private static CoffeeCatalogStore Store(ShopsDbContext db, Guid roasterId) => new(db,

@@ -126,6 +126,18 @@ public sealed class OwnershipClaimHandlerTests
     }
 
     [Fact]
+    public void ApplicantSeesTheDecisionButNotWhoMadeIt()
+    {
+        var f = new Fixture();
+        f.Claim.Review(false, f.Admin, "More proof required");
+        var applicant = OwnershipClaimDto.From(f.Claim, f.Admin, admin: false);
+        Assert.Null(applicant.ReviewedByUserId);
+        Assert.Null(applicant.CurrentOwnerUserId);
+        Assert.Equal("More proof required", applicant.DecisionReason);
+        Assert.Equal(f.Admin, OwnershipClaimDto.From(f.Claim, f.Admin, admin: true).ReviewedByUserId);
+    }
+
+    [Fact]
     public async Task AnotherClaimCannotReplaceAnOwner()
     {
         var f = new Fixture();

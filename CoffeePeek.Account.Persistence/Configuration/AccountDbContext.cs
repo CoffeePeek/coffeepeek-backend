@@ -64,9 +64,11 @@ public class AccountDbContext(DbContextOptions<AccountDbContext> options, IOptio
     public DbSet<User> Users { get; set; }
     public DbSet<PhotoMetadata> Photos { get; set; }
     public DbSet<AccountDeletionRequest> AccountDeletionRequests { get; set; }
+    public DbSet<AccountDeletionReceipt> AccountDeletionReceipts { get; set; }
     public DbSet<UserBlock> UserBlocks { get; set; }
     public DbSet<UserFollow> UserFollows { get; set; }
     public DbSet<UserRoasterCredit> UserRoasterCredits { get; set; }
+    public DbSet<UserContributionCredit> UserContributionCredits { get; set; }
     public DbSet<CoffeePeek.Account.Domain.Entities.Notifications.PushDevice> PushDevices { get; set; }
     public DbSet<CoffeePeek.Account.Domain.Entities.Notifications.NotificationPreferences> NotificationPreferences { get; set; }
     public DbSet<CoffeePeek.Account.Domain.Entities.Notifications.PushNotification> PushNotifications { get; set; }

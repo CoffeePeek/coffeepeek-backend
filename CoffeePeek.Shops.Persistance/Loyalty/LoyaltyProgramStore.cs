@@ -19,6 +19,7 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
     {
         Identity(actor, request);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, actor);
         await OwnerAsync(actor, businessId, ct);
         var hash = Hash(payload);
         var replay = await ReceiptAsync<T>(actor, businessId, request, operation, hash, ct);
@@ -37,15 +38,22 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
         if (row.Fingerprint != hash) throw new ConflictException("Request id was reused.", "IDEMPOTENCY_CONFLICT");
         return JsonSerializer.Deserialize<T>(row.ResponseJson, Json)!;
     }
-    internal async Task<LoyaltyBusiness> BusinessAsync(Guid id, CancellationToken ct) =>
-        await db.Set<LoyaltyBusiness>().FromSqlInterpolated($"SELECT * FROM \"LoyaltyBusinesses\" WHERE \"Id\" = {id} FOR UPDATE")
-            .AsNoTracking().SingleOrDefaultAsync(ct) ?? throw Missing();
-    private async Task<LoyaltyBusiness> OwnerAsync(Guid actor, Guid id, CancellationToken ct)
+    internal async Task<LoyaltyBusiness> BusinessAsync(Guid id, CancellationToken ct, LoyaltyBusinessLock held = LoyaltyBusinessLock.Exclusive)
     {
-        var business = await BusinessAsync(id, ct);
+        var rows = held switch
+        {
+            LoyaltyBusinessLock.None => db.Set<LoyaltyBusiness>().Where(x => x.Id == id),
+            LoyaltyBusinessLock.Shared => db.Set<LoyaltyBusiness>().FromSqlInterpolated($"SELECT * FROM \"LoyaltyBusinesses\" WHERE \"Id\" = {id} FOR SHARE"),
+            _ => db.Set<LoyaltyBusiness>().FromSqlInterpolated($"SELECT * FROM \"LoyaltyBusinesses\" WHERE \"Id\" = {id} FOR UPDATE")
+        };
+        return await rows.AsNoTracking().SingleOrDefaultAsync(ct) ?? throw Missing();
+    }
+    internal async Task<LoyaltyBusiness> OwnerAsync(Guid actor, Guid id, CancellationToken ct, LoyaltyBusinessLock held = LoyaltyBusinessLock.Exclusive)
+    {
+        var business = await BusinessAsync(id, ct, held);
         if (actor == Guid.Empty || business.OwnerUserId != actor) throw Missing();
         var points = await db.Set<LoyaltyPoint>().AsNoTracking().Where(x => x.BusinessId == id && x.IsActive).ToArrayAsync(ct);
-        var bindings = await shops.ReadAsync(actor, points.Select(x => x.ShopId).ToArray(), true, ct);
+        var bindings = await shops.ReadAsync(actor, points.Select(x => x.ShopId).ToArray(), held != LoyaltyBusinessLock.None, ct);
         if (points.Length == 0 || points.Any(p => !bindings.Any(s => s.ShopId == p.ShopId && s.OwnershipRevision == p.OwnerBindingRevision)))
             throw new ForbiddenException("Business ownership changed.", "WORK_ACCESS_REVOKED");
         return business;
@@ -66,8 +74,13 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
             throw new ValidationException("Invalid or oversized identity set.");
         return ids.Distinct().OrderBy(x => x).ToArray();
     }
-    private static LoyaltyRuleInput Normalize(LoyaltyRuleInput value) => value is null ? throw new ValidationException("Rules required.") :
-        value with { Name = value.Name?.Trim() ?? "", EligibleDrinkIds = Ids(value.EligibleDrinkIds, 200), RewardDrinkIds = Ids(value.RewardDrinkIds, 200), PointIds = Ids(value.PointIds, 50) };
+    private static LoyaltyRuleInput Normalize(LoyaltyRuleInput value)
+    {
+        if (value is null) throw new ValidationException("Rules required.");
+        // A permanent discount has no round: the drinks that count are the discounted ones.
+        if (value.BenefitKind == LoyaltyBenefitKind.PermanentDiscount) value = value with { Threshold = 1, EligibleDrinkIds = value.RewardDrinkIds };
+        return value with { Name = value.Name?.Trim() ?? "", EligibleDrinkIds = Ids(value.EligibleDrinkIds, 200), RewardDrinkIds = Ids(value.RewardDrinkIds, 200), PointIds = Ids(value.PointIds, 50) };
+    }
     private static LoyaltyCampaignInput Normalize(LoyaltyCampaignInput value) => value is null ? throw new ValidationException("Terms required.") :
         value with { Name = value.Name?.Trim() ?? "", DrinkIds = Ids(value.DrinkIds, 200), PointIds = Ids(value.PointIds, 50) };
     internal static string Hash(object value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value, Json))));
@@ -77,5 +90,6 @@ public sealed partial class LoyaltyProgramStore(ShopsDbContext db, ILoyaltyShopA
     private async Task<LoyaltyCampaign> CampaignAsync(Guid business, Guid id, CancellationToken ct) =>
         await db.Set<LoyaltyCampaign>().SingleOrDefaultAsync(x => x.BusinessId == business && x.Id == id, ct) ?? throw Missing();
     private static LoyaltyProgramDraft Draft(Guid business, Guid program, LoyaltyRuleInput input) =>
-        new(business, program, input.Name, input.Threshold, input.EligibleDrinkIds, input.RewardDrinkIds, input.PointIds, input.DiscountedAccrual, input.RewardValidityDays);
+        new(business, program, input.Name, input.Threshold, input.EligibleDrinkIds, input.RewardDrinkIds, input.PointIds, input.DiscountedAccrual, input.RewardValidityDays,
+            new(input.BenefitKind, input.DiscountPercent, input.StampIntervalHours, input.PrintedQrStamps, input.StampValidityDays));
 }

@@ -55,6 +55,12 @@ Management request bodies are limited to 64 KiB before command dispatch.
 
 `rules`: name, positive threshold, eligibleDrinkIds, rewardDrinkIds, pointIds,
 discountedAccrual (default false), rewardValidityDays (default 90).
+Guest settings, all optional so the released admin page keeps working: benefitKind
+(`FreeDrink`/`DrinkDiscount`/`PermanentDiscount`), discountPercent (1–99, required
+for both discounts, absent for `FreeDrink`), stampIntervalHours (1–168, default 3),
+printedQrStamps (default true), stampValidityDays (empty means stamps never expire).
+A page that omits them resets them to the defaults when it saves the draft.
+See [guest visits](loyalty-visits.md) for how they apply.
 `terms`: name, kind (`Percent`/`Gift`), discountPercent (required in (0,100] for
 Percent, absent for Gift), drinkIds, pointIds, positive limit, expiresAtUtc.
 Date/time inputs are UTC; campaign expiry must be in the future at publication.

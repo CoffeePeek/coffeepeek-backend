@@ -47,7 +47,7 @@ public sealed class PublicDiscoveryService(IPublicAddressService addresses, IPro
         var (items, count) = await queries.Search(query, ct);
         if (query.UserId is { } userId)
         {
-            var visited = await checkIns.GetVisitedShopIdsAsync(userId, ct);
+            var visited = await checkIns.GetVisitedShopIdsAsync(userId, items.Select(x => x.Id).ToArray(), ct);
             foreach (var item in items) item.IsVisited = visited.Contains(item.Id);
         }
         var shops = await ReadAsync(PublicAddressKind.CoffeeShop, items.Select(x => x.Id), ct);
@@ -88,6 +88,8 @@ public sealed class PublicDiscoveryService(IPublicAddressService addresses, IPro
             Address = PublicAddressDto.From(current), City = Find(cities, x.CityId), Beans = Beans(x.CoffeeBeans, beans),
             Equipments = Equipments(x.Equipments, equipments), BrewMethods = Methods(x.BrewMethods, methods),
             Tags = Tags(x.Tags, tags),
+            // OCR diagnostics belong to the owner and admin menu editors only.
+            Menu = x.Menu is null ? null : x.Menu with { ParseError = null, SuggestedPriceRange = null },
             Roasters = Roasters(x.Roasters, roasters), CheckIns = visitsPublic, UserCheckIns = visits
         };
     }

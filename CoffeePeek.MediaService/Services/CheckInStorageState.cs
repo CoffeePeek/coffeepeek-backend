@@ -24,6 +24,15 @@ public sealed class CheckInStorageState(TimeProvider clock)
         Volatile.Write(ref verified, 1);
     }
 
+    /// <summary>Transient failures leave the current lease to expire by itself; any other failure revokes it now.</summary>
+    /// <returns>Whether the lease is still valid.</returns>
+    public bool RecordFailure(StorageAuditFailure failure)
+    {
+        if (failure.IsTransient) Volatile.Write(ref lastFailure, failure);
+        else Invalidate(failure);
+        return IsReady;
+    }
+
     public void Invalidate(StorageAuditFailure? failure = null)
     {
         Volatile.Write(ref lastFailure, failure ?? StorageAuditFailure.Unverified);

@@ -1,11 +1,12 @@
 ﻿using System.Text.Json;
 using CoffeePeek.Shared.Domain.Interfaces.Infrastructure;
+using CoffeePeek.Shared.Kernel.Exceptions;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
 namespace CoffeePeek.Shared.Persistence.Cache.Redis;
 
-public class RedisService : ICacheService, IStrictCacheInvalidator
+public class RedisService : ICacheService, IStrictCacheInvalidator, IAdminCacheService
 {
     private readonly IDatabase _db;
     private readonly ILogger<RedisService> _logger;
@@ -191,11 +192,7 @@ public class RedisService : ICacheService, IStrictCacheInvalidator
                 return 0;
             }
 
-            var keysToDelete = await CollectKeysByPatternAsync(pattern, int.MaxValue, cancellationToken);
-            if (keysToDelete.Count > 0)
-                await _db.KeyDeleteAsync(keysToDelete.ToArray());
-
-            return keysToDelete.Count;
+            return await DeleteByPatternAsync(pattern, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -222,48 +219,32 @@ public class RedisService : ICacheService, IStrictCacheInvalidator
     async Task<int> IStrictCacheInvalidator.RemoveByPatternAsync(string pattern, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (_server is null)
-            throw new RedisConnectionException(ConnectionFailureType.UnableToConnect,
-                "Redis has no endpoint for strict cache invalidation.");
-
-        var keys = await CollectKeysByPatternAsync(pattern, int.MaxValue, ct);
-        if (keys.Count > 0)
-            await _db.KeyDeleteAsync(keys.ToArray());
-
-        return keys.Count;
+        return await DeleteByPatternAsync(pattern, ct);
     }
 
-    public async Task<IReadOnlyList<string>> GetKeysByPatternAsync(
-        string pattern,
-        int limit,
-        CancellationToken cancellationToken = default)
+    // A key can expire between SCAN and DEL, so the answer is what DEL removed, not what SCAN found.
+    private async Task<int> DeleteByPatternAsync(string pattern, CancellationToken ct)
     {
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
+        var keys = await CollectKeysByPatternAsync(pattern, int.MaxValue, ct);
+        return keys.Count == 0 ? 0 : (int)await _db.KeyDeleteAsync(keys.ToArray());
+    }
 
-            if (_server is null)
-            {
-                _logger.LogWarning("Redis GetKeysByPatternAsync skipped because no Redis endpoints are configured");
-                return [];
-            }
+    Task IAdminCacheService.RemoveAsync(CacheKey key, CancellationToken ct) =>
+        AvailableAsync(async () => { await ((IStrictCacheInvalidator)this).RemoveAsync(key, ct); return 0; });
 
-            var keys = await CollectKeysByPatternAsync(pattern, limit, cancellationToken);
-            return keys.Select(k => k.ToString()).ToArray();
-        }
-        catch (OperationCanceledException)
+    Task<int> IAdminCacheService.RemoveByPatternAsync(string pattern, CancellationToken ct) =>
+        AvailableAsync(() => ((IStrictCacheInvalidator)this).RemoveByPatternAsync(pattern, ct));
+
+    Task<IReadOnlyList<string>> IAdminCacheService.GetKeysAsync(string pattern, int limit, CancellationToken ct) =>
+        AvailableAsync<IReadOnlyList<string>>(async () =>
+            (await CollectKeysByPatternAsync(pattern, limit, ct)).Select(k => k.ToString()).ToArray());
+
+    private static async Task<T> AvailableAsync<T>(Func<Task<T>> action)
+    {
+        try { return await action(); }
+        catch (Exception ex) when (ex is RedisException or RedisTimeoutException)
         {
-            throw;
-        }
-        catch (RedisConnectionException ex)
-        {
-            _logger.LogWarning(ex, "Redis GetKeysByPatternAsync unavailable for pattern {Pattern}", pattern);
-            return [];
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Redis GetKeysByPatternAsync failed for pattern {Pattern}", pattern);
-            return [];
+            throw new ServiceUnavailableException("The cache is unavailable. Nothing was confirmed; please retry.", ex);
         }
     }
 
@@ -272,8 +253,11 @@ public class RedisService : ICacheService, IStrictCacheInvalidator
         int limit,
         CancellationToken cancellationToken)
     {
+        if (_server is null)
+            throw new RedisConnectionException(ConnectionFailureType.UnableToConnect, "Redis has no endpoint to scan.");
+
         var keys = new List<RedisKey>();
-        await foreach (var key in _server!.KeysAsync(pattern: pattern, pageSize: 250).WithCancellation(cancellationToken))
+        await foreach (var key in _server.KeysAsync(pattern: pattern, pageSize: 250).WithCancellation(cancellationToken))
         {
             keys.Add(key);
             if (keys.Count >= limit)

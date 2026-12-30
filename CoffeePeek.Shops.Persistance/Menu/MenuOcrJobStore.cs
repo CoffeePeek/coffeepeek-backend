@@ -150,7 +150,6 @@ public sealed class MenuOcrJobStore(ShopsDbContext db, IApplyShopMenuService app
                 result.SuggestedPriceRange,
                 photos.Select(p => new ShopMenuPhotoSnapshot(
                     p.FileName, p.ContentType, p.StorageKey, p.SizeBytes, p.MediaPhotoId)).ToArray(),
-                job.ResultStoredAtUtc ?? DateTime.UtcNow,
                 requestedByUserId,
                 ct);
             job.MarkApplied(DateTime.UtcNow);

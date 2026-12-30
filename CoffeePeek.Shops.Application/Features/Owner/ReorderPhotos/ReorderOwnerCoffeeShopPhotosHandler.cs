@@ -34,6 +34,6 @@ public static class ReorderOwnerCoffeeShopPhotosHandler
             await bus.PublishAsync(new ShopProfileCacheInvalidationRequested(shop.Id));
         }
 
-        return Response<AdminPublishedShopDto>.Success(AdminPublishedShopMapper.Map(shop, mediaOptions.Value));
+        return Response<AdminPublishedShopDto>.Success(AdminPublishedShopMapper.Map(shop, mediaOptions.Value, forOwner: true));
     }
 }

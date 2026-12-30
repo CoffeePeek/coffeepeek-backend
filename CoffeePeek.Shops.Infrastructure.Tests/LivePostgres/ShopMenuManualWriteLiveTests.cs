@@ -222,6 +222,19 @@ public sealed class ShopMenuManualWriteLiveTests : IClassFixture<ShopsLiveDataba
         Assert.Equal(8m, returned.Items.Single().Price);
         Assert.Single(writer.ChangeTracker.Entries<ShopMenuItem>(),
             entry => entry.Entity.ShopMenuId == returned.Id);
+        var changedAt = returned.UpdatedAtUtc;
+        Assert.NotNull(changedAt);
+
+        var repeated = await new ShopMenuRepository(writer).ApplyManualItemsAsync(shop.Id,
+            [new ManualShopMenuItemUpdate(drinkId, MenuItemAvailability.Present, 8m)],
+            Guid.NewGuid(), ct);
+        Assert.Equal(3, repeated.InputRevision);
+        Assert.Equal(changedAt, repeated.UpdatedAtUtc);
+
+        var changed = await new ShopMenuRepository(writer).ApplyManualItemsAsync(shop.Id,
+            [new ManualShopMenuItemUpdate(drinkId, MenuItemAvailability.Present, 9m)],
+            Guid.NewGuid(), ct);
+        Assert.True(changed.UpdatedAtUtc > changedAt);
     }
 
     [Fact]

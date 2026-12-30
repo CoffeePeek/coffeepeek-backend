@@ -8,7 +8,8 @@ namespace CoffeePeek.MediaService.Services;
 
 /// <summary>Bounded cleanup of private cover uploads abandoned for at least 24 hours.</summary>
 public sealed class CollectionCoverCleanup(MediaDbContext db, IPhotoRepository repository, IStorageService storage,
-    ICollectionCoverReferenceLookup references, TimeProvider clock, IUnitOfWork unitOfWork)
+    ICollectionCoverReferenceLookup references, TimeProvider clock, IUnitOfWork unitOfWork,
+    ILogger<CollectionCoverCleanup> logger)
 {
     public async Task RunAsync(CancellationToken ct)
     {
@@ -19,18 +20,20 @@ public sealed class CollectionCoverCleanup(MediaDbContext db, IPhotoRepository r
                 && (p.ClaimedAtUtc ?? p.UploadedAt) < cutoff
                 && p.BucketType == BucketType.CheckIn && p.StorageKey.StartsWith("collection-covers/"))
             .OrderBy(p => p.UploadedAt).Take(100).Select(p => new { p.Id, p.OwnerId, Key = p.OriginalStorageKey ?? p.StorageKey }).ToArrayAsync(ct);
-        foreach (var candidate in candidates)
-        {
-            await using var claimLock = await repository.AcquireClaimLocksAsync(candidate.OwnerId, [candidate.Key], ct);
-            var photo = (await repository.GetClaimPhotosAsync(candidate.OwnerId, [candidate.Key], ct)).SingleOrDefault(p => p.Id == candidate.Id);
-            if (photo == null || photo.Status is not (PhotoStatus.Pending or PhotoStatus.Deleted)
-                || (photo.ClaimedAtUtc ?? photo.UploadedAt) >= cutoff) continue;
-            bool? current = photo.Status == PhotoStatus.Pending && photo.CollectionId is { } collectionId && photo.CollectionCoverValidatedAtUtc != null
-                ? await references.IsCurrentAsync(photo.OwnerId, collectionId, photo.Id, ct) : false;
-            if (current == null) continue;
-            if (current == true) await ConfirmAsync(photo, ct);
-            else await DeleteAsync(photo, ct);
-        }
+        await CleanupBatch.RunAsync(candidates, c => c.Id, c => CleanAsync(c.Id, c.OwnerId, c.Key, cutoff, ct), db, logger, ct);
+    }
+
+    private async Task CleanAsync(Guid id, Guid ownerId, string key, DateTime cutoff, CancellationToken ct)
+    {
+        await using var claimLock = await repository.AcquireClaimLocksAsync(ownerId, [key], ct);
+        var photo = (await repository.GetClaimPhotosAsync(ownerId, [key], ct)).SingleOrDefault(p => p.Id == id);
+        if (photo == null || photo.Status is not (PhotoStatus.Pending or PhotoStatus.Deleted)
+            || (photo.ClaimedAtUtc ?? photo.UploadedAt) >= cutoff) return;
+        bool? current = photo.Status == PhotoStatus.Pending && photo.CollectionId is { } collectionId && photo.CollectionCoverValidatedAtUtc != null
+            ? await references.IsCurrentAsync(photo.OwnerId, collectionId, photo.Id, ct) : false;
+        if (current == null) return;
+        if (current == true) await ConfirmAsync(photo, ct);
+        else await DeleteAsync(photo, ct);
     }
 
     private async Task ConfirmAsync(PhotoMetadata photo, CancellationToken ct)

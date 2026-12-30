@@ -14,6 +14,7 @@ public sealed partial class LoyaltyProgramStore
         var title = command.Title?.Trim() ?? "";
         var hash = Hash(new { title, ids });
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, command.ActorId);
         var lockKey = "loyalty-create-business:" + command.ActorId + ":" + command.RequestId;
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", ct);
         var bindings = await shops.ReadAsync(command.ActorId, ids, true, ct);

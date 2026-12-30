@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using CoffeePeek.Contract.Dtos.Attribution;
 using CoffeePeek.Shops.Application.Features.Attribution;
 using CoffeePeek.Shops.Domain.Aggregates.AttributionAggregate;
+using CoffeePeek.Shops.Persistance.AccountDeletion;
 using CoffeePeek.Shops.Persistance.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -29,22 +30,40 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
         var value = BinaryPrimitives.ReadInt64BigEndian(SHA256.HashData(Encoding.UTF8.GetBytes("coffeepeek-attribution:" + key)));
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({value})", ct);
     }
-    private async Task<AttributionResult<T>> ExecuteAsync<T>(string scope, object request, AttributionCall call, Func<Task<T>> operation, CancellationToken ct, bool analytics = false, params string[] lockKeys)
+    /// <summary>The account lock comes before every other one, as in the account cleanup.</summary>
+    private async Task LockActorAsync(Guid actor, CancellationToken ct)
+    {
+        await LockAsync("account:" + actor, ct);
+        await RequireAccountAsync(actor, ct);
+    }
+    private async Task RequireAccountAsync(Guid user, CancellationToken ct)
+    {
+        if (await DeletedAccountGuard.IsDeletedAsync(db, user, ct))
+            throw new AttributionException("Account was deleted.", 409, "ACCOUNT_DELETED");
+    }
+    private async Task<AttributionResult<T>> ExecuteAsync<T>(string scope, object request, AttributionCall call, Func<Task<T>> operation, CancellationToken ct, bool analytics = false, string? earlierScope = null, params string[] lockKeys)
     {
         AttributionRules.Require(call.IdempotencyKey != Guid.Empty, "Idempotency-Key is required.");
         var scopeHash = AttributionSecrets.Hash(scope);
+        var earlierScopeHash = earlierScope is null ? scopeHash : AttributionSecrets.Hash(earlierScope);
         var requestHash = AttributionSecrets.Hash(Serialize(request));
         var observerId = string.IsNullOrEmpty(call.ObserverToken) ? (Guid?)null : await db.Set<AttributionObserver>().AsNoTracking()
             .Where(x => x.TokenHash == AttributionSecrets.Hash(call.ObserverToken)).Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct);
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         var keys = lockKeys.Concat([$"idempotency:{scopeHash}:{call.IdempotencyKey}"]);
+        if (call.UserId is { } account)
+            keys = keys.Append("account:" + account);
         if (observerId.HasValue)
             keys = keys.Append($"observer:{observerId.Value}");
         foreach (var key in keys.Distinct().Order(StringComparer.Ordinal))
             await LockAsync(key, ct);
+        if (call.UserId is { } user)
+            await RequireAccountAsync(user, ct);
         try
         {
-            var old = await db.Set<AttributionIdempotencyRecord>().SingleOrDefaultAsync(x => x.ScopeHash == scopeHash && x.RequestKey == call.IdempotencyKey, ct);
+            var old = await db.Set<AttributionIdempotencyRecord>()
+                .Where(x => (x.ScopeHash == scopeHash || x.ScopeHash == earlierScopeHash) && x.RequestKey == call.IdempotencyKey)
+                .OrderByDescending(x => x.ScopeHash == scopeHash).FirstOrDefaultAsync(ct);
             if (old is not null)
             {
                 if (old.RequestHash != requestHash)
@@ -187,8 +206,12 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
         var json = await db.Set<AttributionTouch>().AsNoTracking().Where(x => x.ObserverId == observer).OrderByDescending(x => x.ObservedAtUtc).ThenByDescending(x => x.Id).Select(x => new { x.SourceJson, x.Method }).FirstOrDefaultAsync(ct);
         return json is null ? (AttributionRules.Unknown, "unknown") : (Read<AttributionSourceDto>(json.SourceJson), json.Method);
     }
-    private void Event(string name, string key, AttributionObserver observer, AttributionClientContext context, AttributionSourceDto source, string method, Guid? actor, Dictionary<string, object?>? extra = null)
+    private async Task EventAsync(string name, string key, AttributionObserver observer, AttributionClientContext context, AttributionSourceDto source, string method, Guid? actor, Dictionary<string, object?> extra, CancellationToken ct)
     {
+        // Reports are read by people: the registered code goes next to the identifier.
+        var campaignCode = source.CampaignId is { } campaign
+            ? await db.Set<AcquisitionCampaign>().AsNoTracking().Where(x => x.Id == campaign).Select(x => x.Code).SingleOrDefaultAsync(ct)
+            : null;
         var id = Guid.CreateVersion7();
         var now = Now;
         var properties = new Dictionary<string, object?>
@@ -206,12 +229,13 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
             ["page_type"] = "server",
             ["client_platform"] = context.Platform,
             ["client_app"] = context.Platform == "web" ? "coffee-peek" : "coffee-peek-" + context.Platform,
-            ["client_app_version"] = context.AppVersion,
+            ["client_app_version"] = AttributionRules.AppVersion(context.AppVersion),
             ["attribution_status"] = source.Source == "unknown" ? "unknown" : "known",
             ["acquisition_source"] = source.Source,
             ["acquisition_medium"] = source.Medium,
             ["attribution_method"] = source.Source == "unknown" ? "unknown" : method,
             ["campaign_id"] = source.CampaignId?.ToString(),
+            ["campaign_code"] = campaignCode,
             ["publisher_account_id"] = source.PublisherAccountId?.ToString(),
             ["placement"] = source.Placement
         };
@@ -222,9 +246,8 @@ public sealed partial class AttributionStore(ShopsDbContext db, IAttributionAcco
             properties["client_browser"] = device.Browser;
             properties["client_device_type"] = device.DeviceType;
         }
-        if (extra is not null)
-            foreach (var item in extra)
-                properties[item.Key] = item.Value;
+        foreach (var item in extra)
+            properties[item.Key] = item.Value;
         var clean = properties.Where(x => x.Value is not null).ToDictionary(x => x.Key, x => x.Value);
         if (Encoding.UTF8.GetByteCount(Serialize(clean)) > 8192)
             throw new AttributionException("Analytics properties exceed the allowed size.");

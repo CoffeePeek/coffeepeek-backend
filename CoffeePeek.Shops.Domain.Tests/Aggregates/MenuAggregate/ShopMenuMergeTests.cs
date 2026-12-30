@@ -46,7 +46,7 @@ public class ShopMenuMergeTests
     public void CompleteParse_WithNoMatches_MovesOutOfPending()
     {
         var menu = ShopMenu.Create(Guid.NewGuid());
-        menu.MarkParsePending(DateTime.UnixEpoch);
+        menu.MarkParsePending();
 
         menu.CompleteParse("[]", null, null);
 

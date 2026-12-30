@@ -81,6 +81,29 @@ public sealed class PublicProfileSummaryTests
     }
 
     [Fact]
+    public async Task FindByUsername_PrefersTheExactNameAndIgnoresCaseOtherwise()
+    {
+        await using var db = Db();
+        User first = NewUser("Anna"), second = NewUser("anna"), blocked = NewUser("Blocked");
+        blocked.SetBlocked(true);
+        db.AddRange(first, second, blocked, NewUser("Мария"));
+        await db.SaveChangesAsync(Ct);
+        var service = Service(db);
+
+        (await service.FindByUsernameAsync("Anna", Ct))!.Address.EntityId.Should().Be(first.Id);
+        (await service.FindByUsernameAsync("anna", Ct))!.Address.EntityId.Should().Be(second.Id);
+        (await service.FindByUsernameAsync("ANNA", Ct))!.UserName.Should().BeOneOf("Anna", "anna");
+        (await service.FindByUsernameAsync("Мария", Ct))!.UserName.Should().Be("Мария");
+        (await service.FindByUsernameAsync("Blocked", Ct)).Should().BeNull();
+        (await service.FindByUsernameAsync("not a name!", Ct)).Should().BeNull();
+
+        first.SetBlocked(true);
+        await db.SaveChangesAsync(Ct);
+        (await service.FindByUsernameAsync("Anna", Ct)).Should().BeNull("the name belongs to a hidden person, not to anna");
+        (await service.FindByUsernameAsync("anna", Ct))!.Address.EntityId.Should().Be(second.Id);
+    }
+
+    [Fact]
     public async Task GetProfiles_RejectsInvalidBatches()
     {
         await using var db = Db();

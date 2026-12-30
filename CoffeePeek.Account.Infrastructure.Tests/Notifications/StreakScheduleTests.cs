@@ -32,6 +32,26 @@ public sealed class StreakScheduleTests
         Assert.Equal(new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero), result.NextAt);
     }
 
+    [Theory]
+    [InlineData(8, 30, 9, StreakStage.Morning)]
+    [InlineData(11, 0, 20, StreakStage.Evening)]
+    [InlineData(20, 30, 23, StreakStage.LastHour)]
+    public void DeletedCheckInRestoresTheNextReminderWithoutNotifyingAtOnce(int hour, int minute, int nextHour, StreakStage nextStage)
+    {
+        var day = "2026-12-21";
+        var now = new DateTimeOffset(2026, 12, 21, hour, minute, 0, TimeSpan.Zero);
+        var open = new CheckInStreakDto(3, false, day, new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds());
+        var closed = StreakSchedule.Decide(Device(), open with { CheckedInToday = true }, now);
+        var device = Device() with { LastDay = closed.Day, LastStage = closed.PersistStage };
+
+        // Another check-in of the same day still counts.
+        Assert.Equal(new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero), StreakSchedule.Decide(device, open with { CheckedInToday = true }, now).NextAt);
+        var reopened = StreakSchedule.Decide(device, open, now);
+        Assert.Equal(StreakStage.None, reopened.Send);
+        Assert.Equal(new DateTimeOffset(2026, 12, 21, nextHour, 0, 0, TimeSpan.Zero), reopened.NextAt);
+        Assert.Equal(nextStage, StreakSchedule.Decide(device with { LastDay = reopened.Day, LastStage = reopened.PersistStage }, open, reopened.NextAt).Send);
+    }
+
     [Fact]
     public void DayBoundariesFollowDstRatherThanAdding24Hours()
     {

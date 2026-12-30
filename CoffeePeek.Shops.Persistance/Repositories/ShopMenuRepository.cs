@@ -51,6 +51,13 @@ public class ShopMenuRepository(ShopsDbContext dbContext) : IShopMenuRepository
             : null;
         var expectedRevision = menu.InputRevision;
         var now = DateTime.UtcNow;
+        var currentOffers = await dbContext.Set<ShopMenuItem>().AsNoTracking()
+            .Where(item => item.ShopMenuId == menu.Id)
+            .ToDictionaryAsync(item => item.DrinkDefinitionId, item => (item.Availability, item.Price), ct);
+        // An identical save still advances the revision, but the public menu date stays.
+        var contentChanged = items.Any(item =>
+            !currentOffers.TryGetValue(item.DrinkDefinitionId, out var current) ||
+            current != (item.Availability, item.Price));
         foreach (var item in items)
         {
             var itemId = Guid.NewGuid();
@@ -79,7 +86,7 @@ public class ShopMenuRepository(ShopsDbContext dbContext) : IShopMenuRepository
             SET "InputRevision" = "InputRevision" + 1,
                 "UpdatedByUserId" = {userId},
                 "ParseStatus" = CASE WHEN "ParseStatus" = 0 THEN 3 ELSE "ParseStatus" END,
-                "UpdatedAtUtc" = {now}
+                "UpdatedAtUtc" = CASE WHEN {contentChanged} THEN {now} ELSE "UpdatedAtUtc" END
             WHERE "Id" = {menu.Id} AND "InputRevision" = {expectedRevision}
             """, ct);
         if (updated != 1)

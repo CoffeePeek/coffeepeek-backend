@@ -79,16 +79,13 @@ public class ApplyShopMenuService(
         }
 
         var menu = await GetOrCreateAsync(shopId, ct);
-        // Every accepted snapshot advances the concurrency token, including empty and parsed-only snapshots.
-        menu.MarkManuallyCaptured(snapshot.CapturedAtUtc ?? DateTime.UtcNow);
-        if (snapshot.CapturedAtUtc.HasValue)
-            menu.MarkParsePending(snapshot.CapturedAtUtc.Value);
+        menu.AcceptSnapshot();
 
         if (items.Count > 0)
         {
             menu.ApplyParsedItems(items, snapshot.UnmatchedJson, suggested, userId);
         }
-        else if (snapshot.CapturedAtUtc.HasValue)
+        else if (snapshot.Photos.Count > 0)
         {
             menu.CompleteParse(snapshot.UnmatchedJson, suggested, userId);
         }
@@ -111,14 +108,13 @@ public class ApplyShopMenuService(
         IReadOnlyList<UnmatchedMenuItemDto> unmatched,
         Contract.Enums.PriceRange? suggestedPriceRange,
         IReadOnlyList<ShopMenuPhotoSnapshot> photos,
-        DateTime capturedAtUtc,
         Guid? userId,
         CancellationToken ct)
     {
         var catalog = await drinkRepository.GetActiveAsync(ct);
         var bySlug = catalog.ToDictionary(d => d.Slug, StringComparer.OrdinalIgnoreCase);
         var menu = await GetOrCreateAsync(shopId, ct);
-        menu.MarkParsePending(capturedAtUtc);
+        menu.MarkParsePending();
 
         var mapped = new List<ShopMenuItem>();
         foreach (var row in items)

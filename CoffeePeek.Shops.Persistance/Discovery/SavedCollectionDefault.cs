@@ -1,5 +1,6 @@
 using CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
+using CoffeePeek.Shops.Persistance.AccountDeletion;
 using CoffeePeek.Shops.Persistance.Configuration;
 using Microsoft.EntityFrameworkCore;
 
@@ -49,7 +50,21 @@ internal static class SavedCollectionDefault
             .Concat(selected));
     }
 
+    /// <summary>Serializes the owner's favorites and collections writes and rejects a deleted account.</summary>
     internal static async Task LockAsync(ShopsDbContext db, Guid owner, CancellationToken ct)
+    {
+        await AcquireAsync(db, owner, ct);
+        await DeletedAccountGuard.EnsureNotDeletedAsync(db, owner, ct);
+    }
+
+    /// <summary>Account cleanup: later writes of this owner are rejected once the transaction commits.</summary>
+    internal static async Task LockForAccountDeletionAsync(ShopsDbContext db, Guid owner, CancellationToken ct)
+    {
+        await AcquireAsync(db, owner, ct);
+        await DeletedAccountGuard.MarkAsync(db, owner, ct);
+    }
+
+    private static async Task AcquireAsync(ShopsDbContext db, Guid owner, CancellationToken ct)
     {
         if (!db.Database.IsNpgsql()) return;
         if (db.Database.CurrentTransaction == null) throw new InvalidOperationException("Collection writes require the owning transaction.");

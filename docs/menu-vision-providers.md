@@ -18,7 +18,9 @@ uses `https://coffeepeek-proxy.goloologo.workers.dev/v1beta` and needs
 but does not forward the API-key header. Use query credentials only with a trusted
 relay and owner authorization; infrastructure URL logs can contain them. HttpClient
 loggers and outbound tracing are disabled for these requests; application logs and
-user-visible errors do not include raw upstream bodies or exception messages.
+user-visible errors do not include raw upstream bodies or exception messages. A
+rejected request keeps only the provider's machine-readable codes, for example
+`Gemini HTTP 400 (INVALID_ARGUMENT, API_KEY_INVALID).`
 Redirects and automatic retries of billed requests are disabled.
 
 The backend opts into streaming with `x-coffeepeek-gemini-stream: 1`. The updated

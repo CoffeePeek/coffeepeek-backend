@@ -20,7 +20,8 @@ public class AuditInterceptor : SaveChangesInterceptor
             if (entry.State == EntityState.Added)
                 entry.Entity.CreatedAtUtc = now;
 
-            entry.Entity.UpdatedAtUtc = now;
+            if (entry.Entity is not IContentTimestamped)
+                entry.Entity.UpdatedAtUtc = now;
         }
 
         return base.SavingChangesAsync(eventData, result, ct);

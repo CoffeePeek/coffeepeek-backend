@@ -19,6 +19,7 @@ public sealed partial class LoyaltyOrderStore
         // Keep pre-existing accrual fingerprints stable. Bind both coupon identity and selected line for redemption.
         if (input.ExistingCoupon != null) hash = LoyaltyProgramStore.Hash(new { basket = hash, input.ExistingCoupon });
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, input.ActorId);
         var access = await presentations.RequireWorkAsync(input.ActorId, input.PointId, ct);
         var business = access.BusinessId;
         var replay = await programs.ReceiptAsync<LoyaltyQuote>(input.ActorId, business, input.RequestId, "Quote", hash, ct);

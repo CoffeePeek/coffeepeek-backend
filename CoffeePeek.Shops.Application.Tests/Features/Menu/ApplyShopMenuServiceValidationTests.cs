@@ -33,7 +33,7 @@ public sealed class ApplyShopMenuServiceValidationTests
         drinks.Setup(x => x.GetActiveAsync(ct)).ReturnsAsync([]);
         var service = new ApplyShopMenuService(menus.Object, drinks.Object, shops.Object, new ShopPriceRangeWriter(),
             new Mock<IMessageBus>().Object);
-        var snapshot = new ShopMenuSnapshot(null, "BYN", ContractPriceRange.Expensive, [], []);
+        var snapshot = new ShopMenuSnapshot("BYN", ContractPriceRange.Expensive, [], []);
 
         await service.ApplySnapshotAsync(shop.Id, snapshot, true, null, ct);
         Assert.Equal(ShopPriceRange.Expensive, shop.PriceRange);
@@ -60,7 +60,7 @@ public sealed class ApplyShopMenuServiceValidationTests
             Mock.Of<ICoffeeShopRepository>(), new ShopPriceRangeWriter(), bus.Object);
 
         await service.ApplySnapshotAsync(shopId,
-            new ShopMenuSnapshot(DateTime.UtcNow, "BYN", null,
+            new ShopMenuSnapshot("BYN", null,
                 [new ShopMenuItemSnapshot("latte", ContractAvailability.Present, null, ContractSource.Parsed),
                  new ShopMenuItemSnapshot("latte", ContractAvailability.Present, 8m, ContractSource.Parsed)],
                 []), false, null, ct);
@@ -85,7 +85,7 @@ public sealed class ApplyShopMenuServiceValidationTests
             Mock.Of<ICoffeeShopRepository>(), new ShopPriceRangeWriter(), bus.Object);
 
         await Assert.ThrowsAsync<DomainException>(() => service.ApplySnapshotAsync(shopId,
-            new ShopMenuSnapshot(DateTime.UtcNow, "BYN", null,
+            new ShopMenuSnapshot("BYN", null,
                 [new ShopMenuItemSnapshot("latte", ContractAvailability.Present, 8m, ContractSource.Manual),
                  new ShopMenuItemSnapshot("latte", ContractAvailability.Present, -1m, ContractSource.Manual)],
                 []), false, null, ct));
@@ -111,7 +111,7 @@ public sealed class ApplyShopMenuServiceValidationTests
 
         await service.ApplyParseResultAsync(shopId,
             [new ParsedMenuItemDto("latte", null, "Latte")], [], null, [],
-            DateTime.UtcNow, null, ct);
+            null, ct);
 
         Assert.Empty(menu.Items);
         Assert.Equal(MenuParseStatus.Ready, menu.ParseStatus);

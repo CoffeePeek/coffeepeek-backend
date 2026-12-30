@@ -23,7 +23,7 @@ public class ModerationShopCompletenessTests
         var shop = new ModerationShopDto
         {
             ShopPhotos = [new ShortPhotoMetadataDto()],
-            Menu = new ShopMenuDto(null, null, "BYN", default, null, null, [], [new ShortPhotoMetadataDto()]),
+            Menu = new ShopMenuDto(null, "BYN", default, null, null, [], [new ShortPhotoMetadataDto()]),
             Schedules = [new ScheduleDto(DayOfWeek.Monday, false, null)],
             RoasterIds = [Guid.NewGuid()],
             BrewMethodIds = [Guid.NewGuid()],
@@ -41,7 +41,7 @@ public class ModerationShopCompletenessTests
         var item = new ShopMenuItemDto("latte", "Латте", "Latte", default, MenuItemAvailability.Absent, null, "BYN", default);
         var shop = new ModerationShopDto
         {
-            Menu = new ShopMenuDto(null, null, "BYN", default, null, null, [item], []),
+            Menu = new ShopMenuDto(null, "BYN", default, null, null, [item], []),
             ShopContact = new ShopContactDto { InstagramLink = "  " }
         };
 

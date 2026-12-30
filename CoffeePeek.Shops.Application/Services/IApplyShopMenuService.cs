@@ -34,7 +34,6 @@ public interface IApplyShopMenuService
         IReadOnlyList<UnmatchedMenuItemDto> unmatched,
         Contract.Enums.PriceRange? suggestedPriceRange,
         IReadOnlyList<ShopMenuPhotoSnapshot> photos,
-        DateTime capturedAtUtc,
         Guid? userId,
         CancellationToken ct);
 

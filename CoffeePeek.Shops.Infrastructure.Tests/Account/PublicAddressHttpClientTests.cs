@@ -50,6 +50,24 @@ public sealed class PublicAddressHttpClientTests
     }
 
     [Fact]
+    public async Task UsernameLookup_EscapesTheNameAndReportsNobody()
+    {
+        var queries = new List<string>();
+        using var client = new HttpClient(new Handler(request =>
+        {
+            queries.Add(request.RequestUri!.PathAndQuery);
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        })) { BaseAddress = new Uri("http://localhost") };
+        var factory = new Mock<IHttpClientFactory>();
+        factory.Setup(x => x.CreateClient("account-user-lookup")).Returns(client);
+        var lookup = new PublicAddressHttpClient(factory.Object, Options.Create(new GatewayAuthOptions { SecretKey = "internal-test-secret" }));
+
+        (await lookup.FindUserByUsernameAsync("account-user-lookup", "Анна&x=1/..", TestContext.Current.CancellationToken)).Should().BeNull();
+
+        queries.Should().Equal("/internal/public-addresses/users/by-username?username=" + Uri.EscapeDataString("Анна&x=1/.."));
+    }
+
+    [Fact]
     public async Task Lookup_ValidatesInputsBatchesIdsAndFailsClosed()
     {
         var requests = new List<HttpRequestMessage>();

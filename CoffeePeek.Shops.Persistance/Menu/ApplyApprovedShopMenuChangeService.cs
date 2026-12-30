@@ -107,7 +107,7 @@ public sealed class ApplyApprovedShopMenuChangeService(ShopsDbContext db,
         var changed = !menu.Items.OrderBy(x => x.DrinkDefinitionId).Select(x => (x.DrinkDefinitionId, x.Availability, x.Price))
             .SequenceEqual(items.OrderBy(x => x.DrinkDefinitionId).Select(x => (x.DrinkDefinitionId, x.Availability, x.Price)))
             || claimed.Count > 0 || !menu.Photos.Select(x => x.Id).ToHashSet().SetEquals(retainedPhotoIds);
-        menu.ApplyApprovedManualSnapshot(items, message.ApprovedAtUtc, message.ApprovedByUserId);
+        menu.ApplyApprovedManualSnapshot(items, message.ApprovedByUserId);
         var newPhotos = claimed.Select(x =>
             ShopMenuPhoto.Create(x.FileName, x.ContentType, x.StorageKey, x.SizeBytes, x.PhotoId)).ToArray();
         menu.ReplacePhotos(retainedPhotoIds.Select(id => photosById[id]).Concat(newPhotos));

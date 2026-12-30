@@ -72,10 +72,12 @@ public sealed class GoogleSigningKeys(IHttpClientFactory clients, TimeProvider c
             }
             return downloaded;
         }
-        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        catch (OperationCanceledException ex)
         {
+            // No caller token reaches this shared fetch, so cancellation is always a timeout: either the budget
+            // above or SocketsHttpHandler.ConnectTimeout, which does not cancel our token.
             // The HTTP operation has stopped before a retry can begin.
-            throw new TimeoutException("Google signing-key request exceeded its time budget.");
+            throw new TimeoutException("Google signing-key request exceeded its time budget.", ex);
         }
     }
 

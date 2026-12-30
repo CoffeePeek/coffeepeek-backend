@@ -12,6 +12,9 @@ namespace CoffeePeek.Account.Persistence.Notifications;
 
 public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvider time) : IPushNotificationStore
 {
+    // Bounds one claim, so broadcasts and maintenance still run between long series of skipped deliveries.
+    private const int MaxExaminedPerClaim = 500;
+
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
     public Task RegisterDeviceAsync(Guid userId, Guid installationId, string token, CancellationToken ct) =>
@@ -91,6 +94,12 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
         await db.SaveChangesAsync(ct);
     }, ct);
 
+    public Task RecalculateStreakAsync(Guid userId, CancellationToken ct) => LockedAsync(userId, async () =>
+    {
+        if (await ActiveUserAsync(userId, ct)) await WakeStreakDevicesAsync(userId, ct);
+        await db.SaveChangesAsync(ct);
+    }, ct);
+
     public Task EnqueueAsync(PushNotification notification, CancellationToken ct) => LockedAsync(notification.UserId, async () =>
     {
         await EnqueueCoreAsync(notification, ct);
@@ -107,12 +116,7 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
         var existing = await db.PushNotifications.FindAsync([n.Id], ct);
         if (existing is not null)
         {
-            if (existing.UserId != n.UserId || existing.CreatedByUserId != n.CreatedByUserId
-                || (n.Category == PushNotificationCategory.Custom && (existing.Title != n.Title || existing.Body != n.Body))
-                || existing.EntityId != n.EntityId || existing.EntityType != n.EntityType
-                || existing.Status != n.Status || existing.Category != n.Category)
-                throw new ConflictException("Notification ID was already used with different content.");
-            // A redelivered moderation event keeps its original text even if an admin has edited the template.
+            EnsureSame(existing, n);
             return;
         }
         if (!await ActiveUserAsync(n.UserId, ct))
@@ -128,9 +132,24 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
             n.CreatedAtUtc = Now;
             n.ExpiresAtUtc = n.CreatedAtUtc.AddDays(7);
         }
+        var devices = Allowed(preferences, n.Category) ? await db.PushDevices.Where(x => x.UserId == n.UserId).ToArrayAsync(ct) : [];
+        Queue(n, preferences, devices);
+    }
+
+    private static void EnsureSame(PushNotification existing, PushNotification n)
+    {
+        // A redelivered moderation event keeps its original text even if an admin has edited the template.
+        if (existing.UserId != n.UserId || existing.CreatedByUserId != n.CreatedByUserId
+            || (n.Category == PushNotificationCategory.Custom && (existing.Title != n.Title || existing.Body != n.Body))
+            || existing.EntityId != n.EntityId || existing.EntityType != n.EntityType
+            || existing.Status != n.Status || existing.Category != n.Category)
+            throw new ConflictException("Notification ID was already used with different content.");
+    }
+
+    private void Queue(PushNotification n, NotificationPreferences? preferences, IEnumerable<PushDevice> devices)
+    {
         db.PushNotifications.Add(n);
         if (!Allowed(preferences, n.Category)) return;
-        var devices = await db.PushDevices.Where(x => x.UserId == n.UserId).ToArrayAsync(ct);
         db.PushDeliveries.AddRange(devices.Select(x => new PushDelivery
         {
             Notification = n, NotificationId = n.Id, DeviceId = x.Id, DeviceRevision = x.Revision,
@@ -169,34 +188,42 @@ public sealed partial class PushNotificationStore(AccountDbContext db, TimeProvi
         }
     }
 
+    /// <summary>
+    /// Null means the queue has nothing due. Deliveries that must not be sent are finished in the same pass,
+    /// so a run of expired ones does not hold back the next live push.
+    /// </summary>
     public async Task<PushDispatch?> ClaimAsync(CancellationToken ct)
     {
-        db.ChangeTracker.Clear();
-        var now = Now;
-        var delivery = await db.PushDeliveries.Include(x => x.Notification)
-            .Where(x => x.FinishedAtUtc == null && x.NextAttemptAtUtc <= now
-                && (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= now))
-            .OrderBy(x => x.NextAttemptAtUtc).ThenBy(x => x.Id).FirstOrDefaultAsync(ct);
-        if (delivery is null) return null;
-        var n = delivery.Notification;
-        var device = await db.PushDevices.FindAsync([delivery.DeviceId], ct);
-        var preferences = await db.NotificationPreferences.FindAsync([n.UserId], ct);
-        if (device is null || device.UserId != n.UserId || device.Revision != delivery.DeviceRevision
-            || !await ActiveUserAsync(n.UserId, ct) || !Allowed(preferences, n.Category)
-            || (n.Category == PushNotificationCategory.NewShop && preferences?.AcceptsNewShop(n.CityId) != true)
-            || n.ExpiresAtUtc <= now || delivery.Attempts >= 8
-            || (n.Category == PushNotificationCategory.Inactivity && preferences is not null
-                && (preferences.LastSeenAtUtc > n.CreatedAtUtc || preferences.LastCheckInAtUtc > n.CreatedAtUtc)))
+        for (var examined = 0; examined < MaxExaminedPerClaim; examined++)
         {
-            delivery.FinishedAtUtc = now;
-            delivery.Outcome = "Skipped";
+            db.ChangeTracker.Clear();
+            var now = Now;
+            var delivery = await db.PushDeliveries.Include(x => x.Notification)
+                .Where(x => x.FinishedAtUtc == null && x.NextAttemptAtUtc <= now
+                    && (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= now))
+                .OrderBy(x => x.NextAttemptAtUtc).ThenBy(x => x.Id).FirstOrDefaultAsync(ct);
+            if (delivery is null) return null;
+            var n = delivery.Notification;
+            var device = await db.PushDevices.FindAsync([delivery.DeviceId], ct);
+            var preferences = await db.NotificationPreferences.FindAsync([n.UserId], ct);
+            if (device is null || device.UserId != n.UserId || device.Revision != delivery.DeviceRevision
+                || !await ActiveUserAsync(n.UserId, ct) || !Allowed(preferences, n.Category)
+                || (n.Category == PushNotificationCategory.NewShop && preferences?.AcceptsNewShop(n.CityId) != true)
+                || n.ExpiresAtUtc <= now || delivery.Attempts >= 8
+                || (n.Category == PushNotificationCategory.Inactivity && preferences is not null
+                    && (preferences.LastSeenAtUtc > n.CreatedAtUtc || preferences.LastCheckInAtUtc > n.CreatedAtUtc)))
+            {
+                delivery.FinishedAtUtc = now;
+                delivery.Outcome = "Skipped";
+            }
+            delivery.Revision = Guid.NewGuid();
+            delivery.LeaseUntilUtc = now.AddMinutes(2);
+            delivery.Attempts++;
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { continue; } // Another worker took this one.
+            if (delivery.FinishedAtUtc is null) return new(delivery.Id, delivery.Revision, device!.Token, n);
         }
-        delivery.Revision = Guid.NewGuid();
-        delivery.LeaseUntilUtc = now.AddMinutes(2);
-        delivery.Attempts++;
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return null; }
-        return delivery.FinishedAtUtc is null ? new(delivery.Id, delivery.Revision, device!.Token, n) : null;
+        return null;
     }
 
     public async Task CompleteAsync(PushDispatch dispatch, PushSendResult result, CancellationToken ct)

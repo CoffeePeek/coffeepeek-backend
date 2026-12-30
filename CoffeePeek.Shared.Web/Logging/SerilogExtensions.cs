@@ -20,6 +20,7 @@ public static class SerilogExtensions
         builder.Services.AddHttpContextAccessor();
         builder.Host.UseSerilog((_, services, logger) =>
             ConfigureLogger(logger, builder, service, services.GetRequiredService<IHttpContextAccessor>()));
+        builder.Services.AddHostedService<ServiceLifetimeLogger>();
         RegisterRetention(builder.Services, builder.Configuration["OperationalLogs:Path"], service);
         return builder;
     }
@@ -42,6 +43,9 @@ public static class SerilogExtensions
         var archive = new OperationalLogArchive(builder.Configuration["OperationalLogs:Path"]);
         Directory.CreateDirectory(archive.DirectoryPath);
 
+        if (requests is not null)
+            logger.Enrich.With(new CorrelationIdEnricher(requests));
+
         return logger
             .ReadFrom.Configuration(builder.Configuration)
             .Enrich.FromLogContext()
@@ -56,6 +60,7 @@ public static class SerilogExtensions
                 source is ScalarValue { Value: string category } &&
                 OperationalLogNoise.IsRoutineInformation(category, OperationalLogFormatter.GetEventId(logEvent)))
             .Filter.ByExcluding(logEvent => OperationalLogNoise.IsExpectedOptionalContactWarning(service, logEvent))
+            .Filter.ByExcluding(logEvent => OperationalLogNoise.IsRepeatedStorageHealthFailure(service, logEvent))
             .Filter.ByExcluding(logEvent => OperationalLogNoise.IsExpectedAccountAuthenticationDenial(service, logEvent))
             .Filter.ByExcluding(logEvent => OperationalLogNoise.IsExpectedRequestDenial(service, logEvent))
             .Filter.ByExcluding(logEvent =>

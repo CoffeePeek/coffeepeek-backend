@@ -17,6 +17,6 @@ public static class GetOwnerCoffeeShopByIdHandler
         var shop = await repository.GetByIdWithCatalogsForOwnerAsync(query.ShopId, query.OwnerUserId, ct);
         return shop is null
             ? Response<AdminPublishedShopDto>.Error(System.Net.HttpStatusCode.NotFound, "Shop not found.")
-            : Response<AdminPublishedShopDto>.Success(AdminPublishedShopMapper.Map(shop, mediaOptions.Value));
+            : Response<AdminPublishedShopDto>.Success(AdminPublishedShopMapper.Map(shop, mediaOptions.Value, forOwner: true));
     }
 }

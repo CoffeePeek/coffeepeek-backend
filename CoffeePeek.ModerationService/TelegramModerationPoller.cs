@@ -49,12 +49,25 @@ public sealed class TelegramModerationPoller(
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Telegram moderation polling failed");
-                failures = Math.Min(failures + 1, 6);
-                try { await Task.Delay(TimeSpan.FromSeconds(5 * failures), stoppingToken); }
+                failures++;
+                LogPollingFailure(logger, ex, failures);
+                try { await Task.Delay(TimeSpan.FromSeconds(5 * Math.Min(failures, 6)), stoppingToken); }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             }
         }
+    }
+
+    /// <summary>
+    /// Telegram connections drop several times a day and recover on the next attempt, so a network failure takes one
+    /// line. The third failure in a row and every unexpected error keep the stack trace.
+    /// </summary>
+    public static void LogPollingFailure(ILogger logger, Exception error, int attempt)
+    {
+        var routine = error is HttpRequestException or OperationCanceledException && attempt != 3;
+        var cause = error.GetBaseException();
+        logger.LogWarning(routine ? null : error,
+            "Telegram moderation polling failed. Attempt={Attempt} {FailureType}: {Reason} {Cause}",
+            attempt, error.GetType().Name, error.Message, ReferenceEquals(cause, error) ? "" : cause.Message);
     }
 
     private async Task ProcessAsync(JsonElement update, long chatId, Guid moderatorId, IMessageBus bus,

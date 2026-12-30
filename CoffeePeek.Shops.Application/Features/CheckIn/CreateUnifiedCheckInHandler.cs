@@ -47,9 +47,10 @@ public static class CreateUnifiedCheckInHandler
         var now = DateTime.UtcNow;
         if (await repository.ExistsSinceAsync(command.UserId, request.CoffeeShopId,
             now.AddHours(-BusinessConstants.MinHoursBetweenUserCheckIns), ct))
-            throw new ValidationException($"Check-ins at the same coffee shop can be created once every {BusinessConstants.MinHoursBetweenUserCheckIns} hours.");
+            throw new ValidationException($"Check-ins at the same coffee shop can be created once every {BusinessConstants.MinHoursBetweenUserCheckIns} hours.",
+                CheckInErrorCodes.TooSoon);
         if (await repository.CountSinceAsync(command.UserId, now.Date, ct) >= BusinessConstants.MaxUserCheckInsPerDay)
-            throw new ValidationException($"Check-ins are limited to {BusinessConstants.MaxUserCheckInsPerDay} per day.");
+            throw new ValidationException($"Check-ins are limited to {BusinessConstants.MaxUserCheckInsPerDay} per day.", CheckInErrorCodes.DailyLimit);
         if (keys.Length > 0)
         {
             if (await repository.GetTrackedByIdAsync(checkIn.Id, ct) != null)

@@ -16,7 +16,7 @@ public static class GetOwnerCoffeeShopsHandler
     {
         var items = await repository.GetByOwnerUserIdAsync(query.OwnerUserId, ct);
         var media = mediaOptions.Value;
-        var dtos = items.Select(s => AdminPublishedShopMapper.Map(s, media)).ToList();
+        var dtos = items.Select(s => AdminPublishedShopMapper.Map(s, media, forOwner: true)).ToList();
         return Response<GetOwnerCoffeeShopsResponse>.Success(new GetOwnerCoffeeShopsResponse(dtos));
     }
 }

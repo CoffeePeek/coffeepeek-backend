@@ -270,6 +270,8 @@ public sealed partial class LoyaltyProgramsLiveTests : IClassFixture<ShopsLiveDa
     private sealed class Clock : TimeProvider
     {
         public DateTime Now { get; set; } = new(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
-        public override DateTimeOffset GetUtcNow() => new(Now);
+        /// <summary>Set it to let time pass between two readings, as it does in production.</summary>
+        public TimeSpan Step { get; set; }
+        public override DateTimeOffset GetUtcNow() { var now = Now; Now += Step; return new(now); }
     }
 }

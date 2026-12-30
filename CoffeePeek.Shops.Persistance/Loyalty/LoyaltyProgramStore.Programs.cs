@@ -42,7 +42,7 @@ public sealed partial class LoyaltyProgramStore
                 throw new ConflictException("One live program per business is allowed.", "RULES_CHANGED");
             var number = (await db.Set<LoyaltyRuleVersion>().Where(x => x.BusinessId == command.BusinessId && x.ProgramId == program.Id).Select(x => (int?)x.Number).MaxAsync(ct) ?? 0) + 1;
             var rule = new LoyaltyRuleVersion(command.BusinessId, program.Id, number, draft.Threshold, draft.EligibleDrinkIds,
-                draft.RewardDrinkIds, draft.DiscountedAccrual, draft.RewardValidityDays, Now);
+                draft.RewardDrinkIds, draft.DiscountedAccrual, draft.RewardValidityDays, Now, draft.GuestTerms());
             db.Add(rule); db.AddRange(draft.PointIds.Select(id => new LoyaltyRulePoint(command.BusinessId, rule.Id, id)));
             await db.SaveChangesAsync(ct);
             program.Publish(rule, draft.Name, command.ExpectedRevision);

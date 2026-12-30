@@ -57,7 +57,7 @@ public sealed class AccountLiveTransactionTests : IClassFixture<AccountLiveDatab
         var uow = new UnitOfWork<AccountDbContext>(db);
         Task deletion;
         if (admin)
-            deletion = AdminDeleteUserHandler.Handle(new(id, Guid.NewGuid()), users, uow, notifier.Object, revoked.Object, jwt, Ct);
+            deletion = AdminDeleteUserHandler.Handle(new(id, Guid.NewGuid()), users, uow, notifier.Object, revoked.Object, jwt, TimeProvider.System, Ct);
         else
         {
             var request = AccountDeletionRequest.Create(id, "hash", DateTime.UtcNow, TimeSpan.FromHours(24), TimeSpan.FromMinutes(5));
@@ -99,6 +99,50 @@ public sealed class AccountLiveTransactionTests : IClassFixture<AccountLiveDatab
         var replacementId = await fixture.RegisterAsync(prefix + ".Replacement", true, Ct, email);
         (await check.Users.CountAsync(x => x.Credentials.Email == email, Ct)).Should().Be(1);
         replacementId.Should().NotBe(id);
+    }
+
+    [Fact]
+    public async Task RepeatedDeletionConfirmation_SucceedsOnceTheUserIsGoneAndPublishesOneEvent()
+    {
+        var id = await fixture.RegisterAsync("RepeatedDelete", true, Ct);
+        var token = Guid.NewGuid().ToString("N");
+        await using (var db = fixture.Context())
+        {
+            db.AccountDeletionRequests.Add(AccountDeletionRequest.Create(id, token, DateTime.UtcNow, TimeSpan.FromHours(24), TimeSpan.FromMinutes(5)));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var (first, published) = await ConfirmAsync(TimeProvider.System);
+        var (second, repeated) = await ConfirmAsync(TimeProvider.System);
+
+        first.IsSuccess.Should().BeTrue();
+        published!.UserId.Should().Be(id);
+        repeated.Should().BeNull();
+        second.Data.Should().Be(first.Data);
+        await using (var check = fixture.Context())
+        {
+            (await check.Users.AnyAsync(x => x.Id == id, Ct)).Should().BeFalse();
+            (await check.AccountDeletionRequests.AnyAsync(x => x.UserId == id, Ct)).Should().BeFalse();
+        }
+        var later = new Mock<TimeProvider>();
+        later.Setup(t => t.GetUtcNow()).Returns(DateTimeOffset.UtcNow.AddDays(2));
+        (await ConfirmAsync(later.Object)).Item1.StatusCode.Should().Be(404);
+
+        async Task<(CoffeePeek.Shared.Kernel.Response.Response<AccountDeletionRequestResponse>, CoffeePeek.Contract.Events.Account.AccountDeletionRequestedV1?)>
+            ConfirmAsync(TimeProvider time)
+        {
+            await using var db = fixture.Context();
+            await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+            var tokens = new Mock<IAccountDeletionTokenService>();
+            tokens.Setup(x => x.Hash("token")).Returns(token);
+            var revoked = new Mock<IRevokedUserStore>();
+            revoked.Setup(x => x.RevokeAsync(id, It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            var result = await ConfirmAccountDeletionHandler.Handle(new("token", AccountDeletionReason.PrivacyConcerns),
+                new AccountDeletionRequestRepository(db), tokens.Object, new UserRepository(db), revoked.Object, Mock.Of<ISessionTerminationNotifier>(),
+                MsOptions.Create(new JWTOptions { AccessTokenLifetimeMinutes = 60 }), time, new UnitOfWork<AccountDbContext>(db), Ct);
+            await transaction.CommitAsync(Ct);
+            return result;
+        }
     }
 
     [Fact]

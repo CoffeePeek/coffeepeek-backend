@@ -324,6 +324,6 @@ session, which is returned by `GET /api/admin/users/{id}/sessions`.
 
 ### Attribution core
 
-[Shared attribution contract](docs/ATTRIBUTION-CONTRACT.md) · [Backend scope, API and rollout](docs/attribution-core.md) · [HTTP examples](CoffeePeek.ShopsService/Attribution.http).
+[Shared attribution contract](docs/ATTRIBUTION-CONTRACT.md) · [Backend scope, API and rollout](docs/attribution-core.md) · [HTTP examples](CoffeePeek.ShopsService/Attribution.http) · [Campaign, post and email links](docs/campaign-links.md).
 
 [PostHog outbox delivery, permissions and retention](docs/attribution-delivery.md).

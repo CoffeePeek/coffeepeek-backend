@@ -23,6 +23,7 @@ public sealed partial class LoyaltyProgramStore
         }
         var program = await programs.SingleOrDefaultAsync(ct) ?? throw Missing();
         var rule = await RuleDto(program.BusinessId, program.CurrentRuleVersionId!.Value, ct);
+        RequireRegisterBenefit(rule);
         var points = await ValidPoints(program.BusinessId, rule.PointIds, ct);
         if (points.Length == 0 || points.Length != rule.PointIds.Length) throw Missing();
         var campaigns = await db.Set<LoyaltyCampaign>().AsNoTracking().Where(x => x.BusinessId == program.BusinessId && x.ProgramId == program.Id &&
@@ -47,17 +48,22 @@ public sealed partial class LoyaltyProgramStore
         await tx.CommitAsync(ct);
         return result;
     }
+    // Released apps describe every program as "stamps, then a gift", so they must not see other benefits.
+    private static void RequireRegisterBenefit(LoyaltyRuleDto rule)
+    {
+        if (rule.BenefitKind != LoyaltyBenefitKind.FreeDrink) throw Missing();
+    }
     public async Task<LoyaltyOwnerProgramDto> GetOwnerProgramAsync(GetOwnerLoyaltyProgramQuery query, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await OwnerAsync(query.ActorId, query.BusinessId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        await OwnerAsync(query.ActorId, query.BusinessId, ct, LoyaltyBusinessLock.None);
         var result = await OwnerProgramDto(await ProgramAsync(query.BusinessId, query.ProgramId, ct), ct);
         await tx.CommitAsync(ct); return result;
     }
     public async Task<LoyaltyCampaignDto> GetOwnerCampaignAsync(GetOwnerLoyaltyCampaignQuery query, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await OwnerAsync(query.ActorId, query.BusinessId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        await OwnerAsync(query.ActorId, query.BusinessId, ct, LoyaltyBusinessLock.None);
         var result = await CampaignDto(await CampaignAsync(query.BusinessId, query.CampaignId, ct), ct);
         await tx.CommitAsync(ct); return result;
     }

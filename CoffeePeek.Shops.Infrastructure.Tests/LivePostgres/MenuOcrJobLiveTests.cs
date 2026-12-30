@@ -51,7 +51,7 @@ public sealed class MenuOcrJobLiveTests : IClassFixture<ShopsLiveDatabase>
                     It.IsAny<IReadOnlyList<UnmatchedMenuItemDto>>(),
                     It.IsAny<CoffeePeek.Contract.Enums.PriceRange?>(),
                     It.IsAny<IReadOnlyList<ShopMenuPhotoSnapshot>>(),
-                    It.IsAny<DateTime>(), It.IsAny<Guid?>(), ct))
+                    It.IsAny<Guid?>(), ct))
                 .Returns(Task.CompletedTask);
 
         await using (var claim = fixture.Context())
@@ -90,7 +90,7 @@ public sealed class MenuOcrJobLiveTests : IClassFixture<ShopsLiveDatabase>
             It.IsAny<Guid>(), It.IsAny<IReadOnlyList<ParsedMenuItemDto>>(),
             It.IsAny<IReadOnlyList<UnmatchedMenuItemDto>>(),
             It.IsAny<CoffeePeek.Contract.Enums.PriceRange?>(),
-            It.IsAny<IReadOnlyList<ShopMenuPhotoSnapshot>>(), It.IsAny<DateTime>(),
+            It.IsAny<IReadOnlyList<ShopMenuPhotoSnapshot>>(),
             It.IsAny<Guid?>(), ct), mutationKind == 0 ? Times.Once : Times.Never);
     }
 

@@ -6,6 +6,7 @@ using JasperFx.CodeGeneration;
 using System.Text.Json;
 using CoffeePeek.Contract.Dtos.Attribution;
 using CoffeePeek.Shops.Application.Features.Attribution;
+using CoffeePeek.Shops.Infrastructure.Attribution;
 using CoffeePeek.Shops.Domain.Aggregates.AttributionAggregate;
 using CoffeePeek.Shops.Infrastructure.Tests.Attribution;
 using CoffeePeek.Shops.Persistance.Attribution;
@@ -19,7 +20,7 @@ using Microsoft.Extensions.Options;
 namespace CoffeePeek.Shops.Infrastructure.Tests.LivePostgres;
 
 [Trait("Category", LivePostgresServer.Category)]
-public sealed class AttributionCoreLiveTests : IClassFixture<ShopsLiveDatabase>
+public sealed partial class AttributionCoreLiveTests : IClassFixture<ShopsLiveDatabase>
 {
     private readonly ShopsLiveDatabase fixture;
     private readonly AttributionTestAccounts accounts = new();
@@ -99,6 +100,32 @@ public sealed class AttributionCoreLiveTests : IClassFixture<ShopsLiveDatabase>
         var cached = await read.Set<AttributionIdempotencyRecord>().SingleAsync(x => x.RequestKey == call.IdempotencyKey, Ct);
         Assert.DoesNotContain(original.Receipt, cached.ProtectedResponse);
         Assert.DoesNotContain(original.ObserverToken, cached.ProtectedResponse);
+    }
+
+    [Fact]
+    public async Task CampaignCodeReachesEveryEventAndPassesTheCaptureAllowlist()
+    {
+        var code = "test_" + Guid.NewGuid().ToString("N");
+        AttributionLinkDto link;
+        await using (var db = fixture.Context())
+        {
+            var campaign = (await Store(db).CreateCampaignAsync(new(code, "Test campaign"), Call(Guid.NewGuid()), Ct)).Data;
+            link = (await Store(db).CreateLinkAsync(new("Ad", new("home"), "instagram", "paid_social", "ad", CampaignId: campaign.Id), Call(Guid.NewGuid()), Ct)).Data;
+        }
+        var actor = accounts.Add();
+        var touch = await Touch(link);
+        await using (var db = fixture.Context())
+            await Store(db).ClaimAsync(new(1, touch.Receipt, Context(actor)), Call(actor, touch.ObserverToken), Ct);
+        await using var read = fixture.Context();
+        var observer = await read.Set<AttributionTouch>().Where(x => x.Id == touch.TouchId).Select(x => x.ObserverId).SingleAsync(Ct);
+        var events = await read.Set<AttributionOutboxEvent>().Where(x => x.ObserverId == observer).ToArrayAsync(Ct);
+        Assert.Equal(["acquisition_touch_observed", "attribution_attached", "link_opened"], events.Select(x => x.Event).Order());
+        Assert.All(events, x =>
+        {
+            var item = new AttributionDeliveryItem(x.Id, x.UserId, x.UserId, x.ObserverId, true, x.Event, x.PermissionBasis, x.PermissionRevision, x.PayloadJson, x.OccurredAtUtc, x.CreatedAtUtc, 0);
+            Assert.True(AttributionCapturePayload.TryRead(item, out var payload));
+            Assert.Equal(code, payload!["properties"]!["campaign_code"]!.GetValue<string>());
+        });
     }
 
     [Fact]
@@ -276,6 +303,78 @@ public sealed class AttributionCoreLiveTests : IClassFixture<ShopsLiveDatabase>
         Assert.NotNull(observer.RevokedAtUtc);
         Assert.Null(observer.UserId);
         Assert.Equal("", observer.SdkDistinctId);
+    }
+
+    [Theory]
+    [InlineData("claim")]
+    [InlineData("touch")]
+    [InlineData("installation")]
+    [InlineData("share")]
+    [InlineData("patch")]
+    public async Task WriteThatWaitsForAccountCleanup_IsRejectedAndLeavesNothing(string area)
+    {
+        var actor = accounts.Add();
+        var link = await Link();
+        var guest = await Touch(link);
+        var own = await Touch(link, actor, Context(actor, "android"));
+        await using var cleaner = fixture.Context();
+        await using var cleaning = await cleaner.Database.BeginTransactionAsync(Ct);
+        await Store(cleaner).DeleteAccountAsync(actor, Ct);
+
+        await using var writer = fixture.Context();
+        var writing = Write(Store(writer));
+        await LivePostgresServer.WaitForAdvisoryWaitersAsync(fixture.ConnectionString, LockKey("account:" + actor), 1, Ct);
+        await cleaning.CommitAsync(Ct);
+
+        Assert.Equal("ACCOUNT_DELETED", (await Assert.ThrowsAsync<AttributionException>(() => writing)).ErrorCode);
+        Assert.False(await HasTraces(actor));
+
+        Task Write(AttributionStore store) => area switch
+        {
+            "claim" => store.ClaimAsync(new(1, guest.Receipt, Context(actor)), Call(actor, guest.ObserverToken), Ct),
+            "touch" => store.TouchAsync(new(1, Guid.NewGuid(), new("tracked_link", Code: link.Code), Context(actor)), Call(actor), Ct),
+            "installation" => store.InstallationAsync(new(1, Guid.NewGuid(), "android", "google_play", true, Context(actor, "android")), Call(actor, own.ObserverToken), Ct),
+            "share" => store.CreateShareAsync(new(new("home"), "profile"), Call(actor), Ct),
+            _ => store.PatchLinkAsync(link.Id, new() { Title = JsonSerializer.SerializeToElement("Late") }, link.Revision, actor, Ct)
+        };
+    }
+
+    [Fact]
+    public async Task ClaimThatCommitsDuringAccountCleanup_IsErased()
+    {
+        var actor = accounts.Add();
+        var guest = await Touch(await Link());
+        await using var holder = fixture.Context();
+        await using var holding = await holder.Database.BeginTransactionAsync(Ct);
+        var receipt = LockKey("receipt:" + AttributionSecrets.Hash(guest.Receipt));
+        await holder.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({receipt})", Ct);
+        await using var writer = fixture.Context();
+        var writing = Store(writer).ClaimAsync(new(1, guest.Receipt, Context(actor)), Call(actor, guest.ObserverToken), Ct);
+        await LivePostgresServer.WaitForAdvisoryWaitersAsync(fixture.ConnectionString, receipt, 1, Ct);
+
+        await using var cleaner = fixture.Context();
+        await using var cleaning = await cleaner.Database.BeginTransactionAsync(Ct);
+        var cleanup = Store(cleaner).DeleteAccountAsync(actor, Ct);
+        await LivePostgresServer.WaitForAdvisoryWaitersAsync(fixture.ConnectionString, LockKey("account:" + actor), 1, Ct);
+        await holding.CommitAsync(Ct);
+        await writing;
+        Assert.True(await HasTraces(actor));
+        await cleanup;
+        await cleaning.CommitAsync(Ct);
+
+        Assert.False(await HasTraces(actor));
+    }
+
+    private static long LockKey(string name) => System.Buffers.Binary.BinaryPrimitives.ReadInt64BigEndian(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("coffeepeek-attribution:" + name)));
+
+    private async Task<bool> HasTraces(Guid user)
+    {
+        await using var db = fixture.Context();
+        return await db.Set<AttributionTouch>().AnyAsync(x => x.UserId == user, Ct) || await db.Set<AccountAttribution>().AnyAsync(x => x.UserId == user, Ct)
+            || await db.Set<AttributionObserver>().AnyAsync(x => x.UserId == user, Ct) || await db.Set<AttributionInstallation>().AnyAsync(x => x.UserId == user, Ct)
+            || await db.Set<AttributionOutboxEvent>().AnyAsync(x => x.UserId == user, Ct) || await db.Set<AttributionAuditEntry>().AnyAsync(x => x.ActorId == user, Ct)
+            || await db.Set<AcquisitionShare>().AnyAsync(x => x.OwnerUserId == user, Ct);
     }
 
     [Fact]

@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from roast_by import Fetcher, collect, write_exports
+from roast_by import Fetcher, collect, write_exports, validate_observations, suppress_partial_reconciliation
 from sources import TILDA_ENDPOINTS, collect_river, collect_spiritus
 from catalogues import (collect_blaser, collect_daloni, collect_ideal, collect_kcr, collect_marconi,
                         collect_mcoffee, collect_sense, collect_singlestep, collect_sorso,
@@ -43,22 +43,51 @@ SOURCES = {
 
 def run(output, selected, *, offline=False, publisher=None):
     results = []
+    output.mkdir(parents=True, exist_ok=True)
+    started = datetime.now(timezone.utc).isoformat()
+
+    def save_report(finished=False):
+        report = {"startedAtUtc": started, "finishedAtUtc": datetime.now(timezone.utc).isoformat() if finished else None,
+                  "sources": results}
+        temporary = output / "last-run.json.tmp"
+        temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(output / "last-run.json")
+
+    save_report()
     for source in selected:
         folder, hosts, collector = SOURCES[source]
         target = output / folder
-        fetcher = Fetcher(target / ".cache", hosts=hosts, offline=offline, refresh=not offline)
+        fetcher = Fetcher(target / ".cache", hosts=hosts, offline=offline, refresh=not offline, allow_partial=True)
         stage = "collect"
         try:
             snapshot = collector(fetcher)
+            errors = validate_observations(snapshot["products"], snapshot["excluded"])
+            suppress_partial_reconciliation(snapshot)
             write_exports(snapshot, target)
             stage = "photos"
             imported = publisher.publish(snapshot) if publisher is not None else None
-            results.append({"source": source, "status": "ok", "products": len(snapshot["products"]),
+            results.append({"source": source, "status": "partial" if errors else "ok", "products": len(snapshot["products"]),
                             "variants": sum(len(p["variants"]) for p in snapshot["products"]),
                             "collectedAtUtc": snapshot["collectedAtUtc"]})
             if imported is not None:
                 results[-1]["import"] = imported
-            print(f"{source}: {results[-1]['products']} products, {results[-1]['variants']} variants", flush=True)
+            if errors:
+                results[-1]["productErrors"] = errors
+                if publisher is not None:
+                    try:
+                        publisher.report_failure(hosts[0], "collect", f"Partial import: {len(errors)} product errors; {errors[0]['error']}")
+                    except Exception as report_error:
+                        print(f"{source}: could not record partial failure: {report_error}", file=sys.stderr, flush=True)
+            photo_errors = [p["sourceProductId"] for p in snapshot["products"] if any(
+                w.startswith(("photo_unavailable:", "photo_import_failed:")) for w in p.get("reviewWarnings", []))]
+            if photo_errors:
+                results[-1]["photoErrors"] = photo_errors
+                if publisher is not None:
+                    try:
+                        publisher.report_failure(hosts[0], "photos", f"Coffee data applied, {len(photo_errors)} galleries not refreshed")
+                    except Exception as report_error:
+                        print(f"{source}: could not record photo failure: {report_error}", file=sys.stderr, flush=True)
+            print(f"{source}: {results[-1]['products']} products, {results[-1]['variants']} variants ({len(errors)} product errors, {len(photo_errors)} photo errors)", flush=True)
         except Exception as exc:
             if publisher is not None:
                 try:
@@ -66,14 +95,11 @@ def run(output, selected, *, offline=False, publisher=None):
                 except Exception as report_error:
                     print(f"{source}: could not record failure: {report_error}", file=sys.stderr, flush=True)
             # A failed source keeps its previous JSON; the other roasters still refresh.
-            results.append({"source": source, "status": "failed", "error": str(exc)})
+            results.append({"source": source, "status": "failed", "stage": getattr(exc, "stage", stage), "error": str(exc)})
             print(f"{source}: FAILED: {exc}", file=sys.stderr, flush=True)
-    report = {"finishedAtUtc": datetime.now(timezone.utc).isoformat(), "sources": results}
-    output.mkdir(parents=True, exist_ok=True)
-    temporary = output / "last-run.json.tmp"
-    temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(output / "last-run.json")
-    return 1 if any(r["status"] == "failed" for r in results) else 0
+        save_report()
+    save_report(finished=True)
+    return 1 if any(r["status"] != "ok" or r.get("photoErrors") for r in results) else 0
 
 
 def main():

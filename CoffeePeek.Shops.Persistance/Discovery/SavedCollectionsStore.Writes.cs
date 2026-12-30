@@ -28,7 +28,8 @@ public sealed partial class SavedCollectionsStore
         await LockOwnerAsync(owner, ct);
         if (await db.SavedCollections.AnyAsync(c => c.Id == id, ct) || await db.FavoriteCollections.AnyAsync(c => c.Id == id, ct))
             throw Conflict();
-        if (await Lists(owner).CountAsync(ct) >= 100)
+        // The default list is always available, so it takes no place in the limit, whichever was created first.
+        if (await Lists(owner).CountAsync(c => !c.IsDefault, ct) >= 100)
             throw new DiscoveryException("Delete a collection before creating another.", 409, "COLLECTION_LIMIT");
         var selected = await SelectionsAsync(owner, request.Items, [], ct);
         var photo = storageKey == null ? null : await ClaimAsync(owner, id, storageKey, null, ct);
@@ -94,7 +95,7 @@ public sealed partial class SavedCollectionsStore
 
     public async Task DeleteForOwnerAsync(Guid owner, CancellationToken ct)
     {
-        await LockOwnerAsync(owner, ct);
+        await SavedCollectionDefault.LockForAccountDeletionAsync(db, owner, ct);
         var rows = await db.SavedCollections.Include(c => c.Items).Where(c => c.OwnerId == owner).ToArrayAsync(ct);
         var preference = await db.SavedCollectionPreferences.FindAsync([owner], ct);
         if (preference != null) db.SavedCollectionPreferences.Remove(preference);

@@ -32,11 +32,12 @@ public sealed partial class AttributionStore
             db.Add(row);
             Audit(actor, row.Id, "campaign_created");
             return Task.FromResult(Map(row));
-        }, ct, false, "campaign-code:" + code);
+        }, ct, lockKeys: "campaign-code:" + code);
     }
     public async Task<AttributionPublisherDto> PatchPublisherAsync(Guid id, AttributionPatchPublisherRequest request, long revision, Guid actor, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+        await LockActorAsync(actor, ct);
         await LockAsync("publisher:" + id, ct);
         var row = await db.Set<AcquisitionPublisher>().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new AttributionException("Publisher not found.", 404, "RESOURCE_NOT_FOUND");
         Revision(row.Revision, revision);
@@ -67,6 +68,7 @@ public sealed partial class AttributionStore
     public async Task<AttributionCampaignDto> PatchCampaignAsync(Guid id, AttributionPatchCampaignRequest request, long revision, Guid actor, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+        await LockActorAsync(actor, ct);
         await LockAsync("campaign:" + id, ct);
         var row = await db.Set<AcquisitionCampaign>().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new AttributionException("Campaign not found.", 404, "RESOURCE_NOT_FOUND");
         Revision(row.Revision, revision);
@@ -148,7 +150,7 @@ public sealed partial class AttributionStore
     {
         var actor = Actor(call);
         AttributionRules.Destination(request.Destination);
-        AttributionRules.Require(AttributionRules.Placements.Contains(request.Placement));
+        AttributionRules.Require(AttributionRules.SharePlacements.Contains(request.Placement));
         return ExecuteAsync("share:" + actor, request, call, async () =>
         {
             var canonicalPath = await destinations.ResolveAsync(request.Destination, ct);
@@ -171,12 +173,12 @@ public sealed partial class AttributionStore
                         if (authorization?.PreferenceRevision != observer.PermissionRevision)
                             return await MapAsync(row, share.Id, ct);
                         var incoming = await CurrentSourceAsync(observer.Id, ct);
-                        Event("share_link_created", "share:" + share.Id, observer, context, incoming.Source, incoming.Method, actor, new()
+                        await EventAsync("share_link_created", "share:" + share.Id, observer, context, incoming.Source, incoming.Method, actor, new()
                         {
                             ["share_id"] = share.Id.ToString(),
                             ["link_id"] = row.Id.ToString(),
                             ["placement"] = request.Placement
-                        });
+                        }, ct);
                     }
                 }
                 catch (AttributionException) {/* Sharing remains functional; no analytics event is queued. */}
@@ -216,6 +218,7 @@ public sealed partial class AttributionStore
     public async Task<AttributionLinkDto> PatchLinkAsync(Guid id, AttributionPatchLinkRequest request, long revision, Guid actor, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+        await LockActorAsync(actor, ct);
         await LockAsync("link:" + id, ct);
         var row = await db.Set<AcquisitionLink>().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new AttributionException("Link not found.", 404, "LINK_NOT_FOUND");
         Revision(row.Revision, revision);

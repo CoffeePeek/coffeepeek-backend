@@ -30,7 +30,7 @@ public class CheckInStorageMonitorTests
         storage.Setup(s => s.IsCheckInBucketPrivateAsync(ct)).ReturnsAsync(true);
         await monitor.AuditAsync(ct);
         Assert.True(state.IsReady);
-        storage.Setup(s => s.IsCheckInBucketPrivateAsync(ct)).ThrowsAsync(new IOException("test outage"));
+        storage.Setup(s => s.IsCheckInBucketPrivateAsync(ct)).ThrowsAsync(new UnauthorizedAccessException("test denial"));
         await monitor.AuditAsync(ct);
         Assert.False(state.IsReady);
         storage.Verify(s => s.EnsureCheckInBucketPrivateAsync(It.IsAny<CancellationToken>()), Times.Once);

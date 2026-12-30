@@ -47,7 +47,7 @@ public sealed partial class DiscoveryQueryStore
         var positions = matchedMenu is null ? [] : await (
             from m in db.ShopMenus.AsNoTracking() where ids.Contains(m.CoffeeShopId)
             join i in matchedMenu on m.Id equals i.ShopMenuId
-            select new { m.CoffeeShopId, m.Currency, m.CapturedAtUtc, i.Price, i.DrinkDefinition!.Slug, i.DrinkDefinition.NameRu, i.DrinkDefinition.Category }
+            select new { m.CoffeeShopId, m.Currency, m.UpdatedAtUtc, i.Price, i.DrinkDefinition!.Slug, i.DrinkDefinition.NameRu, i.DrinkDefinition.Category }
         ).ToArrayAsync(ct);
         return new()
         {
@@ -70,7 +70,7 @@ public sealed partial class DiscoveryQueryStore
                     MatchingMenuItems = positions.Where(p => p.CoffeeShopId == s.Id).OrderBy(p => p.Slug).Select(p => new MatchedMenuItem
                     {
                         DrinkSlug = p.Slug, Name = p.NameRu, BrewMethod = p.Category == CoffeeDrinkCategory.Espresso ? "espresso" : "filter",
-                        Price = p.Price, Currency = p.Currency, CheckedAtUtc = p.CapturedAtUtc
+                        Price = p.Price, Currency = p.Currency, CheckedAtUtc = p.UpdatedAtUtc
                     }).ToArray()
                 };
             }).ToArray(), TotalItems = count, TotalPages = (count + request.PageSize - 1) / request.PageSize, CurrentPage = request.Page, PageSize = request.PageSize

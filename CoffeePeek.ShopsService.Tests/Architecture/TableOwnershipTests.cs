@@ -12,7 +12,7 @@ public class TableOwnershipTests
     private static readonly IReadOnlyDictionary<string, string[]> TablesByOwner =
         new Dictionary<string, string[]>
         {
-            ["Loyalty"] = ["LoyaltyBusinesses", "LoyaltyPoints", "LoyaltyPrograms", "LoyaltyRuleVersions", "LoyaltyMemberships", "LoyaltyCampaigns", "LoyaltyOrders", "LoyaltyCoupons", "LoyaltyLedgerEntries", "LoyaltyPaperTransfers", "LoyaltyReviewCases", "LoyaltyCouponRestorations", "LoyaltyOperationReceipts", "LoyaltyOrderSnapshots", "LoyaltyStaffInvitations", "LoyaltyInvitationPoints", "LoyaltyStaffGrants", "LoyaltyGrantPoints", "LoyaltyProgramDrafts", "LoyaltyRulePoints", "LoyaltyCampaignPoints", "LoyaltyPresentations"],
+            ["Loyalty"] = ["LoyaltyBusinesses", "LoyaltyPoints", "LoyaltyPrograms", "LoyaltyRuleVersions", "LoyaltyMemberships", "LoyaltyCampaigns", "LoyaltyOrders", "LoyaltyCoupons", "LoyaltyLedgerEntries", "LoyaltyPaperTransfers", "LoyaltyReviewCases", "LoyaltyCouponRestorations", "LoyaltyOperationReceipts", "LoyaltyOrderSnapshots", "LoyaltyStaffInvitations", "LoyaltyInvitationPoints", "LoyaltyStaffGrants", "LoyaltyGrantPoints", "LoyaltyProgramDrafts", "LoyaltyRulePoints", "LoyaltyCampaignPoints", "LoyaltyPresentations", "LoyaltyVisits"],
             ["Shops"] =
             [
                 "Shops", "Cities", "CoffeeZones", "CoffeeZoneMembershipOverrides",
@@ -23,7 +23,7 @@ public class TableOwnershipTests
                 "CoffeeShopEquipments", "CoffeeShopRoasters"
             ],
             ["Menus"] = ["CoffeeDrinkDefinitions", "ShopMenus", "ShopMenuItems", "ShopMenuPhotos", "MenuOcrJobs"],
-            ["Community"] = ["CheckIns", "CheckInPhotos", "CheckInPhotoVariantManifests", "CheckInHelpfulVotes", "ReviewReports"],
+            ["Community"] = ["CheckIns", "CheckInPhotos", "CheckInPhotoVariantManifests", "CheckInHelpfulVotes", "ReviewReports", "AuthorNameVersions"],
             ["CoffeeCatalog"] =
             [
                 "Roasters", "RoasterPhotos", "RoasterTags", "RoasterTagAssignments",
@@ -38,6 +38,7 @@ public class TableOwnershipTests
                 "EditorialCollectionAudits", "EditorialCollectionOperations"
             ],
             ["Shelf"] = ["ShelfBags", "ShelfProfilePreferences"],
+            ["AccountDeletion"] = ["DeletedAccounts"],
             ["Attribution"] = ["AcquisitionPublishers", "AcquisitionCampaigns", "AcquisitionLinks", "AcquisitionShares", "AttributionObservers", "AttributionClicks", "AttributionTouches", "AttributionInstallations", "AccountAttributions", "AttributionConversionSnapshots", "AttributionOutbox", "AttributionIdempotency", "AttributionAudit"],
             ["AppDistribution"] =
                 ["AndroidReleases", "AppDistributionSettings", "AppDistributionAuditLogs", "AppDownloadRedirectEvents"]

@@ -26,7 +26,7 @@ public sealed class PhotoVariantReadMonitorTests
         Assert.Equal(HealthStatus.Healthy, (await monitor.CheckHealthAsync(new(), ct)).Status);
         options.ReadEnabled = true;
         await monitor.AuditAsync(ct); Assert.True(state.Lease.IsReady);
-        reader.Setup(r => r.AuditPrivacyAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("unavailable"));
+        reader.Setup(r => r.AuditPrivacyAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("Variants bucket is not private."));
         await monitor.AuditAsync(ct); Assert.False(state.Lease.IsReady);
         Assert.Equal(HealthStatus.Unhealthy, (await monitor.CheckHealthAsync(new(), ct)).Status);
         reader.Setup(r => r.AuditPrivacyAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);

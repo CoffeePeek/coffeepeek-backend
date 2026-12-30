@@ -62,7 +62,6 @@ public static class MenuDraftMapper
         }).ToArray();
 
         return new ShopMenuDto(
-            draft.CapturedAtUtc,
             draft.UpdatedAtUtc,
             draft.Currency,
             (MenuParseStatus)draft.ParseStatus,
@@ -78,7 +77,6 @@ public static class MenuDraftMapper
             return null;
 
         return new ShopMenuSnapshot(
-            draft.CapturedAtUtc,
             draft.Currency,
             draft.SuggestedPriceRange is null ? null : (PriceRange)draft.SuggestedPriceRange.Value,
             draft.Items.Select(i => new ShopMenuItemSnapshot(
@@ -86,13 +84,16 @@ public static class MenuDraftMapper
                 (MenuItemAvailability)i.Availability,
                 i.Price,
                 i.Source == 0 ? MenuItemSource.Parsed : (MenuItemSource)i.Source)).ToArray(),
-            draft.Photos.Select(p => new ShopMenuPhotoSnapshot(
-                p.FileName, p.ContentType, p.StorageKey, p.SizeBytes, p.MediaPhotoId)).ToArray(),
+            ToFiles(draft)!,
             draft.Unmatched.Count == 0
                 ? null
                 : JsonSerializer.Serialize(draft.Unmatched.Select(u =>
                     new UnmatchedMenuItemDto(u.RawName, u.Price, u.Confidence))));
     }
+
+    public static ShopMenuPhotoSnapshot[]? ToFiles(MenuDraft? draft) =>
+        draft?.Photos.Select(p => new ShopMenuPhotoSnapshot(
+            p.FileName, p.ContentType, p.StorageKey, p.SizeBytes, p.MediaPhotoId)).ToArray();
 
     public static IReadOnlyList<MenuDraftItem> ToDraftItems(IReadOnlyList<ParsedMenuItemDto> items) =>
         items.Select(i =>

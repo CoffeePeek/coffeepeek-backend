@@ -83,4 +83,39 @@ public sealed class LoyaltyFoundationMigrationLiveTests
             await LivePostgresServer.DropDatabaseAsync(connection);
         }
     }
+
+    [Fact]
+    public async Task GuestVisitsKeepExistingProgramsAndStartedCardsWithTheApprovedDefaults()
+    {
+        Assert.SkipUnless(LivePostgresServer.IsConfigured, LivePostgresServer.SkipReason);
+        var ct = TestContext.Current.CancellationToken;
+        var connection = await LivePostgresServer.CreateDatabaseAsync("loyaltyvisits", ct);
+        try
+        {
+            await using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>().UseNpgsql(connection).Options);
+            await db.GetService<IMigrator>().MigrateAsync("20261224172000_UseSingleMenuUpdatedDate", ct);
+            Guid business = Guid.NewGuid(), program = Guid.NewGuid(), rule = Guid.NewGuid(), card = Guid.NewGuid(), drink = Guid.NewGuid();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "LoyaltyBusinesses" ("Id", "OwnerUserId", "Name", "CreatedAtUtc") VALUES ({business}, {Guid.NewGuid()}, 'Existing', now());
+                INSERT INTO "LoyaltyPrograms" ("BusinessId", "Id", "Name", "CreatedAtUtc", "Status", "Revision") VALUES ({business}, {program}, 'Existing', now(), 0, 0);
+                INSERT INTO "LoyaltyProgramDrafts" ("BusinessId", "ProgramId", "Name", "Threshold", "EligibleDrinkIds", "RewardDrinkIds", "PointIds", "DiscountedAccrual", "RewardValidityDays")
+                    VALUES ({business}, {program}, 'Existing', 6, ARRAY[{drink}], ARRAY[{drink}], ARRAY[{drink}], false, 90);
+                INSERT INTO "LoyaltyRuleVersions" ("BusinessId", "Id", "ProgramId", "Number", "Threshold", "EligibleDrinkIds", "RewardDrinkIds", "DiscountedAccrual", "RewardValidityDays", "CreatedAtUtc")
+                    VALUES ({business}, {rule}, {program}, 1, 6, ARRAY[{drink}], ARRAY[{drink}], false, 90, now());
+                INSERT INTO "LoyaltyMemberships" ("BusinessId", "Id", "ProgramId", "UserId", "RuleVersionId", "Threshold", "CreatedAtUtc", "Progress", "Revision")
+                    VALUES ({business}, {card}, {program}, {Guid.NewGuid()}, {rule}, 6, now(), 4, 0);
+                """, ct);
+            await db.Database.MigrateAsync(ct);
+
+            var terms = await db.Set<LoyaltyRuleVersion>().AsNoTracking().SingleAsync(ct);
+            Assert.Equal((LoyaltyBenefitKind.FreeDrink, null, 3, true, null),
+                (terms.BenefitKind, terms.DiscountPercent, terms.StampIntervalHours, terms.PrintedQrStamps, terms.StampValidityDays));
+            Assert.Equal(terms.StampIntervalHours, (await db.Set<LoyaltyProgramDraft>().AsNoTracking().SingleAsync(ct)).StampIntervalHours);
+            Assert.Equal(4, (await db.Set<LoyaltyMembership>().AsNoTracking().SingleAsync(ct)).Progress);
+        }
+        finally
+        {
+            await LivePostgresServer.DropDatabaseAsync(connection);
+        }
+    }
 }

@@ -15,6 +15,7 @@ public sealed class LoyaltyLedgerEntryConfiguration : IEntityTypeConfiguration<L
         entity.HasOne<LoyaltyMembership>().WithMany().HasForeignKey(x => new { x.BusinessId, x.MembershipId }).HasPrincipalKey(x => new { x.BusinessId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         entity.HasOne<LoyaltyOrder>().WithMany().HasForeignKey(x => new { x.BusinessId, x.OrderId, x.MembershipId }).HasPrincipalKey(x => new { x.BusinessId, x.Id, x.MembershipId }).OnDelete(DeleteBehavior.Restrict);
         entity.HasOne<LoyaltyCoupon>().WithMany().HasForeignKey(x => new { x.BusinessId, x.CouponId, x.MembershipId }).HasPrincipalKey(x => new { x.BusinessId, x.Id, x.MembershipId }).OnDelete(DeleteBehavior.Restrict);
+        entity.HasOne<LoyaltyVisit>().WithMany().HasForeignKey(x => new { x.BusinessId, x.VisitId, x.MembershipId }).HasPrincipalKey(x => new { x.BusinessId, x.Id, x.MembershipId }).OnDelete(DeleteBehavior.Restrict);
         entity.HasOne<LoyaltyLedgerEntry>().WithMany().HasForeignKey(x => new { x.BusinessId, x.OriginEntryId, x.MembershipId }).HasPrincipalKey(x => new { x.BusinessId, x.Id, x.MembershipId }).OnDelete(DeleteBehavior.Restrict);
     }
 }

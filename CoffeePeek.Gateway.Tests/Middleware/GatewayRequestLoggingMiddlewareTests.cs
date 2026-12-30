@@ -36,6 +36,31 @@ public class GatewayRequestLoggingMiddlewareTests
             logger.Levels.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("/api/v1/shops", 1999, false)]
+    [InlineData("/api/v1/shops", 2000, true)]
+    [InlineData("/realtime/session", 60000, false)]
+    [InlineData("/health", 60000, false)]
+    public async Task InvokeAsync_ReportsSlowSuccessfulRequests(string path, int milliseconds, bool expectedLog)
+    {
+        var logger = new RecordingLogger();
+        var clock = new ManualClock();
+        var middleware = new GatewayRequestLoggingMiddleware(_ =>
+        {
+            clock.Now += milliseconds;
+            return Task.CompletedTask;
+        }, logger, clock);
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Path = path;
+
+        await middleware.InvokeAsync(context);
+
+        Assert.Equal(expectedLog ? [LogLevel.Warning] : [], logger.Levels);
+        if (expectedLog)
+            Assert.Contains($"slow GET route=n/a cluster=n/a → 200 ({milliseconds}ms)", logger.Messages[0]);
+    }
+
     [Fact]
     public async Task InvokeAsync_RecordsForwardingCauseWithoutLoggingTheRequestUrl()
     {
@@ -77,6 +102,13 @@ public class GatewayRequestLoggingMiddlewareTests
         await middleware.InvokeAsync(context);
 
         Assert.Equal(expectedLog ? 1 : 0, logger.Levels.Count);
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        public long Now { get; set; }
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => Now;
     }
 
     private sealed class ForwarderFailure(ForwarderError error = ForwarderError.Request, Exception? exception = null) : IForwarderErrorFeature

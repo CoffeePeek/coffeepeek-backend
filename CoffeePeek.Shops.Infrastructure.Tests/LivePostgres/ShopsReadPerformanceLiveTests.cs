@@ -144,7 +144,8 @@ public sealed class ShopsReadPerformanceLiveTests(ShopsLiveDatabase fixture) : I
         }
         Assert.Equal(results.Single(r => r.Scenario == "admin-1").MaxSql, results.Single(r => r.Scenario == "admin-50").MaxSql);
         Assert.Equal(results.Single(r => r.Scenario == "discovery-shops-1").MaxSql, results.Single(r => r.Scenario == "discovery-shops-50").MaxSql);
-        Assert.Equal(results.Single(r => r.Scenario == "discovery-shops-text-hit").MaxSql + 1,
+        // An empty exact search reads the names once for the other alphabet, then runs the fuzzy query.
+        Assert.Equal(results.Single(r => r.Scenario == "discovery-shops-text-hit").MaxSql + 2,
             results.Single(r => r.Scenario == "discovery-shops-text-typo").MaxSql);
         var report = JsonSerializer.Serialize(new { Experimental = true, Shops = ShopCount, Products = ProductCount,
             Offers = ProductCount * 2, Zones = 2, ApprovedVisits = 1000,

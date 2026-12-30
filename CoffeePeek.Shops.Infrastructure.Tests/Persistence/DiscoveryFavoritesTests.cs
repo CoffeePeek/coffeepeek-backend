@@ -16,6 +16,24 @@ namespace CoffeePeek.Shops.Infrastructure.Tests.Persistence;
 public sealed class DiscoveryFavoritesTests
 {
     [Fact]
+    public async Task DeleteForOwnerRemovesEveryKindOnceAndKeepsOtherPeople()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var owner = Guid.NewGuid(); var other = Guid.NewGuid(); var entity = Guid.NewGuid();
+        db.DiscoveryFavorites.AddRange(new(owner, "coffee_shop", entity), new(owner, "roaster", entity),
+            new(owner, "drink", entity), new(other, "drink", entity));
+        await db.SaveChangesAsync(ct);
+        var store = new DiscoveryFavoritesStore(db);
+
+        await store.DeleteForOwnerAsync(owner, ct);
+        await store.DeleteForOwnerAsync(owner, ct);
+
+        Assert.Equal(other, Assert.Single(await db.DiscoveryFavorites.ToArrayAsync(ct)).UserId);
+    }
+
+    [Fact]
     public async Task HeartAddsToCanonicalDefaultAndUnheartRemovesEveryOwnedMembership()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -31,7 +49,7 @@ public sealed class DiscoveryFavoritesTests
         var foreign = SavedCollection.CreateList(other, Guid.NewGuid(), "Foreign", null, "private",
             favorites: [new(other, "roaster", place.Id)]);
         db.SavedCollections.AddRange(first, second, foreign); await db.SaveChangesAsync(ct);
-        var store = new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>());
+        var store = new DiscoveryFavoritesStore(db);
         Assert.Single(await store.ListAsync(owner, ct));
         await store.SetAsync(owner, "roaster", "collected", true, ct);
         Assert.Single(await db.SavedCollections.Where(c => c.OwnerId == owner && c.IsDefault).ToArrayAsync(ct));
@@ -54,7 +72,7 @@ public sealed class DiscoveryFavoritesTests
         var owner = Guid.NewGuid();
         var row = SavedCollection.CreateList(owner, Guid.NewGuid(), "Избранное", null, "public");
         row.MarkDefault(); db.SavedCollections.Add(row); await db.SaveChangesAsync(ct);
-        var store = new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>());
+        var store = new DiscoveryFavoritesStore(db);
         await store.SetAsync(owner, "roaster", "private-heart", true, ct);
         Assert.Single(await store.ListAsync(owner, ct));
         Assert.Empty((await db.SavedCollections.Include(c => c.Items).SingleAsync(c => c.Id == row.Id, ct)).Items);
@@ -70,7 +88,7 @@ public sealed class DiscoveryFavoritesTests
         await db.Database.EnsureCreatedAsync(ct);
         var roaster = new Roaster("Favorite roaster"); roaster.SetPublicSlug("favorite-roaster");
         db.Roasters.Add(roaster); await db.SaveChangesAsync(ct);
-        var store = new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>());
+        var store = new DiscoveryFavoritesStore(db);
         var first = Guid.NewGuid(); var second = Guid.NewGuid();
         await store.SetAsync(first, "roaster", "favorite-roaster", true, ct);
         await store.SetAsync(first, "roaster", "favorite-roaster", true, ct);
@@ -95,7 +113,7 @@ public sealed class DiscoveryFavoritesTests
             CoffeeDrinkCategory.Espresso, "", 0);
         db.CoffeeDrinkDefinitions.Add(drink);
         await db.SaveChangesAsync(ct);
-        var store = new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>());
+        var store = new DiscoveryFavoritesStore(db);
         var first = Guid.NewGuid(); var second = Guid.NewGuid();
         await store.SetAsync(first, "drink", drink.Slug, true, ct);
         await store.SetAsync(first, "drink", drink.Slug, true, ct);
@@ -126,7 +144,7 @@ public sealed class DiscoveryFavoritesTests
         db.CoffeeDrinkDefinitions.Add(CoffeeDrinkDefinition.CreateWithId(Guid.NewGuid(), "inactive-drink", "Скрытый", "Hidden",
             CoffeeDrinkCategory.Filter, "", 0, false));
         await db.SaveChangesAsync(ct);
-        var store = new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>());
+        var store = new DiscoveryFavoritesStore(db);
         var exception = await Assert.ThrowsAsync<DiscoveryException>(() => store.SetAsync(Guid.NewGuid(), "drink", slug, true, ct));
         Assert.Equal(status, exception.StatusCode);
         Assert.Empty(await db.DiscoveryFavorites.ToArrayAsync(ct));
@@ -151,7 +169,7 @@ public sealed class DiscoveryFavoritesTests
         db.DiscoveryFavorites.AddRange(new DiscoveryFavorite(user, "coffee_shop", shop.Id),
             new DiscoveryFavorite(user, "roaster", roaster.Id), new DiscoveryFavorite(user, "drink", drink.Id));
         await db.SaveChangesAsync(ct);
-        var store = new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>(),
+        var store = new DiscoveryFavoritesStore(db,
             Options.Create(new MediaPublicUrlOptions { PublicEndpoint = "https://media.example" }));
         var favorites = await store.ListAsync(user, ct);
         var shopCard = Assert.Single(favorites, f => f.Kind == "coffee_shop");
@@ -183,8 +201,8 @@ public sealed class DiscoveryFavoritesTests
         var roaster = new Roaster("Concurrent"); roaster.SetPublicSlug("concurrent");
         first.Roasters.Add(roaster); await first.SaveChangesAsync(ct);
         var user = Guid.NewGuid();
-        var firstStore = new DiscoveryFavoritesStore(first, Mock.Of<IPublicAddressService>());
-        var secondStore = new DiscoveryFavoritesStore(second, Mock.Of<IPublicAddressService>());
+        var firstStore = new DiscoveryFavoritesStore(first);
+        var secondStore = new DiscoveryFavoritesStore(second);
         await firstStore.SetAsync(user, "roaster", "concurrent", true, ct);
         first.ChangeTracker.Clear();
         // Both requests read the same favorite before either deletes it.
@@ -202,7 +220,7 @@ public sealed class DiscoveryFavoritesTests
         var ct = TestContext.Current.CancellationToken;
         await using var db = new ShopsDbContext(new DbContextOptionsBuilder<ShopsDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-        var store = new DiscoveryFavoritesStore(db, Mock.Of<IPublicAddressService>());
+        var store = new DiscoveryFavoritesStore(db);
         var missing = await Assert.ThrowsAsync<DiscoveryException>(() => store.SetAsync(Guid.NewGuid(), "roaster", "unknown", true, ct));
         Assert.Equal(404, missing.StatusCode);
         var invalid = await Assert.ThrowsAsync<DiscoveryException>(() => store.SetAsync(Guid.NewGuid(), "coffee", "unknown", true, ct));

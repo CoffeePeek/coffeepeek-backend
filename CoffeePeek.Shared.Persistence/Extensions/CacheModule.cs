@@ -14,6 +14,7 @@ public static class CacheModule
         services.AddSingleton<RedisService>();
         services.AddSingleton<ICacheService>(sp => sp.GetRequiredService<RedisService>());
         services.AddSingleton<IStrictCacheInvalidator>(sp => sp.GetRequiredService<RedisService>());
+        services.AddSingleton<IAdminCacheService>(sp => sp.GetRequiredService<RedisService>());
         services.AddSingleton<ICacheInvalidationStrategy, CacheInvalidationStrategy>();
         
         return services;

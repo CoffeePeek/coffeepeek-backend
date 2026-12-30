@@ -854,6 +854,19 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CheckInAggregate.AuthorNameVersion", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("AuthorNameVersions", (string)null);
+                });
+
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.CheckInAggregate.CheckIn", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1003,6 +1016,9 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.HasIndex("FirstPublishedAtUtc", "Id")
                         .IsDescending()
                         .HasFilter("\"DeletedAtUtc\" IS NULL AND \"Visibility\" = 1 AND \"ModerationState\" = 2 AND \"ApprovedRevision\" = \"ContentRevision\" AND \"FirstPublishedAtUtc\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "CreatedAtUtc")
+                        .HasFilter("\"DeletedAtUtc\" IS NULL");
 
                     b.HasIndex("UserId", "ShelfBagId")
                         .HasFilter("\"ShelfBagId\" IS NOT NULL");
@@ -3423,6 +3439,9 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<int>("StampDelta")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("VisitId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("BusinessId", "Id");
 
                     b.HasIndex("BusinessId", "MembershipId");
@@ -3432,6 +3451,8 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.HasIndex("BusinessId", "OrderId", "MembershipId");
 
                     b.HasIndex("BusinessId", "OriginEntryId", "MembershipId");
+
+                    b.HasIndex("BusinessId", "VisitId", "MembershipId");
 
                     b.ToTable("LoyaltyLedgerEntries", null, t =>
                         {
@@ -3481,7 +3502,7 @@ namespace CoffeePeek.Shops.Persistance.Migrations
 
                     b.ToTable("LoyaltyMemberships", null, t =>
                         {
-                            t.HasCheckConstraint("CK_LoyaltyMemberships_Values", "\"Threshold\" > 0 AND \"Progress\" >= 0 AND \"Progress\" < \"Threshold\"");
+                            t.HasCheckConstraint("CK_LoyaltyMemberships_Values", "\"Threshold\" > 0 AND \"Progress\" >= 0 AND \"Progress\" <= \"Threshold\"");
                         });
                 });
 
@@ -3751,6 +3772,12 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<Guid>("ProgramId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("BenefitKind")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DiscountPercent")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("DiscountedAccrual")
                         .HasColumnType("boolean");
 
@@ -3767,11 +3794,24 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .IsRequired()
                         .HasColumnType("uuid[]");
 
+                    b.Property<bool>("PrintedQrStamps")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.PrimitiveCollection<Guid[]>("RewardDrinkIds")
                         .IsRequired()
                         .HasColumnType("uuid[]");
 
                     b.Property<int>("RewardValidityDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StampIntervalHours")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(3);
+
+                    b.Property<int?>("StampValidityDays")
                         .HasColumnType("integer");
 
                     b.Property<int>("Threshold")
@@ -3781,6 +3821,8 @@ namespace CoffeePeek.Shops.Persistance.Migrations
 
                     b.ToTable("LoyaltyProgramDrafts", null, t =>
                         {
+                            t.HasCheckConstraint("CK_LoyaltyProgramDrafts_GuestTerms", "(\"BenefitKind\" = 0 AND \"DiscountPercent\" IS NULL OR \"BenefitKind\" IN (1, 2) AND \"DiscountPercent\" IS NOT NULL AND \"DiscountPercent\" BETWEEN 1 AND 99) AND (\"BenefitKind\" <> 2 OR \"Threshold\" = 1) AND \"StampIntervalHours\" BETWEEN 1 AND 168 AND (\"StampValidityDays\" IS NULL OR \"StampValidityDays\" > 0)");
+
                             t.HasCheckConstraint("CK_LoyaltyProgramDrafts_Terms", "\"Threshold\" > 0 AND \"RewardValidityDays\" > 0 AND cardinality(\"EligibleDrinkIds\") > 0 AND cardinality(\"RewardDrinkIds\") > 0 AND cardinality(\"PointIds\") > 0");
                         });
                 });
@@ -3844,8 +3886,14 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("BenefitKind")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DiscountPercent")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("DiscountedAccrual")
                         .HasColumnType("boolean");
@@ -3857,6 +3905,11 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("PrintedQrStamps")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<Guid>("ProgramId")
                         .HasColumnType("uuid");
 
@@ -3865,6 +3918,14 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .HasColumnType("uuid[]");
 
                     b.Property<int>("RewardValidityDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StampIntervalHours")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(3);
+
+                    b.Property<int?>("StampValidityDays")
                         .HasColumnType("integer");
 
                     b.Property<int>("Threshold")
@@ -3877,6 +3938,8 @@ namespace CoffeePeek.Shops.Persistance.Migrations
 
                     b.ToTable("LoyaltyRuleVersions", null, t =>
                         {
+                            t.HasCheckConstraint("CK_LoyaltyRuleVersions_GuestTerms", "(\"BenefitKind\" = 0 AND \"DiscountPercent\" IS NULL OR \"BenefitKind\" IN (1, 2) AND \"DiscountPercent\" IS NOT NULL AND \"DiscountPercent\" BETWEEN 1 AND 99) AND (\"BenefitKind\" <> 2 OR \"Threshold\" = 1) AND \"StampIntervalHours\" BETWEEN 1 AND 168 AND (\"StampValidityDays\" IS NULL OR \"StampValidityDays\" > 0)");
+
                             t.HasCheckConstraint("CK_LoyaltyRuleVersions_Values", "\"Number\" > 0 AND \"Threshold\" > 0 AND \"RewardValidityDays\" > 0 AND cardinality(\"EligibleDrinkIds\") > 0 AND cardinality(\"RewardDrinkIds\") > 0");
                         });
                 });
@@ -3994,6 +4057,55 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.ToTable("LoyaltyStaffInvitations", null, t =>
                         {
                             t.HasCheckConstraint("CK_LoyaltyStaffInvitations_Validity", "\"ExpiresAtUtc\" > \"CreatedAtUtc\" AND \"ExpiresAtUtc\" <= \"CreatedAtUtc\" + interval '7 days' AND ((\"AcceptedAtUtc\" IS NULL AND \"AcceptRequestId\" IS NULL) OR (\"AcceptedAtUtc\" IS NOT NULL AND \"AcceptRequestId\" IS NOT NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyVisit", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DrinkId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PointId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Qr")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RepeatAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Result")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RuleVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShownByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("BusinessId", "Id");
+
+                    b.HasIndex("BusinessId", "RuleVersionId");
+
+                    b.HasIndex("BusinessId", "MembershipId", "PointId", "CreatedAtUtc");
+
+                    b.HasIndex("BusinessId", "PointId", "CreatedAtUtc", "Id");
+
+                    b.ToTable("LoyaltyVisits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoyaltyVisits_Values", "(\"Qr\" = 0 AND \"ShownByUserId\" IS NULL OR \"Qr\" = 1 AND \"ShownByUserId\" IS NOT NULL) AND \"Result\" IN (0, 1)");
                         });
                 });
 
@@ -4133,9 +4245,6 @@ namespace CoffeePeek.Shops.Persistance.Migrations
 
                     b.Property<Guid?>("ActiveOcrJobId")
                         .HasColumnType("uuid");
-
-                    b.Property<DateTime?>("CapturedAtUtc")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("CoffeeShopId")
                         .HasColumnType("uuid");
@@ -4737,6 +4846,19 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         {
                             t.HasCheckConstraint("CK_ShopTags_PublicSlug", "(\"PublicSlug\" IS NULL AND \"SlugRevision\" = 0) OR (\"PublicSlug\" IS NOT NULL AND \"PublicSlug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(\"PublicSlug\") BETWEEN 1 AND 100 AND \"SlugRevision\" > 0)");
                         });
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Entities.DeletedAccount", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("DeletedAccounts", (string)null);
                 });
 
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Entities.RoasterPhoto", b =>
@@ -5696,6 +5818,12 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .HasForeignKey("BusinessId", "OriginEntryId", "MembershipId")
                         .HasPrincipalKey("BusinessId", "Id", "MembershipId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyVisit", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "VisitId", "MembershipId")
+                        .HasPrincipalKey("BusinessId", "Id", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyMembership", b =>
@@ -5853,6 +5981,27 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyBusiness", null)
                         .WithMany()
                         .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyVisit", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyMembership", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "MembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyPoint", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "PointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.LoyaltyAggregate.LoyaltyRuleVersion", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "RuleVersionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

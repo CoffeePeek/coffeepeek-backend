@@ -57,6 +57,7 @@ public sealed class CoffeeImportService(ICoffeeImportStorage storage, IOptions<C
                 var byProduct = sources.ToDictionary(s => s.ExternalProductId, StringComparer.Ordinal);
                 var byVariant = sources.SelectMany(s => s.Variants.Select(v => (v.ExternalVariantId, Source: s)))
                     .ToDictionary(v => v.ExternalVariantId, v => v.Source, StringComparer.Ordinal);
+                var previouslyAvailable = sources.Count(s => s.Variants.Any(v => v.Availability == CoffeeAvailability.InStock));
                 var observed = new HashSet<Guid>();
                 var added = 0;
                 foreach (var item in request.Snapshot.Products)
@@ -141,16 +142,27 @@ public sealed class CoffeeImportService(ICoffeeImportStorage storage, IOptions<C
                     source.SetReviewWarnings(warnings);
                 }
 
-                // ponytail: HTML without an independent counter never retires missing offers automatically;
-                // add per-source reconciliation approval if automatic retirement becomes necessary.
-                var reconcile = request.Snapshot.Coverage.Length > 0 && request.Snapshot.Coverage.All(c =>
-                    c.ExpectedProducts.HasValue && c.ExpectedProducts == c.DiscoveredProducts) &&
-                    (last is null || request.Snapshot.Products.Length * 2 >= last.Products);
-                if (reconcile)
+                // Never infer absence from a partially parsed or sharply smaller catalogue.
+                var safeCoverage = !request.Snapshot.Excluded.Any(e => e.Reason == "parse_error") &&
+                    request.Snapshot.Coverage.Length > 0 &&
+                    request.Snapshot.Products.Length * 2 >= Math.Max(last?.Products ?? 0, previouslyAvailable);
+                var countedCoverage = safeCoverage && request.Snapshot.Coverage.All(c =>
+                    c.ExpectedProducts.HasValue && c.ExpectedProducts == c.DiscoveredProducts);
+                // HTML sources without a product total must independently verify every
+                // advertised page. Require two eligible runs and seven days of absence
+                // before changing an old offer to Unknown, never OutOfStock.
+                var verifiedPagination = safeCoverage && request.Snapshot.Coverage.All(c =>
+                    c.PaginationVerified && c.DiscoveredProducts > 0);
+                if (countedCoverage || (verifiedPagination && last is { MissingAvailabilityApplied: true }))
                     foreach (var missing in sources.Where(s => !observed.Contains(s.Id)))
                     {
-                        missing.MarkAvailability(CoffeeAvailability.Unknown);
+                        if (countedCoverage || (missing.LastSeenAtUtc <= collectedAt.AddDays(-7) &&
+                            missing.LastSeenAtUtc < last!.CollectedAtUtc))
+                            missing.MarkAvailability(CoffeeAvailability.Unknown);
                     }
+                // A successful coverage check counts as reconciliation even when
+                // the age/history guard prevents changing any availability yet.
+                var reconcile = countedCoverage || verifiedPagination;
                 // Explicit unavailable rows are safe even when an HTML catalogue has no total counter.
                 foreach (var excluded in request.Snapshot.Excluded.Where(e => e.Reason == "not_purchasable"))
                 {
@@ -196,6 +208,8 @@ public sealed class CoffeeImportService(ICoffeeImportStorage storage, IOptions<C
             throw new CoffeeCatalogException("Invalid coverage or excluded product identity.");
         if (snapshot.Products.Length == 0 && !snapshot.Excluded.Any(e => e.Reason == "not_purchasable"))
             throw new CoffeeCatalogException("Empty snapshot must explicitly identify unavailable products.");
+        var unavailable = snapshot.Excluded.Where(e => e.Reason == "not_purchasable").Select(e => e.SourceProductId)
+            .ToHashSet(StringComparer.Ordinal);
         var products = new HashSet<string>(StringComparer.Ordinal);
         var variants = new HashSet<string>(StringComparer.Ordinal);
         foreach (var p in snapshot.Products)
@@ -207,6 +221,8 @@ public sealed class CoffeeImportService(ICoffeeImportStorage storage, IOptions<C
                 p.Variants.Length is < 1 or > 200 || p.ImageUrls.Length > 64 || p.StoredPhotos.Length > 64 ||
                 p.AvailabilityScope is not ("online" or "in_store"))
                 throw new CoffeeCatalogException("Invalid product identity, brand, scope or collections.");
+            if (unavailable.Contains(p.SourceProductId))
+                throw new CoffeeCatalogException("A product cannot be both offered and not purchasable in one snapshot.");
             ValidateSourceUrl(p.SourceUrl, request.SourceKey);
             if (p.ImageUrls.Any(u => u is null || u.Length > 2048 || !Uri.TryCreate(u, UriKind.Absolute, out var image) ||
                 image.Scheme != "https" || !image.IsDefaultPort || !string.IsNullOrEmpty(image.UserInfo)))

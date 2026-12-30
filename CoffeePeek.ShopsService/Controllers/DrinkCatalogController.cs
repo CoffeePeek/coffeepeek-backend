@@ -1,9 +1,7 @@
-using System.ComponentModel.DataAnnotations;
 using CoffeePeek.Contract.Dtos.Menu;
 using CoffeePeek.Shared.Auth.Constants;
 using CoffeePeek.Shared.Kernel.Response;
 using CoffeePeek.Shops.Application.Features.Catalogs.Drinks;
-using CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wolverine;
@@ -20,6 +18,7 @@ public class DrinkCatalogController(IMessageBus bus) : ControllerBase
     /// <summary>Active drinks for reviews and check-ins, including Other.</summary>
     [AllowAnonymous]
     [HttpGet("api/catalogs/drinks")]
+    [ResponseCache(Duration = 120, Location = ResponseCacheLocation.Any)]
     [ProducesResponseType<Response<ConsumedDrinkOptionDto[]>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDrinks(CancellationToken ct) =>
         Ok(await bus.InvokeAsync<Response<ConsumedDrinkOptionDto[]>>(new GetConsumedDrinksQuery(), ct));
@@ -46,28 +45,4 @@ public class DrinkCatalogController(IMessageBus bus) : ControllerBase
     public async Task<IActionResult> Update(string slug, UpdateCatalogDrinkRequest request, CancellationToken ct) =>
         Ok(await bus.InvokeAsync<Response<AdminDrinkDto>>(new UpdateCatalogDrinkCommand(slug,
             request.NameRu, request.NameEn, request.Category, request.Aliases, request.SortOrder, request.IsActive), ct));
-}
-
-/// <summary>Editable catalog fields; set IsActive to false to retire a choice.</summary>
-public record UpdateCatalogDrinkRequest
-{
-    /// <summary>Russian display name.</summary>
-    [Required, MaxLength(100)] public string NameRu { get; init; } = null!;
-    /// <summary>English display name.</summary>
-    [Required, MaxLength(100)] public string NameEn { get; init; } = null!;
-    /// <summary>Espresso (1) or filter (2).</summary>
-    public CoffeeDrinkCategory Category { get; init; }
-    /// <summary>Comma-separated matching aliases for menu recognition.</summary>
-    [Required(AllowEmptyStrings = true), MaxLength(500)] public string Aliases { get; init; } = string.Empty;
-    /// <summary>Nonnegative display order.</summary>
-    [Range(0, int.MaxValue)] public int SortOrder { get; init; }
-    /// <summary>Whether users can select this drink for new entries.</summary>
-    public bool IsActive { get; init; } = true;
-}
-
-/// <summary>New catalog entry with a stable unique slug.</summary>
-public record CreateCatalogDrinkRequest : UpdateCatalogDrinkRequest
-{
-    /// <summary>Immutable identifier; other is reserved.</summary>
-    [Required, MaxLength(50)] public string Slug { get; init; } = null!;
 }

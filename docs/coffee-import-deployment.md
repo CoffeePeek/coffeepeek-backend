@@ -92,6 +92,7 @@ sudo systemctl start coffeepeek-coffee-import.service
 
 systemctl list-timers coffeepeek-coffee-import.timer
 journalctl -u coffeepeek-coffee-import.service -n 100 --no-pager
+sudo cat /var/lib/coffeepeek-coffee-import/last-run.json
 
 # Pause imports before updating mapping, token, dependencies, or units.
 sudo systemctl disable --now coffeepeek-coffee-import.timer
@@ -103,6 +104,12 @@ deploy/recreate Shops and Media, repeat the single-source smoke, and explicitly 
 timer. A changed token must reach both containers and the job. Do not rotate only the job's token.
 The smoke marker is bound to the mapping, job environment and requirements; changing any of
 them requires a fresh smoke run before enabling the timer.
+
+The report is written after each source, so an interrupted or overdue run retains progress
+(`finishedAtUtc` remains null). Monitor exit status and the report daily: `partial` or
+`photoErrors` mean that valid observations were applied but some product data or galleries
+need attention; the job returns nonzero. The existing admin import history endpoint also
+records partial-collection and photo failure reports alongside applied snapshots.
 
 For ordinary application updates with unchanged import configuration and dependencies, the
 existing runtime survives CI sync. The collector cache, export files, replay history and

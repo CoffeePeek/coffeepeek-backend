@@ -1,6 +1,7 @@
 using CoffeePeek.Contract.Dtos.Shelf;
 using CoffeePeek.Shops.Application.Features.Shelf;
 using CoffeePeek.Shops.Domain.Aggregates.ShelfAggregate;
+using CoffeePeek.Shops.Persistance.AccountDeletion;
 using CoffeePeek.Shops.Persistance.Configuration;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +15,7 @@ public sealed class ShelfProfileStore(ShopsDbContext db, IShelfCatalogLookup cat
     public async Task<ShelfProfileVisibilityDto> SetVisibilityAsync(Guid owner, bool isVisible, CancellationToken ct)
     {
         await LockOwnerAsync(owner, ct);
+        await DeletedAccountGuard.EnsureNotDeletedAsync(db, owner, ct);
         var preference = await db.ShelfProfilePreferences.FindAsync([owner], ct);
         if (preference == null) db.ShelfProfilePreferences.Add(preference = new(owner));
         preference.SetVisibility(isVisible);
@@ -49,6 +51,7 @@ public sealed class ShelfProfileStore(ShopsDbContext db, IShelfCatalogLookup cat
     public async Task DeleteForOwnerAsync(Guid owner, CancellationToken ct)
     {
         await LockOwnerAsync(owner, ct);
+        await DeletedAccountGuard.MarkAsync(db, owner, ct);
         var preference = await db.ShelfProfilePreferences.FindAsync([owner], ct);
         if (preference == null) return;
         db.ShelfProfilePreferences.Remove(preference);

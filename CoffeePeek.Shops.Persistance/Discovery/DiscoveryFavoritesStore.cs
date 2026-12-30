@@ -3,7 +3,6 @@ using CoffeePeek.Shared.Domain.PublicAddresses;
 using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Options;
 using CoffeePeek.Shops.Application.Features.Discovery;
-using CoffeePeek.Shops.Application.PublicAddresses;
 using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate;
 using CoffeePeek.Shops.Persistance.Configuration;
@@ -13,7 +12,7 @@ using Npgsql;
 
 namespace CoffeePeek.Shops.Persistance.Discovery;
 
-public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressService addresses,
+public sealed class DiscoveryFavoritesStore(ShopsDbContext db,
     IOptions<MediaPublicUrlOptions>? media = null) : IDiscoveryFavoritesStore
 {
     public async Task<DiscoveryFavoriteItem[]> ListAsync(Guid userId, CancellationToken ct)
@@ -42,25 +41,22 @@ public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressSer
                 throw new DiscoveryException("Invalid drink slug.");
         }
         else if (!PublicSlug.IsValid(slug)) throw new DiscoveryException("Invalid public slug.");
-        var addressKind = kind == "coffee_shop" ? PublicAddressKind.CoffeeShop : PublicAddressKind.Roaster;
-        Guid id;
-        if (kind == "drink") id = await db.CoffeeDrinkDefinitions.Where(d => d.Slug == slug && d.IsActive)
-            .Select(d => d.Id).SingleOrDefaultAsync(ct);
-        else if (db.PublicAddressesEnabled) id = (await addresses.ResolveAsync(addressKind, slug, ct))?.EntityId ?? Guid.Empty;
-        else id = kind == "coffee_shop"
-            ? await db.Shops.Where(s => s.PublicSlug == slug).Select(s => s.Id).SingleOrDefaultAsync(ct)
-            : await db.Roasters.Where(r => r.PublicSlug == slug).Select(r => r.Id).SingleOrDefaultAsync(ct);
-        var exists = kind switch
+        var id = kind == "drink"
+            ? await db.CoffeeDrinkDefinitions.Where(d => d.Slug == slug).Select(d => d.Id).SingleOrDefaultAsync(ct)
+            : await PlaceSlugs.FindAsync(db, kind, slug, ct);
+        // Only adding needs a visible place: a mark on a hidden one must stay removable, or it returns with the place.
+        var allowed = id != Guid.Empty && (!favorite || kind switch
         {
-            "coffee_shop" => await db.Shops.AnyAsync(s => s.Id == id && s.Status == CoffeeShopStatus.Active && !s.IsHidden && s.PublicSlug != null, ct),
-            "roaster" => await db.Roasters.AnyAsync(r => r.Id == id && r.PublicSlug != null, ct),
-            _ => id != Guid.Empty
-        };
-        if (!exists) throw new DiscoveryException("Public entity not found.", 404, "NOT_FOUND");
+            "coffee_shop" => await db.Shops.AnyAsync(s => s.Id == id && s.Status == CoffeeShopStatus.Active && !s.IsHidden, ct),
+            "drink" => await db.CoffeeDrinkDefinitions.AnyAsync(d => d.Id == id && d.IsActive, ct),
+            _ => true
+        });
+        if (!allowed) throw new DiscoveryException("Public entity not found.", 404, "NOT_FOUND");
         // Wolverine already owns the request transaction. Raw store callers own one here so
         // the default-list advisory lock and favorite/collection writes share the same commit.
         await using var ownedTransaction = db.Database.IsNpgsql() && db.Database.CurrentTransaction == null
             ? await db.Database.BeginTransactionAsync(ct) : null;
+        await SavedCollectionDefault.LockAsync(db, userId, ct);
         if (kind != "drink")
         {
             if (favorite)
@@ -73,7 +69,6 @@ public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressSer
             }
             else
             {
-                await SavedCollectionDefault.LockAsync(db, userId, ct);
                 var collections = await db.SavedCollections.Include(c => c.Items)
                     .Where(c => c.OwnerId == userId && c.RevokedAtUtc == null &&
                         c.Items.Any(i => i.Kind == kind && i.EntityId == id)).ToArrayAsync(ct);
@@ -102,4 +97,11 @@ public sealed class DiscoveryFavoritesStore(ShopsDbContext db, IPublicAddressSer
         if (ownedTransaction != null) await ownedTransaction.CommitAsync(ct);
     }
 
+    public async Task DeleteForOwnerAsync(Guid owner, CancellationToken ct)
+    {
+        await SavedCollectionDefault.LockForAccountDeletionAsync(db, owner, ct);
+        var favorites = await db.DiscoveryFavorites.Where(f => f.UserId == owner).ToArrayAsync(ct);
+        db.DiscoveryFavorites.RemoveRange(favorites);
+        await db.SaveChangesAsync(ct);
+    }
 }

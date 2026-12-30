@@ -26,6 +26,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
     internal IPublicAddressOwnerWriter AddressOwners { get; } = addressOwners ?? new PublicAddressOwnerWriter();
     public DbSet<ShopCoffeeShelfChangeReceipt> ShopCoffeeShelfChangeReceipts => Set<ShopCoffeeShelfChangeReceipt>();
     public DbSet<ShopCoffeeShelfItem> ShopCoffeeShelfItems => Set<ShopCoffeeShelfItem>();
+    public DbSet<DeletedAccount> DeletedAccounts => Set<DeletedAccount>();
     public DbSet<BusinessOwnershipClaim> BusinessOwnershipClaims => Set<BusinessOwnershipClaim>();
     public DbSet<BusinessOwnershipChange> BusinessOwnershipChanges => Set<BusinessOwnershipChange>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct> CoffeeProducts => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct>();
@@ -258,6 +259,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyCampaignConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyOrderConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyCouponConfiguration());
+        modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyVisitConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyLedgerEntryConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyPaperTransferConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeePeek.Shops.Persistance.Configuration.Loyalty.LoyaltyReviewCaseConfiguration());
@@ -309,6 +311,8 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
         modelBuilder.ApplyConfiguration(new ReviewReportConfiguration());
         modelBuilder.ApplyConfiguration(new ShelfBagConfiguration());
         modelBuilder.ApplyConfiguration(new ShelfProfilePreferenceConfiguration());
+        modelBuilder.ApplyConfiguration(new DeletedAccountConfiguration());
+        modelBuilder.ApplyConfiguration(new AuthorNameVersionConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeShopTagConfiguration());
         modelBuilder.ApplyConfiguration(new CoffeeDrinkDefinitionConfiguration());
         modelBuilder.ApplyConfiguration(new ShopMenuConfiguration());
@@ -341,6 +345,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
             entity.HasIndex(c => c.UserId);
             entity.HasIndex(c => c.ShopId);
             entity.HasIndex(c => new { c.UserId, c.ShopId });
+            entity.HasIndex(c => new { c.UserId, c.CreatedAtUtc }).HasFilter("\"DeletedAtUtc\" IS NULL");
 
             entity.Property(c => c.Kind).HasDefaultValue(Domain.Aggregates.CheckInAggregate.CheckInKind.Shop);
             entity.HasIndex(c => new { c.UserId, c.Kind, c.PreparedOn, c.VisitedAt, c.Id });

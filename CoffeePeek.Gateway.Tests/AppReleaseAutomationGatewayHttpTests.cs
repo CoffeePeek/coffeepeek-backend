@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using CoffeePeek.Gateway.Authentication;
 using CoffeePeek.Gateway.Extensions;
 using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Auth.Constants;
@@ -116,6 +117,43 @@ public sealed class AppReleaseAutomationGatewayHttpTests
         Assert.Equal(2, fixture.Revocations.Lookups);
     }
 
+    [Fact]
+    public async Task ServicesReceiveOneValidCorrelationId()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = await Fixture.StartAsync(ct);
+        foreach (var (sent, kept) in new[] { ("mobile-7f3a", true), ("person@example.test", false) })
+        {
+            using var request = Request(HttpMethod.Post, ReleasePath + "/publish", AutomationToken);
+            request.Headers.Add("X-Correlation-Id", sent);
+            using var response = await fixture.Client.SendAsync(request, ct);
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var received = body.RootElement.GetProperty("correlationId").GetString();
+            Assert.Equal(received, Assert.Single(response.Headers.GetValues("X-Correlation-Id")));
+            if (kept) Assert.Equal(sent, received);
+            else Assert.DoesNotContain("person", received);
+        }
+    }
+
+    [Theory]
+    [InlineData("wrong-release-token", true)]
+    [InlineData("header.payload.signature", false)]
+    public async Task OnlyAWrongReleaseTokenIsReportedAsAFailure(string token, bool reported)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddOptions<AppReleaseAutomationOptions>().Configure(options => options.Token = AutomationToken);
+        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AppReleaseAutomationAuthenticationHandler>("Release", null);
+        await using var provider = services.BuildServiceProvider();
+        var context = new DefaultHttpContext { RequestServices = provider };
+        context.Request.Headers.Authorization = "Bearer " + token;
+
+        var result = await context.AuthenticateAsync("Release");
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(reported, result.Failure is not null);
+    }
+
     private static HttpRequestMessage Request(HttpMethod method, string path, string? token)
     {
         var request = new HttpRequestMessage(method, path);
@@ -158,7 +196,8 @@ public sealed class AppReleaseAutomationGatewayHttpTests
                     roles = context.Request.Headers[GatewayHeaderConsts.XUserRole].ToString(),
                     expiry = context.Request.Headers[GatewayHeaderConsts.XUserTokenExpiresAt].ToString(),
                     path = context.Request.Path.Value,
-                    method = context.Request.Method
+                    method = context.Request.Method,
+                    correlationId = context.Request.Headers["X-Correlation-Id"].ToString()
                 });
             }).RequireAuthorization(RoleConsts.Admin);
             await downstream.StartAsync(ct);
@@ -190,7 +229,7 @@ public sealed class AppReleaseAutomationGatewayHttpTests
                 gatewayBuilder.Services.AddGatewayAuth(gatewayBuilder.Environment, gatewayBuilder.Configuration);
                 gatewayBuilder.Services.AddGatewayRateLimiting();
                 gatewayBuilder.Services.AddReverseProxy().LoadFromConfig(gatewayBuilder.Configuration.GetSection("ReverseProxy"))
-                    .AddTransforms<ClaimsToHeadersTransformProvider>();
+                    .AddTransforms<ClaimsToHeadersTransformProvider>().AddTransforms<CorrelationIdTransformProvider>();
                 gateway = gatewayBuilder.Build();
                 gateway.UseRateLimiter();
                 gateway.UseAuthentication();

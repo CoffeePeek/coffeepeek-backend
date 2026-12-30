@@ -77,7 +77,6 @@ public static class ShopMenuDtoFactory
             .ToArray();
 
         return new ShopMenuDto(
-            menu.CapturedAtUtc,
             menu.UpdatedAtUtc,
             menu.Currency,
             (ContractParseStatus)(int)menu.ParseStatus,

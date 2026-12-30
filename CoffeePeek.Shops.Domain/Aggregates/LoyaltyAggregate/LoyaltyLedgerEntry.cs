@@ -11,6 +11,7 @@ public sealed class LoyaltyLedgerEntry
     public Guid? OrderId { get; private set; }
     public Guid? CouponId { get; private set; }
     public Guid? OriginEntryId { get; private set; }
+    public Guid? VisitId { get; private set; }
     public LoyaltyLedgerKind Kind { get; private set; }
     public int StampDelta { get; private set; }
     public string? Reason { get; private set; }
@@ -18,7 +19,7 @@ public sealed class LoyaltyLedgerEntry
 
     private LoyaltyLedgerEntry() { }
 
-    public LoyaltyLedgerEntry(Guid businessId, Guid membershipId, Guid actorId, Guid? orderId, Guid? couponId, Guid? originEntryId, LoyaltyLedgerKind kind, int stampDelta, string? reason, DateTime createdAtUtc)
+    public LoyaltyLedgerEntry(Guid businessId, Guid membershipId, Guid actorId, Guid? orderId, Guid? couponId, Guid? originEntryId, LoyaltyLedgerKind kind, int stampDelta, string? reason, DateTime createdAtUtc, Guid? visitId = null)
     {
         BusinessId = LoyaltyValidation.Id(businessId);
         MembershipId = LoyaltyValidation.Id(membershipId);
@@ -26,6 +27,7 @@ public sealed class LoyaltyLedgerEntry
         OrderId = LoyaltyValidation.OptionalId(orderId);
         CouponId = LoyaltyValidation.OptionalId(couponId);
         OriginEntryId = LoyaltyValidation.OptionalId(originEntryId);
+        VisitId = LoyaltyValidation.OptionalId(visitId);
         Kind = LoyaltyValidation.Defined(kind);
         var validDelta = kind switch
         {

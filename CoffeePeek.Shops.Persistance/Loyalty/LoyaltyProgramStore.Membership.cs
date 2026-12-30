@@ -11,6 +11,7 @@ public sealed partial class LoyaltyProgramStore
         Identity(command.ActorId, command.RequestId);
         var identity = await db.Set<LoyaltyProgram>().AsNoTracking().Where(x => x.Id == command.ProgramId).Select(x => new { x.BusinessId }).SingleOrDefaultAsync(ct) ?? throw Missing();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LoyaltyPersonLock.LockAsync(db, ct, command.ActorId);
         var business = await BusinessAsync(identity.BusinessId, ct);
         var program = await ProgramAsync(business.Id, command.ProgramId, ct);
         var hash = Hash(new { command.ProgramId });
@@ -25,6 +26,7 @@ public sealed partial class LoyaltyProgramStore
         {
             if (program.Status != LoyaltyProgramStatus.Active) throw new ConflictException("Enrollment is paused or unavailable.", "PROGRAM_PAUSED");
             var rule = await RuleDto(business.Id, program.CurrentRuleVersionId!.Value, ct);
+            RequireRegisterBenefit(rule);
             var bindings = await shops.ReadAsync(business.OwnerUserId, (await db.Set<LoyaltyPoint>().Where(x => x.BusinessId == business.Id && rule.PointIds.Contains(x.Id) && x.IsActive).Select(x => x.ShopId).ToArrayAsync(ct)), true, ct);
             var valid = await ValidPoints(business.Id, rule.PointIds, ct);
             if (valid.Length == 0 || valid.Length != rule.PointIds.Length || bindings.Length != rule.PointIds.Length) throw Missing();
@@ -46,28 +48,34 @@ public sealed partial class LoyaltyProgramStore
         if (cursor is not null) keys = keys.Where(x => EF.Functions.LessThan(ValueTuple.Create(x.CreatedAtUtc, x.Kind, x.Id), ValueTuple.Create(cursor.CreatedAtUtc, cursor.Kind, cursor.Id)));
         var found = await keys.OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Kind).ThenByDescending(x => x.Id).Take(query.Limit + 1).ToArrayAsync(ct);
         var selected = found.Take(query.Limit).ToArray();
-        var cards = new List<LoyaltyCardDto>(); var coupons = new List<LoyaltyWalletCouponDto>();
-        foreach (var key in selected)
-        {
-            if (key.Kind == 0)
-            {
-                var member = await db.Set<LoyaltyMembership>().AsNoTracking().SingleAsync(x => x.Id == key.Id && x.UserId == query.ActorId, ct);
-                cards.Add(await CardDto(member, ct));
-            }
-            else
-            {
-                var coupon = await db.Set<LoyaltyCoupon>().AsNoTracking().SingleAsync(x => x.Id == key.Id && x.UserId == query.ActorId, ct);
-                var reserved = await db.Set<LoyaltyOrder>().AnyAsync(x => x.BusinessId == coupon.BusinessId && x.SelectedCouponId == coupon.Id && x.State == LoyaltyOrderState.Reserved && x.ExpiresAtUtc > now, ct);
-                var status = coupon.Status == LoyaltyCouponStatus.Available && coupon.ExpiresAtUtc <= now ? "Expired" :
-                    coupon.Status == LoyaltyCouponStatus.Available && reserved ? "Reserved" : coupon.Status.ToString();
-                coupons.Add(new(coupon.Id, coupon.MembershipId, coupon.CampaignId.HasValue ? "Campaign" : "Reward", coupon.CampaignId,
-                    coupon.DrinkIds, coupon.DiscountPercent, coupon.ExpiresAtUtc, status, status == "Available"));
-            }
-        }
+        var cards = await WalletCardsAsync(query.ActorId, selected.Where(x => x.Kind == 0).Select(x => x.Id).ToArray(), ct);
+        var coupons = await WalletCouponsAsync(query.ActorId, selected.Where(x => x.Kind == 1).Select(x => x.Id).ToArray(), now, ct);
         var last = selected.LastOrDefault();
         var next = found.Length > query.Limit && last is not null ? pages.Encode(new(query.ActorId, "wallet", last.CreatedAtUtc, last.Kind, last.Id)) : null;
         await tx.CommitAsync(ct);
-        return new(cards.ToArray(), coupons.ToArray(), next, now);
+        return new(cards, coupons, next, now);
+    }
+    private async Task<LoyaltyCardDto[]> WalletCardsAsync(Guid actor, Guid[] ids, CancellationToken ct)
+    {
+        if (ids.Length == 0) return [];
+        var members = await db.Set<LoyaltyMembership>().AsNoTracking().Where(x => ids.Contains(x.Id) && x.UserId == actor).ToDictionaryAsync(x => x.Id, ct);
+        return await CardDtos(ids.Select(x => members[x]).ToArray(), ct);
+    }
+    private async Task<LoyaltyWalletCouponDto[]> WalletCouponsAsync(Guid actor, Guid[] ids, DateTime now, CancellationToken ct)
+    {
+        if (ids.Length == 0) return [];
+        var coupons = await db.Set<LoyaltyCoupon>().AsNoTracking().Where(x => ids.Contains(x.Id) && x.UserId == actor).ToDictionaryAsync(x => x.Id, ct);
+        var businesses = coupons.Values.Select(x => x.BusinessId).Distinct().ToArray();
+        var reserved = await db.Set<LoyaltyOrder>().Where(x => businesses.Contains(x.BusinessId) && x.SelectedCouponId != null && ids.Contains(x.SelectedCouponId.Value) &&
+            x.State == LoyaltyOrderState.Reserved && x.ExpiresAtUtc > now).Select(x => x.SelectedCouponId!.Value).ToHashSetAsync(ct);
+        return ids.Select(id =>
+        {
+            var coupon = coupons[id];
+            var status = coupon.Status == LoyaltyCouponStatus.Available && coupon.ExpiresAtUtc <= now ? "Expired" :
+                coupon.Status == LoyaltyCouponStatus.Available && reserved.Contains(id) ? "Reserved" : coupon.Status.ToString();
+            return new LoyaltyWalletCouponDto(coupon.Id, coupon.MembershipId, coupon.CampaignId.HasValue ? "Campaign" : "Reward", coupon.CampaignId,
+                coupon.DrinkIds, coupon.DiscountPercent, coupon.ExpiresAtUtc, status, status == "Available");
+        }).ToArray();
     }
     public async Task<LoyaltyHistoryPage> GetHistoryAsync(GetLoyaltyHistoryQuery query, CancellationToken ct)
     {

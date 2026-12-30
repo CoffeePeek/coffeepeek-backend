@@ -58,10 +58,14 @@ public sealed class GeminiMenuVisionParser(IHttpClientFactory clients, IOptions<
             if (!response.IsSuccessStatusCode)
             {
                 var body = await response.Content.ReadAsStringAsync(requestToken);
-                logger.LogWarning("Gemini menu parse HTTP {StatusCode}", (int)response.StatusCode);
+                var reason = GeminiErrorReason.Read(body, settings.ApiKey);
+                logger.LogWarning("Gemini menu parse HTTP {StatusCode} ({Reason}) for {PhotoCount} photos, {PhotoBytes} bytes",
+                    (int)response.StatusCode, reason ?? "no reason", Math.Min(4, photos.Count),
+                    photos.Take(4).Sum(photo => (long)photo.Bytes.Length));
                 return new MenuVisionFailure(body.Contains("location is not supported", StringComparison.OrdinalIgnoreCase)
                     ? "Gemini is unavailable from this server location. Configure a supported egress or trusted relay."
-                    : $"Gemini HTTP {(int)response.StatusCode}.");
+                    : reason is null ? $"Gemini HTTP {(int)response.StatusCode}."
+                    : $"Gemini HTTP {(int)response.StatusCode} ({reason}).");
             }
 
             var content = await GeminiCompletionReader.ReadAsync(response.Content, requestToken);
