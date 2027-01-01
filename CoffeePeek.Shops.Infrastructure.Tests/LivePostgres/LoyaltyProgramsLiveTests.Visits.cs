@@ -73,6 +73,13 @@ public sealed partial class LoyaltyProgramsLiveTests
     private static async Task Fails<T>(string code, Func<Task> action) where T : BaseException =>
         Assert.Equal(code, (await Assert.ThrowsAsync<T>(action)).ErrorCode);
 
+    /// <summary>Of two parallel requests either one may win, so a test asks which did and never assumes the order.</summary>
+    private async Task<bool> Won(ConfirmLoyaltyVisitCommand command)
+    {
+        try { await Confirm(command); return true; }
+        catch (ConflictException e) when (e.ErrorCode == "STAMP_LIMIT") { return false; }
+    }
+
     private async Task AssertLedgerMatchesCard(Guid guest)
     {
         await using var db = fixture.Context(false);
@@ -120,11 +127,6 @@ public sealed partial class LoyaltyProgramsLiveTests
         await Fails<ConflictException>("IDEMPOTENCY_CONFLICT", () => Confirm(command with { DrinkId = Guid.NewGuid() }));
 
         var parallel = await Scanned(s, guest);
-        async Task<bool> Won(ConfirmLoyaltyVisitCommand value)
-        {
-            try { await Confirm(value); return true; }
-            catch (ConflictException e) when (e.ErrorCode == "STAMP_LIMIT") { return false; }
-        }
         var results = await Task.WhenAll(Won(parallel), Won(parallel with { RequestId = Guid.NewGuid() }));
         Assert.Single(results, x => x);
         Assert.Equal(2, (await Scan(s, guest, null)).Stamps);
@@ -136,8 +138,7 @@ public sealed partial class LoyaltyProgramsLiveTests
     {
         var s = await Setup(); var guest = Guid.NewGuid();
         var command = await Scanned(s, guest);
-        await Task.WhenAll(Confirm(command), Confirm(command with { RequestId = Guid.NewGuid() })
-            .ContinueWith(x => Assert.True(x.IsFaulted), Ct, TaskContinuationOptions.None, TaskScheduler.Default));
+        Assert.Single(await Task.WhenAll(Won(command), Won(command with { RequestId = Guid.NewGuid() })), x => x);
         await using var db = fixture.Context(false);
         Assert.Equal(1, (await db.Set<LoyaltyMembership>().SingleAsync(x => x.UserId == guest, Ct)).Progress);
     }
