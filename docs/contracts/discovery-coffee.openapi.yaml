@@ -2007,6 +2007,70 @@ paths:
               brewPurpose: espresso
               protectFromImport: true
               version: 8
+  /api/v1/want-to-try:
+    get:
+      operationId: getWantToTry
+      summary: Кофейни, которые текущий пользователь хочет попробовать
+      description: Личный список, отдельный от избранного и подборок. kind всегда coffee_shop. Публично видно только число в профиле.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DiscoveryFavoriteItem'
+                required:
+                - data
+        '401':
+          description: Требуется авторизация
+  /api/v1/want-to-try/{slug}:
+    put:
+      operationId: addWantToTry
+      summary: Добавить кофейню в список
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PublicSlug'
+      responses:
+        '204':
+          description: Изменение сохранено; повторный запрос идемпотентен
+        '400':
+          description: Неверный slug
+        '401':
+          description: Требуется авторизация
+        '404':
+          description: Кофейня не найдена
+    delete:
+      operationId: removeWantToTry
+      summary: Убрать кофейню из списка
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PublicSlug'
+      responses:
+        '204':
+          description: Изменение сохранено; повторный запрос идемпотентен
+        '400':
+          description: Неверный slug
+        '401':
+          description: Требуется авторизация
+        '404':
+          description: Кофейня не найдена
   /api/v1/favorites:
     get:
       operationId: getDiscoveryFavorites

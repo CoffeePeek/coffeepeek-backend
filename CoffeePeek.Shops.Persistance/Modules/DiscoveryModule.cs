@@ -10,6 +10,7 @@ public static class DiscoveryModule
     {
         services.AddScoped<IDiscoveryQueryStore, DiscoveryQueryStore>();
         services.AddScoped<IDiscoveryFavoritesStore, DiscoveryFavoritesStore>();
+        services.AddScoped<IWantToTryStore, WantToTryStore>();
         services.AddScoped<IFavoriteCollectionsStore, FavoriteCollectionsStore>();
         services.AddScoped<ISavedCollectionsStore, SavedCollectionsStore>();
         services.AddScoped<CoffeePeek.Shops.Application.Features.EditorialCollections.IEditorialCollectionsStore, CoffeePeek.Shops.Persistance.EditorialCollections.EditorialCollectionsStore>();

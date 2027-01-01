@@ -25,6 +25,7 @@ public static class CommunityModule
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IProfileActivityQueries, ProfileActivityQueries>();
+        services.AddScoped<ICheckInMonthLeadersReader, CheckInMonthLeadersReader>();
         services.AddScoped<ICheckInFeedReader, CheckInFeedReader>();
         services.AddScoped<IQueryCheckInRepository, QueryCheckInRepository>();
         services.AddScoped<IReviewReportRepository, ReviewReportRepository>();

@@ -38,6 +38,11 @@ public partial class User : AggregateRoot<Guid>, IPublicSlugOwner
     public UserStatistics Statistics { get; private set; }
 
     public string? About { get; private set; }
+    /// <summary>Public, typed by the owner. Unrelated to the private city chosen for notifications.</summary>
+    public string? City { get; private set; }
+    public string? Instagram { get; private set; }
+    public string? Threads { get; private set; }
+    public string? TikTok { get; private set; }
     public Guid? PhotoMetadataId { get; private set; }
     public PhotoMetadata? PhotoMetadata { get; private set; }
     public bool IsSoftDelete { get; private set; }
@@ -240,6 +245,22 @@ public partial class User : AggregateRoot<Guid>, IPublicSlugOwner
         }
     }
 
+    /// <summary>For each field null keeps the current value and a blank string clears it.</summary>
+    public void UpdateDetails(string? city, string? instagram, string? threads, string? tiktok)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var newCity = city is null ? City : ProfileDetails.City(city, errors);
+        var newInstagram = instagram is null ? Instagram : ProfileDetails.SocialName("instagram", instagram, errors);
+        var newThreads = threads is null ? Threads : ProfileDetails.SocialName("threads", threads, errors);
+        var newTikTok = tiktok is null ? TikTok : ProfileDetails.SocialName("tiktok", tiktok, errors);
+        if (errors.Count > 0) throw new ValidationException("Invalid profile details.", errors);
+
+        City = newCity;
+        Instagram = newInstagram;
+        Threads = newThreads;
+        TikTok = newTikTok;
+    }
+
     public void SetSoftDelete()
     {
         IsSoftDelete = true;
@@ -339,6 +360,7 @@ public partial class User : AggregateRoot<Guid>, IPublicSlugOwner
 
         Credentials = Credentials.ClaimUnconfirmedExternal(provider, providerId);
         About = null;
+        City = Instagram = Threads = TikTok = null;
         PhotoMetadata = null;
         PhotoMetadataId = null;
         RevokeAllSessions();

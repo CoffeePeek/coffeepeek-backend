@@ -8,6 +8,7 @@ using CoffeePeek.Shared.Kernel;
 using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shared.Kernel.Response;
 using CoffeePeek.Shops.Application.Abstractions;
+using CoffeePeek.Shops.Application.Features.Discovery;
 using CoffeePeek.Shops.Domain;
 using CoffeePeek.Shops.Domain.Aggregates.CheckInAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
@@ -80,6 +81,7 @@ public static class CreateUnifiedCheckInHandler
         if (checkIn.Visibility == CheckInVisibility.Public) await bus.PublishAsync(CheckInMapping.ModerationRequest(checkIn));
         await bus.PublishAsync(new CoffeePeek.Contract.Events.Shops.CheckinCreatedEvent
             { UserId = command.UserId, ShopId = request.CoffeeShopId, CheckInId = checkIn.Id, CreatedAt = checkIn.CreatedAtUtc });
+        await bus.PublishAsync(new WantToTryShopVisited(command.UserId, request.CoffeeShopId, checkIn.CreatedAtUtc));
         // A failed/ambiguous commit must retain reservations: freeing them could attach committed bytes elsewhere.
         await bus.PublishAsync(new CheckInCacheInvalidationRequested(checkIn.Id, checkIn.ShopId, checkIn.UserId));
         await unitOfWork.SaveChangesAsync(ct);

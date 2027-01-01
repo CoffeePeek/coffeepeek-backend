@@ -286,6 +286,8 @@ jobs:
             CoffeeZoneWriteProtocolLiveTests \
             ShopsDirectWriteBoundaryLiveTests \
             DeletedAccountCleanupLiveTests \
+            WantToTryLiveTests \
+            CheckInMonthLeadersLiveTests \
             CoffeeChildConcurrencyLiveTests \
             ShopsReadPerformanceLiveTests \
             ShopsWritePerformanceLiveTests \

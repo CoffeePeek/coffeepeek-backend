@@ -32,7 +32,7 @@ public class TableOwnershipTests
             ],
             ["Discovery"] =
             [
-                "DiscoveryFavorites", "FavoriteCollections", "FavoriteCollectionItems",
+                "DiscoveryFavorites", "WantToTryShops", "FavoriteCollections", "FavoriteCollectionItems",
                 "SavedCollections", "SavedCollectionItems", "SavedCollectionPreferences", "SavedCollectionCoverUses",
                 "EditorialCollections", "EditorialCollectionRevisions", "EditorialCollectionRevisionItems",
                 "EditorialCollectionAudits", "EditorialCollectionOperations"

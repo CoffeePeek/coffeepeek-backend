@@ -89,6 +89,9 @@ public static class DependencyInjection
         services.AddScoped<CoffeePeek.Shared.Auth.PublicAddressHttpClient>();
         services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.IStreakSnapshotClient,
             CoffeePeek.Account.Infrastructure.Notifications.StreakSnapshotClient>();
+        services.AddScoped<ICheckInMonthLeadersClient, CoffeePeek.Account.Infrastructure.Profiles.CheckInMonthLeadersClient>();
+        services.AddScoped<CoffeePeek.Account.Application.Features.User.GetProfile.CityRankReader>();
+        services.AddScoped<IWantToTryCountClient, CoffeePeek.Account.Infrastructure.Profiles.WantToTryCountClient>();
         services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.INotificationShopAddressLookup,
             CoffeePeek.Account.Infrastructure.Notifications.NotificationShopAddressLookup>();
         services.AddScoped<CoffeePeek.Account.Application.Features.Notifications.NotificationDestinationResolver>();

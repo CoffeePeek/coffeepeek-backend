@@ -38,6 +38,18 @@ public class ReverseProxyRouteConfigurationTests
     }
 
     [Fact]
+    public void WantToTryList_RequiresIdentityAndTargetsShops()
+    {
+        using var document = LoadGatewayAppsettings();
+        var route = document.RootElement.GetProperty("ReverseProxy").GetProperty("Routes").GetProperty("shops-want-to-try-route");
+        route.GetProperty("ClusterId").GetString().Should().Be("shops-cluster");
+        route.GetProperty("AuthorizationPolicy").GetString().Should().Be("Authenticated");
+        route.GetProperty("RateLimiterPolicy").GetString().Should().Be("global");
+        route.GetProperty("Match").GetProperty("Path").GetString().Should().Be("/api/v1/want-to-try/{**remainder}");
+        route.GetProperty("Match").GetProperty("Methods").EnumerateArray().Select(v => v.GetString()).Should().Equal("GET", "PUT", "DELETE");
+    }
+
+    [Fact]
     public void ProfileFollowWritesRequireIdentityAndPublicProfileReadsUseOwningServices()
     {
         using var document = LoadGatewayAppsettings();
