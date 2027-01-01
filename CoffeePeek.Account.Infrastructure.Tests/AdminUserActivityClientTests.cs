@@ -38,6 +38,25 @@ public sealed class AdminUserActivityClientTests
         Assert.Equal(2501, result.Counts[user].Edits); Assert.Equal(2, result.Counts[user].HomeCheckIns); Assert.Equal(4, result.Counts[user].ShopCheckIns);
     }
 
+    [Fact]
+    public async Task PublicCountsAreReadFromTheirOwnSourceForTheSamePeriod()
+    {
+        var month = AdminUserActivityPeriod.Create("month", null, DateTimeOffset.Parse("2027-01-02T10:00:00Z"));
+        var (user, sources) = (Guid.NewGuid(), new List<Uri>());
+        using var handler = new Reply(request =>
+        {
+            if (request.Method == HttpMethod.Get) sources.Add(request.RequestUri!);
+            return Task.FromResult(request.Method == HttpMethod.Get ? Json(new AdminUserActivitySourceDto([new(user, 1, 2, 3)], [Guid.NewGuid()], []))
+                : Json(new[] { new AdminUserActivityCountsDto(user, Edits: 1) }));
+        });
+
+        var result = await Client(handler).GetPublicAsync(month, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new(1, 2, 3, 0, 1), result.Counts[user]);
+        Assert.Equal("/internal/admin/user-activity/public?toUtc=2027-01-02T10:00:00.0000000Z&fromUtc=2026-12-31T21:00:00.0000000Z",
+            Uri.UnescapeDataString(Assert.Single(sources).PathAndQuery));
+    }
+
     [Theory]
     [InlineData("shops")]
     [InlineData("moderation")]

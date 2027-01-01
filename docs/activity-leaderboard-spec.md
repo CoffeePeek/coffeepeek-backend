@@ -1,6 +1,6 @@
 # Activity leaderboard specification — retired
 
-The current `leaderboardRank` of the public profile is a different, simpler rule: see [Public profile](api/profiles.md).
+The current ranking is a different, simpler rule: see [Activity leaderboard](api/activity-leaderboard.md).
 
 Retired on 8 December 2026 at the user's request. The public activity ranking, points, check-in geolocation proof and manual eligibility decisions are no longer active product behavior.
 

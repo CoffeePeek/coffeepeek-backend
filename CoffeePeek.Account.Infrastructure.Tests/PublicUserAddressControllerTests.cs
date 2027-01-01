@@ -197,9 +197,9 @@ public sealed class PublicUserAddressControllerTests
         var streaks = new Mock<IStreakSnapshotClient>();
         streaks.Setup(s => s.ReadAsync(It.IsAny<Guid>(), It.IsAny<string>(), _ct)).ThrowsAsync(outage);
 
-        var leaders = new Mock<ICheckInMonthLeadersClient>();
-        leaders.Setup(l => l.ReadAsync(It.IsAny<Guid>(), _ct)).ThrowsAsync(outage);
-        var profile = await ProfileAsync(Guid.NewGuid(), wantToTry.Object, streaks.Object, new(leaders.Object, Mock.Of<ICityResidentsQuery>()), "Минск");
+        var leaderboard = new Mock<IActivityLeaderboardReader>();
+        leaderboard.Setup(l => l.ReadCityRankAsync(It.IsAny<Guid>(), "Минск", It.IsAny<CancellationToken>())).ThrowsAsync(outage);
+        var profile = await ProfileAsync(Guid.NewGuid(), wantToTry.Object, streaks.Object, leaderboard.Object, "Минск");
 
         profile.UserName.Should().Be("Petr");
         profile.WantToTryCount.Should().BeNull();
@@ -208,31 +208,26 @@ public sealed class PublicUserAddressControllerTests
     }
 
     [Theory]
-    [InlineData("Минск", 5, 2, 3)]
-    [InlineData("Минск", 5, 0, 1)]
-    [InlineData("Минск", 0, 0, null)]
-    [InlineData(null, 5, 2, null)]
-    public async Task GetBySlug_RankIsOnePlusThePeopleOfTheCityWithMoreDays(string? city, int days, int aheadInCity, int? rank)
+    [InlineData(3)]
+    [InlineData(null)]
+    public async Task GetBySlug_ShowsThePlaceInTheProfileCity(int? rank)
     {
         var ownerId = Guid.NewGuid();
-        Guid[] ahead = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
-        var leaders = new Mock<ICheckInMonthLeadersClient>();
-        leaders.Setup(l => l.ReadAsync(ownerId, _ct)).ReturnsAsync(new Contract.Dtos.CheckIns.CheckInMonthLeadersDto(days, ahead));
-        var residents = new Mock<ICityResidentsQuery>();
-        residents.Setup(r => r.CountAsync("Минск", ahead, _ct)).ReturnsAsync(aheadInCity);
+        var leaderboard = new Mock<IActivityLeaderboardReader>();
+        leaderboard.Setup(l => l.ReadCityRankAsync(ownerId, "Минск", It.IsAny<CancellationToken>())).ReturnsAsync(rank);
 
-        var profile = await ProfileAsync(ownerId, Mock.Of<IWantToTryCountClient>(), cityRank: new(leaders.Object, residents.Object), city: city);
+        var profile = await ProfileAsync(ownerId, Mock.Of<IWantToTryCountClient>(), leaderboard: leaderboard.Object, city: "Минск");
 
         profile.LeaderboardRank.Should().Be(rank);
     }
 
     private async Task<PublicUserProfileResponse> ProfileAsync(Guid ownerId, IWantToTryCountClient wantToTry, IStreakSnapshotClient? streaks = null,
-        CityRankReader? cityRank = null, string? city = null)
+        IActivityLeaderboardReader? leaderboard = null, string? city = null)
     {
         _addresses.Setup(a => a.ResolveAsync("petr", _ct)).ReturnsAsync(Metadata(ownerId));
         SetupProfile().ReturnsAsync(Response<PublicUserProfileResponse>.Success(new("Petr", DateTime.UtcNow, null, null, 2, 3) { City = city }));
         var result = await new PublicUserAddressesController(_addresses.Object, _bus.Object, Mock.Of<IUserBlockStore>(),
-            streaks: streaks, wantToTry: wantToTry, cityRank: cityRank).GetBySlug("petr", _ct);
+            streaks: streaks, wantToTry: wantToTry, leaderboard: leaderboard).GetBySlug("petr", _ct);
         return result.Should().BeOfType<OkObjectResult>().Which.Value.As<PublicEntityEnvelope<PublicUserProfileResponse>>().Data;
     }
 

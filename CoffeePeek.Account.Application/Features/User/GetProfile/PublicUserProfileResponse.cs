@@ -22,6 +22,6 @@ public record PublicUserProfileResponse(
     public string? Telegram { get; init; }
     /// <summary>Available coffee shops in the author's want-to-try list; null while the number is unknown.</summary>
     public int? WantToTryCount { get; init; }
-    /// <summary>Place in the author's city this month; null without a city, without accepted check-ins or while unknown.</summary>
+    /// <summary>Place in the author's city this month; null without a city, without public actions or while unknown.</summary>
     public int? LeaderboardRank { get; init; }
 }

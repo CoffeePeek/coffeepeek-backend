@@ -63,18 +63,4 @@ public sealed class WantToTryControllerTests
         controller.Request.Headers[GatewayHeaderConsts.XGatewayAuth] = "service-key";
         Assert.Equal(3, Assert.IsType<OkObjectResult>(await controller.Get(owner, Ct)).Value);
     }
-
-    [Fact]
-    public async Task InternalMonthLeaders_RequiresTheServiceKey()
-    {
-        var month = new CoffeePeek.Contract.Dtos.CheckIns.CheckInMonthLeadersDto(2, [Guid.NewGuid()]);
-        var leaders = new Mock<CoffeePeek.Shops.Application.Features.Profiles.ICheckInMonthLeadersReader>(MockBehavior.Strict);
-        var controller = new InternalCheckInMonthLeadersController(leaders.Object, Options.Create(new GatewayAuthOptions { SecretKey = "service-key" }))
-        { ControllerContext = new() { HttpContext = new DefaultHttpContext() } };
-        Assert.IsType<UnauthorizedResult>(await controller.Get(owner, Ct));
-
-        leaders.Setup(l => l.ReadAsync(owner, Ct)).ReturnsAsync(month);
-        controller.Request.Headers[GatewayHeaderConsts.XGatewayAuth] = "service-key";
-        Assert.Same(month, Assert.IsType<OkObjectResult>(await controller.Get(owner, Ct)).Value);
-    }
 }

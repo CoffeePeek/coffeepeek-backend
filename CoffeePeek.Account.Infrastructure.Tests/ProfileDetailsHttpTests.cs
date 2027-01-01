@@ -126,58 +126,15 @@ public sealed class ProfileDetailsHttpTests
                 : AuthenticateResult.NoResult());
     }
 
-    [Fact]
-    public async Task MonthLeaders_AreReadFromShopsWithTheServiceKey()
-    {
-        var (userId, ahead) = (Guid.NewGuid(), Guid.NewGuid());
-        var handler = new StubHandler { Body = $$"""{"days":2,"aheadUserIds":["{{ahead}}"]}""" };
-        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://shops") };
-        var factory = new Mock<IHttpClientFactory>();
-        factory.Setup(f => f.CreateClient("notification-target-shops")).Returns(http);
-
-        var month = await new CheckInMonthLeadersClient(factory.Object,
-                Microsoft.Extensions.Options.Options.Create(new GatewayAuthOptions { SecretKey = "service-key" }))
-            .ReadAsync(userId, TestContext.Current.CancellationToken);
-
-        month.Days.Should().Be(2);
-        month.AheadUserIds.Should().Equal(ahead);
-        handler.Request!.RequestUri!.PathAndQuery.Should().Be($"/internal/check-ins/month-leaders?userId={userId}");
-        handler.Request.Headers.GetValues(GatewayHeaderConsts.XGatewayAuth).Should().Equal("service-key");
-    }
-
-    [Fact]
-    public async Task CityResidents_IgnoreLetterCase_AndLeaveOutOtherCitiesAndClosedAccounts()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var db = new AccountDbContext(new DbContextOptionsBuilder<AccountDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-        var role = Role.Create("User");
-        User Resident(string name, string? city)
-        {
-            var user = User.Register(name + "@example.com", name, "hash", role);
-            user.UpdateDetails(city, null, null, null);
-            db.Users.Add(user);
-            return user;
-        }
-        var (same, upper, other, none) = (Resident("same", "Минск"), Resident("upper", " МИНСК "), Resident("other", "Гродно"), Resident("none", null));
-        var (deleted, notAsked) = (Resident("deleted", "Минск"), Resident("stranger", "Минск"));
-        db.Entry(deleted).Property(u => u.IsSoftDelete).CurrentValue = true;
-        await db.SaveChangesAsync(ct);
-
-        var count = await new CityResidentsQuery(db).CountAsync("минск", [same.Id, upper.Id, other.Id, none.Id, deleted.Id], ct);
-
-        count.Should().Be(2, $"{notAsked.Id} was not asked about");
-    }
-
     private sealed class StubHandler : HttpMessageHandler
     {
-        public string Body { get; init; } = "12";
         public HttpRequestMessage? Request { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Request = request;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            { Content = new StringContent(Body, Encoding.UTF8, "application/json") });
+            { Content = new StringContent("12", Encoding.UTF8, "application/json") });
         }
     }
 }

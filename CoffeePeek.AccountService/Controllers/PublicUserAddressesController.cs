@@ -22,7 +22,7 @@ namespace CoffeePeek.AccountService.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ProducesErrorResponseType(typeof(ErrorResponse))]
 public sealed class PublicUserAddressesController(IProfileAddressService addresses, IMessageBus bus, IUserBlockStore blocks, IUserContext? userContext = null,
-    IStreakSnapshotClient? streaks = null, IWantToTryCountClient? wantToTry = null, CityRankReader? cityRank = null, ILogger<PublicUserAddressesController>? log = null) : ControllerBase
+    IStreakSnapshotClient? streaks = null, IWantToTryCountClient? wantToTry = null, IActivityLeaderboardReader? leaderboard = null, ILogger<PublicUserAddressesController>? log = null) : ControllerBase
 {
     /// <summary>
     /// Resolves the current profile slug (case-insensitive) to the public profile and its address.
@@ -70,6 +70,8 @@ public sealed class PublicUserAddressesController(IProfileAddressService address
         }
     }
 
+    private static readonly TimeSpan CityRankTimeout = TimeSpan.FromSeconds(5);
+
     /// <summary>The streak is decoration: a Shops outage shows no flame instead of failing the profile.</summary>
     private async Task<int> StreakDaysAsync(Guid userId, CancellationToken ct) => streaks is null ? 0
         : (await KnownAsync(async () => (await streaks.ReadAsync(userId, "UTC", ct)).Days, "streak", ct)).GetValueOrDefault();
@@ -77,10 +79,16 @@ public sealed class PublicUserAddressesController(IProfileAddressService address
     private async Task<int?> WantToTryCountAsync(Guid userId, CancellationToken ct) => wantToTry is null ? null
         : await KnownAsync(async () => await wantToTry.ReadAsync(userId, ct), "want-to-try count", ct);
 
-    private async Task<int?> CityRankAsync(Guid userId, string? city, CancellationToken ct) => cityRank is null ? null
-        : await KnownAsync(() => cityRank.ReadAsync(userId, city, ct), "city rank", ct);
+    private async Task<int?> CityRankAsync(Guid userId, string? city, CancellationToken ct)
+    {
+        if (leaderboard is null) return null;
+        // The counts come from two services; a profile does not wait for them as long as the ranking itself does.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(CityRankTimeout);
+        return await KnownAsync(() => leaderboard.ReadCityRankAsync(userId, city, limit.Token), "city rank", ct);
+    }
 
-    /// <summary>Null, not zero, while Shops is unavailable: clients hide an unknown number.</summary>
+    /// <summary>Null, not zero, while the source is unavailable: clients hide an unknown number.</summary>
     private async Task<int?> KnownAsync(Func<Task<int?>> read, string name, CancellationToken ct)
     {
         try { return await read(); }
@@ -93,5 +101,5 @@ public sealed class PublicUserAddressesController(IProfileAddressService address
 
     private static bool IsShopsOutage(Exception ex, CancellationToken ct) =>
         !ct.IsCancellationRequested && ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException
-            or Polly.ExecutionRejectedException;
+            or Polly.ExecutionRejectedException or ServiceUnavailableException;
 }

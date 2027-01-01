@@ -65,6 +65,7 @@ public class ReverseProxyRouteConfigurationTests
                  {
                      ("account-profile-followers-route", "account-cluster", "/api/Users/{slug}/followers"),
                      ("account-profile-following-route", "account-cluster", "/api/Users/{slug}/following"),
+                     ("account-activity-leaderboard-route", "account-cluster", "/api/v1/activity-leaderboard"),
                      ("shops-public-profile-route", "shops-cluster", "/api/v1/profiles/{**remainder}")
                  })
         {

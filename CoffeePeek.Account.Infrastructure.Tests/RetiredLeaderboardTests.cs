@@ -39,7 +39,7 @@ public sealed class RetiredLeaderboardTests
         var config = new ConfigurationBuilder()
             .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "gateway-smoke.json")).Build();
         Assert.DoesNotContain(config.GetSection("ReverseProxy:Routes").GetChildren(),
-            route => route["Match:Path"]?.Contains("leaderboard", StringComparison.OrdinalIgnoreCase) == true);
+            route => route["Match:Path"]?.StartsWith("/api/v1/leaderboard", StringComparison.OrdinalIgnoreCase) == true);
     }
 
     [Fact]
