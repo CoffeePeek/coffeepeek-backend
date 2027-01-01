@@ -625,11 +625,11 @@ namespace CoffeePeek.Account.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
-                    b.Property<string>("Threads")
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
+                    b.Property<string>("Telegram")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
-                    b.Property<string>("TikTok")
+                    b.Property<string>("Threads")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 

@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace CoffeePeek.Account.Application.Features.User.GetProfile;
 
 public record UserProfileResponse(
@@ -19,6 +17,6 @@ public record UserProfileResponse(
     public string? City { get; init; }
     public string? Instagram { get; init; }
     public string? Threads { get; init; }
-    [JsonPropertyName("tiktok")] public string? TikTok { get; init; }
+    public string? Telegram { get; init; }
     public CoffeePeek.Contract.Dtos.PublicAddresses.PublicAddressDto? Address { get; init; }
 }

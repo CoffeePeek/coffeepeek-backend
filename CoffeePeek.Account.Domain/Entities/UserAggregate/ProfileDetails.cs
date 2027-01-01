@@ -14,13 +14,18 @@ internal static partial class ProfileDetails
         return city;
     }
 
-    internal static string? SocialName(string field, string value, Dictionary<string, string[]> errors)
+    internal static string? SocialName(string field, string value, Dictionary<string, string[]> errors) =>
+        Name(field, value, SocialNamePattern(), $"Use a username of up to {BusinessConstants.MaxSocialNameLength} Latin letters, digits, dots and underscores, without a link.", errors);
+
+    internal static string? TelegramName(string value, Dictionary<string, string[]> errors) =>
+        Name("telegram", value, TelegramNamePattern(), $"Use a username of 4 to {BusinessConstants.MaxTelegramNameLength} Latin letters, digits and underscores that starts with a letter, without a link.", errors);
+
+    private static string? Name(string field, string value, Regex pattern, string error, Dictionary<string, string[]> errors)
     {
         var name = value.Trim();
         if (name.StartsWith('@')) name = name[1..];
         else if (name.Length == 0) return null;
-        if (name.Length > BusinessConstants.MaxSocialNameLength || !SocialNamePattern().IsMatch(name))
-            errors[field] = [$"Use a username of up to {BusinessConstants.MaxSocialNameLength} Latin letters, digits, dots and underscores, without a link."];
+        if (!pattern.IsMatch(name)) errors[field] = [error];
         return name;
     }
 
@@ -28,6 +33,9 @@ internal static partial class ProfileDetails
     [GeneratedRegex(@"^(?=.*\p{L})[\p{L}\p{M}\p{Nd} .,'’()\-]+\z")]
     private static partial Regex CityPattern();
 
-    [GeneratedRegex(@"^[A-Za-z0-9._]+\z")]
+    [GeneratedRegex(@"^[A-Za-z0-9._]{1,30}\z")]
     private static partial Regex SocialNamePattern();
+
+    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_]{3,31}\z")]
+    private static partial Regex TelegramNamePattern();
 }

@@ -8,4 +8,4 @@ public record UpdateProfileDetailsCommand(
     string? City = null,
     string? Instagram = null,
     string? Threads = null,
-    [property: JsonPropertyName("tiktok")] string? TikTok = null);
+    string? Telegram = null);

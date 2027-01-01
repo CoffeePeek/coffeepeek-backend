@@ -16,10 +16,10 @@ public static class UpdateProfileDetailsHandler
         var user = await userRepository.GetById(command.UserId, ct) ?? throw new NotFoundException("User not found");
 
         // The user is tracked. IUserRepository.Update would rewrite every column and undo a concurrent statistics change.
-        user.UpdateDetails(command.City, command.Instagram, command.Threads, command.TikTok);
+        user.UpdateDetails(command.City, command.Instagram, command.Threads, command.Telegram);
         await unitOfWork.SaveChangesAsync(ct);
 
         return UpdateEntityResponse<ProfileDetailsResponse>.Success(
-            new(user.City, user.Instagram, user.Threads, user.TikTok), "Profile updated successfully");
+            new(user.City, user.Instagram, user.Threads, user.Telegram), "Profile updated successfully");
     }
 }

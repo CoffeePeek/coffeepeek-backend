@@ -21,7 +21,7 @@ public class UserDetailsTests
     [Fact]
     public void UpdateDetails_NullKeepsAndBlankClearsEachFieldSeparately()
     {
-        _user.UpdateDetails("Минск", "insta", "thr", "tik");
+        _user.UpdateDetails("Минск", "insta", "thr", "tele");
 
         _user.UpdateDetails(null, "", null, "  ");
         Details().Should().Be(("Минск", null, "thr", null));
@@ -38,15 +38,35 @@ public class UserDetailsTests
     [InlineData("@@peek")]
     [InlineData("@")]
     [InlineData("peek\nother")]
-    [InlineData("a123456789012345678901234567890")]
+    [InlineData("a12345678901234567890123456789012")]
     public void UpdateDetails_RejectsInvalidSocialNameAndChangesNothing(string name)
     {
-        _user.UpdateDetails("Минск", "insta", "thr", "tik");
+        _user.UpdateDetails("Минск", "insta", "thr", "tele");
 
         var act = () => _user.UpdateDetails("Гродно", name, name, name);
 
-        act.Should().Throw<ValidationException>().Which.Errors!.Keys.Should().Equal("instagram", "threads", "tiktok");
-        Details().Should().Be(("Минск", "insta", "thr", "tik"));
+        act.Should().Throw<ValidationException>().Which.Errors!.Keys.Should().Equal("instagram", "threads", "telegram");
+        Details().Should().Be(("Минск", "insta", "thr", "tele"));
+    }
+
+    [Theory]
+    [InlineData("peek", true)]
+    [InlineData("@Coffee_Peek1", true)]
+    [InlineData("a1234567890123456789012345678901", true)]
+    [InlineData("abc", false)]
+    [InlineData("1peek", false)]
+    [InlineData("_peek", false)]
+    [InlineData("coffee.peek", false)]
+    public void UpdateDetails_TelegramHasItsOwnRule(string name, bool valid)
+    {
+        var act = () => _user.UpdateDetails(null, null, null, name);
+
+        if (!valid) act.Should().Throw<ValidationException>().Which.Errors!.Keys.Should().Equal("telegram");
+        else
+        {
+            act.Should().NotThrow();
+            _user.Telegram.Should().Be(name.TrimStart('@'));
+        }
     }
 
     [Theory]
@@ -75,12 +95,12 @@ public class UserDetailsTests
     [Fact]
     public void ClaimByExternalProvider_ErasesDetailsOfTheUnconfirmedOwner()
     {
-        _user.UpdateDetails("Минск", "insta", "thr", "tik");
+        _user.UpdateDetails("Минск", "insta", "thr", "tele");
 
         _user.ClaimUnconfirmedByExternalProvider("google", "google-sub-1");
 
         Details().Should().Be((null, null, null, null));
     }
 
-    private (string?, string?, string?, string?) Details() => (_user.City, _user.Instagram, _user.Threads, _user.TikTok);
+    private (string?, string?, string?, string?) Details() => (_user.City, _user.Instagram, _user.Threads, _user.Telegram);
 }

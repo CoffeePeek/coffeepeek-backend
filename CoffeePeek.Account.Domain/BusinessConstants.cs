@@ -17,6 +17,7 @@ public static class BusinessConstants
     public const int MaxPhoneNumberLength = 20;
     public const int MaxProfileCityLength = 100;
     public const int MaxSocialNameLength = 30;
+    public const int MaxTelegramNameLength = 32;
     public const int MaxEmailConfirmationTokenLength = 100;
     public const int MaxPasswordResetTokenLength = 100;
 }

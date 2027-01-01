@@ -29,7 +29,7 @@ public class UpdateProfileDetailsHandlerTests
         user.UpdateDetails("Минск", "insta", null, null);
         _users.Setup(r => r.GetById(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(user);
 
-        var result = await Handle(new(user.Id, Instagram: "", TikTok: "@peek"));
+        var result = await Handle(new(user.Id, Instagram: "", Telegram: "@peek"));
 
         result.Data.Should().Be(new ProfileDetailsResponse("Минск", null, null, "peek"));
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
@@ -52,16 +52,16 @@ public class UpdateProfileDetailsHandlerTests
     public void Request_ReadsClientNamesAndIgnoresAnotherUserId()
     {
         var command = JsonSerializer.Deserialize<UpdateProfileDetailsCommand>(
-            $$"""{"city":"Минск","tiktok":"","instagram":null,"userId":"{{Guid.NewGuid()}}"}""", Web);
+            $$"""{"city":"Минск","telegram":"","instagram":null,"userId":"{{Guid.NewGuid()}}"}""", Web);
 
-        command.Should().Be(new UpdateProfileDetailsCommand(Guid.Empty, "Минск", TikTok: ""));
+        command.Should().Be(new UpdateProfileDetailsCommand(Guid.Empty, "Минск", Telegram: ""));
     }
 
     [Fact]
     public void PublicProfile_UsesTheNamesTheClientReads()
     {
         var user = NewUser();
-        user.UpdateDetails("Минск", "insta", "thr", "tik");
+        user.UpdateDetails("Минск", "insta", "thr", "tele");
         var mapper = MapsterConfiguration.CreateMapper(new MediaPublicUrlOptions { PublicEndpoint = "https://media.example" });
 
         var profile = JsonSerializer.SerializeToElement(
@@ -73,7 +73,7 @@ public class UpdateProfileDetailsHandlerTests
             body.GetProperty("city").GetString().Should().Be("Минск");
             body.GetProperty("instagram").GetString().Should().Be("insta");
             body.GetProperty("threads").GetString().Should().Be("thr");
-            body.GetProperty("tiktok").GetString().Should().Be("tik");
+            body.GetProperty("telegram").GetString().Should().Be("tele");
         }
         profile.GetProperty("wantToTryCount").GetInt32().Should().Be(7);
         profile.GetProperty("leaderboardRank").GetInt32().Should().Be(3);

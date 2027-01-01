@@ -25,14 +25,14 @@ namespace CoffeePeek.Account.Persistence.Migrations
                 nullable: true);
 
             migrationBuilder.AddColumn<string>(
-                name: "Threads",
+                name: "Telegram",
                 table: "Users",
-                type: "character varying(30)",
-                maxLength: 30,
+                type: "character varying(32)",
+                maxLength: 32,
                 nullable: true);
 
             migrationBuilder.AddColumn<string>(
-                name: "TikTok",
+                name: "Threads",
                 table: "Users",
                 type: "character varying(30)",
                 maxLength: 30,
@@ -51,11 +51,11 @@ namespace CoffeePeek.Account.Persistence.Migrations
                 table: "Users");
 
             migrationBuilder.DropColumn(
-                name: "Threads",
+                name: "Telegram",
                 table: "Users");
 
             migrationBuilder.DropColumn(
-                name: "TikTok",
+                name: "Threads",
                 table: "Users");
         }
     }

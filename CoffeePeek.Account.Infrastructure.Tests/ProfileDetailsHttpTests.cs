@@ -35,13 +35,13 @@ public sealed class ProfileDetailsHttpTests
 {
     [Theory]
     [InlineData("""{"city":" Минск ","instagram":"@peek","threads":"","userId":"00000000-0000-0000-0000-000000000001"}""", true, HttpStatusCode.Accepted)]
-    [InlineData("""{"city":"Гродно","instagram":"https://instagram.com/peek","tiktok":"a b"}""", true, HttpStatusCode.BadRequest)]
+    [InlineData("""{"city":"Гродно","instagram":"https://instagram.com/peek","telegram":"a b"}""", true, HttpStatusCode.BadRequest)]
     [InlineData("""{"city":"Гродно"}""", false, HttpStatusCode.Unauthorized)]
     public async Task Patch_WritesOnlyTheCallerAndReportsEveryInvalidField(string body, bool authenticated, HttpStatusCode expected)
     {
         var ct = TestContext.Current.CancellationToken;
         var owner = User.Register("owner@example.com", "owner", "hash", Role.Create("User"));
-        owner.UpdateDetails(null, "old", "thr", "tik");
+        owner.UpdateDetails(null, "old", "thr", "tele");
         await using var app = await StartAsync(owner, ct);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         if (authenticated) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Test", "owner");
@@ -49,20 +49,20 @@ public sealed class ProfileDetailsHttpTests
         using var response = await client.PatchAsync("/api/Users/me/details", new StringContent(body, Encoding.UTF8, "application/json"), ct);
 
         response.StatusCode.Should().Be(expected);
-        var saved = (owner.City, owner.Instagram, owner.Threads, owner.TikTok);
-        saved.Should().Be(expected == HttpStatusCode.Accepted ? ("Минск", "peek", null, "tik") : (null, "old", "thr", "tik"));
+        var saved = (owner.City, owner.Instagram, owner.Threads, owner.Telegram);
+        saved.Should().Be(expected == HttpStatusCode.Accepted ? ("Минск", "peek", null, "tele") : (null, "old", "thr", "tele"));
         if (!authenticated) return;
         var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct)).RootElement;
         if (expected == HttpStatusCode.Accepted)
         {
             json.GetProperty("isSuccess").GetBoolean().Should().BeTrue();
-            json.GetProperty("data").GetRawText().Should().Be("""{"city":"Минск","instagram":"peek","threads":null,"tiktok":"tik"}""");
+            json.GetProperty("data").GetRawText().Should().Be("""{"city":"Минск","instagram":"peek","threads":null,"telegram":"tele"}""");
         }
         else
         {
             json.GetProperty("isSuccess").GetBoolean().Should().BeFalse();
             json.GetProperty("errorCode").GetString().Should().Be("VALIDATION_FAILED");
-            json.GetProperty("errors").EnumerateObject().Select(e => e.Name).Should().Equal("instagram", "tiktok");
+            json.GetProperty("errors").EnumerateObject().Select(e => e.Name).Should().Equal("instagram", "telegram");
         }
     }
 

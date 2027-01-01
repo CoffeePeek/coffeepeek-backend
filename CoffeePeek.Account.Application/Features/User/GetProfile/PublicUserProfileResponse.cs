@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace CoffeePeek.Account.Application.Features.User.GetProfile;
 
 public record PublicUserProfileResponse(
@@ -21,7 +19,7 @@ public record PublicUserProfileResponse(
     /// <summary>Social network names without "@" or a link; null when the author has not set one.</summary>
     public string? Instagram { get; init; }
     public string? Threads { get; init; }
-    [JsonPropertyName("tiktok")] public string? TikTok { get; init; }
+    public string? Telegram { get; init; }
     /// <summary>Available coffee shops in the author's want-to-try list; null while the number is unknown.</summary>
     public int? WantToTryCount { get; init; }
     /// <summary>Place in the author's city this month; null without a city, without accepted check-ins or while unknown.</summary>
