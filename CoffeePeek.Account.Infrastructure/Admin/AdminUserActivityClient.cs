@@ -15,7 +15,13 @@ namespace CoffeePeek.Account.Infrastructure.Admin;
 public sealed class AdminUserActivityClient(IHttpClientFactory factory, IOptions<AdminStatsOptions> options,
     IOptions<GatewayAuthOptions> auth) : IAdminUserActivityClient
 {
-    public async Task<AdminUserActivitySnapshot> GetAsync(AdminUserActivityPeriod period, CancellationToken ct)
+    public Task<AdminUserActivitySnapshot> GetAsync(AdminUserActivityPeriod period, CancellationToken ct) =>
+        ReadAsync("/internal/admin/user-activity", period, ct);
+
+    public Task<AdminUserActivitySnapshot> GetPublicAsync(AdminUserActivityPeriod period, CancellationToken ct) =>
+        ReadAsync("/internal/admin/user-activity/public", period, ct);
+
+    private async Task<AdminUserActivitySnapshot> ReadAsync(string sourcePath, AdminUserActivityPeriod period, CancellationToken ct)
     {
         try
         {
@@ -23,7 +29,7 @@ public sealed class AdminUserActivityClient(IHttpClientFactory factory, IOptions
             var moderationBase = BaseUrl(options.Value.ModerationServiceUrl, AppResources.ModerationService);
             var query = "?toUtc=" + Format(period.EffectiveEndUtc)
                 + (period.EffectiveStartUtc is { } start ? "&fromUtc=" + Format(start) : "");
-            using var sourceRequest = new HttpRequestMessage(HttpMethod.Get, shopsBase + "/internal/admin/user-activity" + query);
+            using var sourceRequest = new HttpRequestMessage(HttpMethod.Get, shopsBase + sourcePath + query);
             var source = await SendAsync<AdminUserActivitySourceDto>(sourceRequest, ct);
             if (source.Users is null || source.AppliedEditIds is null || source.PublishedRoasterIds is null || source.Users.Any(x => x.UserId == Guid.Empty
                 || x.HomeCheckIns < 0 || x.ShopCheckIns < 0 || x.AddedShops < 0)

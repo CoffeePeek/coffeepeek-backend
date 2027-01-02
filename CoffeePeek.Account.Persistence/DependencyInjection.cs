@@ -63,6 +63,8 @@ public static class DependencyInjection
         services.AddScoped<IAccountDeletionRequestRepository, AccountDeletionRequestRepository>();
         services.AddScoped<IProfileAddressService, ProfileAddressService>();
         services.AddScoped<IProfileSocialStore, ProfileSocialStore>();
+        services.AddMemoryCache();
+        services.AddScoped<IActivityLeaderboardReader, ActivityLeaderboardReader>();
         services.AddScoped<IUserBlockStore, UserBlockStore>();
         services.AddScoped<IRoasterContributionStore, RoasterContributionStore>();
         services.AddScoped<IUserContributionStore, UserContributionStore>();

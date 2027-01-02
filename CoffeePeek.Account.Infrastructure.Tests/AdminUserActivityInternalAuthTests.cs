@@ -21,6 +21,7 @@ public sealed class AdminUserActivityInternalAuthTests
         var shops = new ShopsController(source.Object, auth) { ControllerContext = new() { HttpContext = new DefaultHttpContext() } };
         var moderation = new ModerationController(edits.Object, auth) { ControllerContext = new() { HttpContext = new DefaultHttpContext() } };
         Assert.IsType<UnauthorizedResult>(await shops.Get(null, null, TestContext.Current.CancellationToken));
+        Assert.IsType<UnauthorizedResult>(await shops.GetPublic(null, null, TestContext.Current.CancellationToken));
         Assert.IsType<UnauthorizedResult>(await moderation.Edits(new([]), TestContext.Current.CancellationToken));
         source.VerifyNoOtherCalls(); edits.VerifyNoOtherCalls();
     }
@@ -37,5 +38,9 @@ public sealed class AdminUserActivityInternalAuthTests
         Assert.IsType<OkObjectResult>(await controller.Get(from, to, ct));
         source.Verify(s => s.ReadAsync(from.UtcDateTime, to.UtcDateTime, ct), Times.Once);
         Assert.IsType<BadRequestObjectResult>(await controller.Get(to, from, ct));
+
+        var visible = new AdminUserActivitySourceDto([], [], []);
+        source.Setup(s => s.ReadPublicAsync(from.UtcDateTime, to.UtcDateTime, ct)).ReturnsAsync(visible);
+        Assert.Same(visible, Assert.IsType<OkObjectResult>(await controller.GetPublic(from, to, ct)).Value);
     }
 }

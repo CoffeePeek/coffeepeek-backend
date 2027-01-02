@@ -2942,6 +2942,24 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                     b.ToTable("SavedCollectionPreferences", (string)null);
                 });
 
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.WantToTryShop", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "ShopId");
+
+                    b.HasIndex("ShopId");
+
+                    b.ToTable("WantToTryShops", (string)null);
+                });
+
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5652,6 +5670,15 @@ namespace CoffeePeek.Shops.Persistance.Migrations
                         .WithMany()
                         .HasForeignKey("CollectionId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.WantToTryShop", b =>
+                {
+                    b.HasOne("CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate.CoffeeShop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CoffeePeek.Shops.Domain.Aggregates.EditorialCollectionAggregate.EditorialCollection", b =>

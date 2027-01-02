@@ -3,6 +3,7 @@ using CoffeePeek.Shared.Kernel.Exceptions;
 using CoffeePeek.Shops.Application.Features.Discovery;
 using CoffeePeek.Shops.Application.Features.Shelf;
 using CoffeePeek.Shops.Application.PublicAddresses;
+using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.ShelfAggregate;
 using CoffeePeek.Shops.Persistance.Configuration;
@@ -30,6 +31,7 @@ public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDataba
 
     [Theory]
     [InlineData("favorite")]
+    [InlineData("want-to-try")]
     [InlineData("collection")]
     [InlineData("bag")]
     [InlineData("visibility")]
@@ -54,6 +56,7 @@ public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDataba
 
     [Theory]
     [InlineData("favorite")]
+    [InlineData("want-to-try")]
     [InlineData("collection")]
     [InlineData("bag")]
     [InlineData("visibility")]
@@ -95,11 +98,24 @@ public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDataba
         return slug;
     }
 
-    private static async Task WriteAsync(ShopsDbContext db, string area, Guid owner, string slug)
+    private async Task<string> SeedShopAsync()
+    {
+        var slug = "race-" + Guid.NewGuid().ToString("N")[..12];
+        await using var db = fixture.Context(false);
+        var city = new City(slug);
+        var shop = ShopsLiveDatabase.NewShop(slug, city.Id);
+        shop.SetPublicSlug(slug);
+        db.AddRange(city, shop);
+        await db.SaveChangesAsync(Ct);
+        return slug;
+    }
+
+    private async Task WriteAsync(ShopsDbContext db, string area, Guid owner, string slug)
     {
         switch (area)
         {
             case "favorite": await Favorites(db).SetAsync(owner, "drink", slug, true, Ct); break;
+            case "want-to-try": await WantToTry(db).SetAsync(owner, await SeedShopAsync(), true, Ct); break;
             case "collection": await Collections(db).CreateAsync(owner, new() { Title = "Late" }, Ct); break;
             case "visibility": await Shelf(db).SetVisibilityAsync(owner, false, Ct); break;
             default:
@@ -119,6 +135,7 @@ public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDataba
         switch (area)
         {
             case "favorite": await Favorites(db).DeleteForOwnerAsync(owner, Ct); break;
+            case "want-to-try": await WantToTry(db).DeleteForOwnerAsync(owner, Ct); break;
             case "collection": await Collections(db).DeleteForOwnerAsync(owner, Ct); break;
             case "visibility": await Shelf(db).DeleteForOwnerAsync(owner, Ct); break;
             default:
@@ -136,6 +153,7 @@ public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDataba
         return area switch
         {
             "favorite" => await db.DiscoveryFavorites.CountAsync(f => f.UserId == owner, Ct),
+            "want-to-try" => await db.WantToTryShops.CountAsync(w => w.UserId == owner, Ct),
             "collection" => await db.SavedCollections.CountAsync(c => c.OwnerId == owner, Ct),
             "visibility" => await db.ShelfProfilePreferences.CountAsync(p => p.OwnerId == owner, Ct),
             _ => await db.ShelfBags.CountAsync(b => b.UserId == owner, Ct)
@@ -143,6 +161,7 @@ public sealed class AccountDeletionRaceLiveTests : IClassFixture<ShopsLiveDataba
     }
 
     private static DiscoveryFavoritesStore Favorites(ShopsDbContext db) => new(db);
+    private static WantToTryStore WantToTry(ShopsDbContext db) => new(db);
     private static SavedCollectionsStore Collections(ShopsDbContext db) =>
         new(db, Mock.Of<ICollectionCoverStore>(), Mock.Of<IMessageBus>());
     private static ShelfProfileStore Shelf(ShopsDbContext db) => new(db, Mock.Of<IShelfCatalogLookup>());

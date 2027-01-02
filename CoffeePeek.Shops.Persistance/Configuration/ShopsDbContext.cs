@@ -32,6 +32,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct> CoffeeProducts => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeProduct>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeFilterValue> CoffeeFilterValues => Set<CoffeePeek.Shops.Domain.Aggregates.CoffeeProductAggregate.CoffeeFilterValue>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.DiscoveryFavorite> DiscoveryFavorites => Set<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.DiscoveryFavorite>();
+    public DbSet<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.WantToTryShop> WantToTryShops => Set<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.WantToTryShop>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.FavoriteCollection> FavoriteCollections => Set<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.FavoriteCollection>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollection> SavedCollections => Set<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollection>();
     public DbSet<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionPreference> SavedCollectionPreferences => Set<CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate.SavedCollectionPreference>();
@@ -272,6 +273,7 @@ public class ShopsDbContext(DbContextOptions<ShopsDbContext> options, IOptions<P
         modelBuilder.ApplyConfiguration(new EditorialCollectionOperationConfiguration());
         CoffeeCatalogConfiguration.Configure(modelBuilder);
         AttributionModelConfiguration.Configure(modelBuilder);
+        modelBuilder.ApplyConfiguration(new WantToTryShopConfiguration());
         modelBuilder.ApplyConfiguration(new FavoriteCollectionConfiguration());
         modelBuilder.ApplyConfiguration(new FavoriteCollectionItemConfiguration());
         modelBuilder.ApplyConfiguration(new SavedCollectionConfiguration());

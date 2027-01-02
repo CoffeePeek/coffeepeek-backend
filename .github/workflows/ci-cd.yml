@@ -286,6 +286,8 @@ jobs:
             CoffeeZoneWriteProtocolLiveTests \
             ShopsDirectWriteBoundaryLiveTests \
             DeletedAccountCleanupLiveTests \
+            WantToTryLiveTests \
+            PublicUserActivityLiveTests \
             CoffeeChildConcurrencyLiveTests \
             ShopsReadPerformanceLiveTests \
             ShopsWritePerformanceLiveTests \
@@ -362,7 +364,7 @@ jobs:
           PGPASSFILE="$pgpass_file" \
             dotnet test CoffeePeek.Account.Infrastructure.Tests/CoffeePeek.Account.Infrastructure.Tests.csproj \
               --configuration Release --no-build \
-              --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~AccountLiveStatsOverviewTests|FullyQualifiedName~PushNotificationsLiveTests|FullyQualifiedName~AccountAvatarLiveTests|FullyQualifiedName~RefreshTokenRotationLiveTests|FullyQualifiedName~AccountSessionLifetimeTests|FullyQualifiedName~UsernameSelectionLiveMigrationTests|FullyQualifiedName~UsernameSelectionLiveWriteTests|FullyQualifiedName~UsernameSelectionRepairMigrationTests' \
+              --filter 'FullyQualifiedName~AccountLiveProfileSocialTests|FullyQualifiedName~AccountLiveAuthorBlockTests|FullyQualifiedName~ActivityLeaderboardLiveTests|FullyQualifiedName~AccountLiveStatsOverviewTests|FullyQualifiedName~PushNotificationsLiveTests|FullyQualifiedName~AccountAvatarLiveTests|FullyQualifiedName~RefreshTokenRotationLiveTests|FullyQualifiedName~AccountSessionLifetimeTests|FullyQualifiedName~UsernameSelectionLiveMigrationTests|FullyQualifiedName~UsernameSelectionLiveWriteTests|FullyQualifiedName~UsernameSelectionRepairMigrationTests' \
               --logger 'trx;LogFileName=account-live.trx' --results-directory .test-results/account-live \
               --verbosity normal
 

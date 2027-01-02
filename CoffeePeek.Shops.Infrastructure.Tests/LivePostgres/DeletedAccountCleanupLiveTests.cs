@@ -74,7 +74,7 @@ public sealed class DeletedAccountCleanupLiveTests : IAsyncLifetime
         Assert.Equal((2, 4), (plan.Accounts, plan.ShopsOwners));
         Assert.True(plan.Deleted.SetEquals([deleted, barista]));
         Assert.Equal(["attribution", "collection settings", "collections", "favorite collection snapshots", "favorites",
-            "loyalty", "shelf bags", "shelf settings"], plan.Rows.Keys.Order());
+            "loyalty", "shelf bags", "shelf settings", "want to try"], plan.Rows.Keys.Order());
         Assert.Equal(before, await SnapshotAsync());
 
         using var host = Host();
@@ -149,6 +149,7 @@ public sealed class DeletedAccountCleanupLiveTests : IAsyncLifetime
             options.Discovery.DisableConventionalDiscovery();
             foreach (var handler in new[] { typeof(DeleteAccountShelfHandler), typeof(DeleteShelfProfilePreferenceHandler),
                          typeof(DeleteAccountLoyaltyHandler), typeof(DeleteAccountFavoriteCollectionsHandler), typeof(DeleteAccountFavoritesHandler),
+                         typeof(DeleteAccountWantToTryHandler),
                          typeof(DeleteAccountSavedCollectionsHandler), typeof(DeleteAccountAttributionHandler) })
                 options.Discovery.IncludeType(handler);
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
@@ -172,8 +173,10 @@ public sealed class DeletedAccountCleanupLiveTests : IAsyncLifetime
 
         await SeedLoyaltyAsync();
         await using var shopsDb = shops.Context(false);
+        var wanted = await shopsDb.Shops.Select(x => x.Id).SingleAsync(Ct);
         foreach (var person in new[] { alive, deleted })
         {
+            shopsDb.Add(new WantToTryShop(person, wanted));
             DiscoveryFavorite shop = new(person, "coffee_shop", Guid.NewGuid()), drink = new(person, "drink", Guid.NewGuid());
             var list = SavedCollection.CreateList(person, Guid.NewGuid(), "Private list", null, "private", favorites: [shop]);
             var setting = new SavedCollectionPreference(person);

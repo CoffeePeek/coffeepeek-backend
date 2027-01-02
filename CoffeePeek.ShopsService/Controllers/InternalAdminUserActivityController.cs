@@ -1,3 +1,4 @@
+using CoffeePeek.Contract.Dtos.Admin;
 using CoffeePeek.Shared.Auth;
 using CoffeePeek.Shared.Auth.Constants;
 using CoffeePeek.Shared.Auth.Options;
@@ -14,11 +15,20 @@ namespace CoffeePeek.ShopsService.Controllers;
 public sealed class InternalAdminUserActivityController(IAdminUserActivitySourceReader reader, IOptions<GatewayAuthOptions> auth) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> Get([FromQuery] DateTimeOffset? fromUtc, [FromQuery] DateTimeOffset? toUtc, CancellationToken ct)
+    public Task<IActionResult> Get([FromQuery] DateTimeOffset? fromUtc, [FromQuery] DateTimeOffset? toUtc, CancellationToken ct) =>
+        ReadAsync(reader.ReadAsync, fromUtc, toUtc, ct);
+
+    /// <summary>The same counts limited to what everyone can see; the source of the public ranking.</summary>
+    [HttpGet("public")]
+    public Task<IActionResult> GetPublic([FromQuery] DateTimeOffset? fromUtc, [FromQuery] DateTimeOffset? toUtc, CancellationToken ct) =>
+        ReadAsync(reader.ReadPublicAsync, fromUtc, toUtc, ct);
+
+    private async Task<IActionResult> ReadAsync(Func<DateTime?, DateTime, CancellationToken, Task<AdminUserActivitySourceDto>> read,
+        DateTimeOffset? fromUtc, DateTimeOffset? toUtc, CancellationToken ct)
     {
         if (!GatewayAuthVerifier.IsTrusted(Request.Headers[GatewayHeaderConsts.XGatewayAuth], auth.Value.SecretKey)) return Unauthorized();
         var to = toUtc?.UtcDateTime ?? DateTime.UtcNow;
         if (fromUtc?.UtcDateTime > to) return BadRequest("The period start must not follow its end.");
-        return Ok(await reader.ReadAsync(fromUtc?.UtcDateTime, to, ct));
+        return Ok(await read(fromUtc?.UtcDateTime, to, ct));
     }
 }

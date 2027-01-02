@@ -11,6 +11,8 @@
 | Admin OCR recovery | POST api/admin/menu-ocr-jobs/{jobId}/recover-unknown-outcome; Admin policy, Running ≥15 минут, row locks и короткая enrolled EF/outbox transaction. | ParseMenuOcrJobRequestedEventHandlerTests, process fault gate |
 | Coffee products/tags/assignments | Application coordinators → узкие product/tag Storage adapters; early flush/savepoint без самостоятельного outer commit. | ShopsDirectWriteBoundaryLiveTests, CoffeeChildConcurrencyLiveTests |
 | Classification/options | Wolverine commands → DiscoveryClassificationStore, общая EF transaction. | DiscoveryClassificationLiveTests, ShopsDirectWriteBoundaryLiveTests |
+| PUT/DELETE want to try | SetWantToTryCommand; actor из auth; блокировка владельца, idempotent insert/delete. | WantToTryLiveTests, AccountDeletionRaceLiveTests |
+| WantToTryShopVisited | После чекина удаляет отметку, поставленную не позже него; одна DELETE, повтор безопасен. | WantToTryLiveTests |
 | PUT/DELETE Discovery favorite | SetDiscoveryFavoriteCommand; actor из auth; idempotent insert/delete и save под Wolverine. | ShopsDirectWriteBoundaryLiveTests |
 | PublicAddresses initialize/rename/backfill | Commands → service → IPublicAddressOwnerWriter; advisory/savepoints, owner columns и revision. Dry-run не пишет. | ShopsDirectWriteBoundaryLiveTests, architecture tests |
 | POST internal/coffee-import/snapshots | Application CoffeeImportService → CoffeeImportStorage; собственная короткая transaction, advisory ordering, payload hash, Failed/Applied lifecycle и стабильный RunId при replay. | CoffeeImportRecoveryLiveTests, DiscoveryQueryLiveTests |

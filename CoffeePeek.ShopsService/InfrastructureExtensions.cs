@@ -41,6 +41,7 @@ public static class InfrastructureExtensions
                 typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeImportWriter),
                 typeof(CoffeePeek.Shops.Application.Features.CoffeeCatalog.ICoffeeCutoutProjection),
                 typeof(CoffeePeek.Shops.Application.Features.Discovery.IDiscoveryFavoritesStore),
+                typeof(CoffeePeek.Shops.Application.Features.Discovery.IWantToTryStore),
                 typeof(CoffeePeek.Shops.Application.Features.Discovery.IFavoriteCollectionsStore),
                 typeof(CoffeePeek.Shops.Application.Features.Discovery.ISavedCollectionsStore),
                 typeof(CoffeePeek.Shops.Application.Features.EditorialCollections.IEditorialCollectionsStore),

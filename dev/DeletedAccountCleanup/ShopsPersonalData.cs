@@ -9,6 +9,7 @@ internal static class ShopsPersonalData
     public const string Sql = """
         SELECT kind, owner, count(*) FROM (
             SELECT 'favorites' AS kind, "UserId" AS owner FROM "DiscoveryFavorites"
+            UNION ALL SELECT 'want to try', "UserId" FROM "WantToTryShops"
             UNION ALL SELECT 'favorite collection snapshots', "OwnerId" FROM "FavoriteCollections"
             UNION ALL SELECT 'collections', "OwnerId" FROM "SavedCollections"
             UNION ALL SELECT 'collection settings', "OwnerId" FROM "SavedCollectionPreferences"

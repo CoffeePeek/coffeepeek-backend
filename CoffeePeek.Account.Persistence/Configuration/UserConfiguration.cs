@@ -22,6 +22,10 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(u => u.About)
             .HasMaxLength(600);
+        builder.Property(u => u.City).HasMaxLength(BusinessConstants.MaxProfileCityLength);
+        builder.Property(u => u.Instagram).HasMaxLength(BusinessConstants.MaxSocialNameLength);
+        builder.Property(u => u.Threads).HasMaxLength(BusinessConstants.MaxSocialNameLength);
+        builder.Property(u => u.Telegram).HasMaxLength(BusinessConstants.MaxTelegramNameLength);
 
         builder.Property(u => u.Username)
             .HasConversion(v => v.Value, v => Username.Create(v))

@@ -176,6 +176,62 @@ public sealed class PublicUserAddressControllerTests
     }
 
     [Fact]
+    public async Task GetBySlug_AddsWantToTryCountOfTheResolvedOwner()
+    {
+        var ownerId = Guid.NewGuid();
+        var wantToTry = new Mock<IWantToTryCountClient>();
+        wantToTry.Setup(w => w.ReadAsync(ownerId, _ct)).ReturnsAsync(7);
+
+        (await ProfileAsync(ownerId, wantToTry.Object)).WantToTryCount.Should().Be(7);
+    }
+
+    public static TheoryData<Exception> ShopsOutages => [new HttpRequestException("down"), new TaskCanceledException("timeout"),
+        new Polly.CircuitBreaker.BrokenCircuitException()];
+
+    [Theory]
+    [MemberData(nameof(ShopsOutages))]
+    public async Task GetBySlug_ShopsOutage_ReturnsProfileWithUnknownCountAndZeroStreak(Exception outage)
+    {
+        var wantToTry = new Mock<IWantToTryCountClient>();
+        wantToTry.Setup(w => w.ReadAsync(It.IsAny<Guid>(), _ct)).ThrowsAsync(outage);
+        var streaks = new Mock<IStreakSnapshotClient>();
+        streaks.Setup(s => s.ReadAsync(It.IsAny<Guid>(), It.IsAny<string>(), _ct)).ThrowsAsync(outage);
+
+        var leaderboard = new Mock<IActivityLeaderboardReader>();
+        leaderboard.Setup(l => l.ReadCityRankAsync(It.IsAny<Guid>(), "Минск", It.IsAny<CancellationToken>())).ThrowsAsync(outage);
+        var profile = await ProfileAsync(Guid.NewGuid(), wantToTry.Object, streaks.Object, leaderboard.Object, "Минск");
+
+        profile.UserName.Should().Be("Petr");
+        profile.WantToTryCount.Should().BeNull();
+        profile.CurrentStreakDays.Should().Be(0);
+        profile.LeaderboardRank.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(null)]
+    public async Task GetBySlug_ShowsThePlaceInTheProfileCity(int? rank)
+    {
+        var ownerId = Guid.NewGuid();
+        var leaderboard = new Mock<IActivityLeaderboardReader>();
+        leaderboard.Setup(l => l.ReadCityRankAsync(ownerId, "Минск", It.IsAny<CancellationToken>())).ReturnsAsync(rank);
+
+        var profile = await ProfileAsync(ownerId, Mock.Of<IWantToTryCountClient>(), leaderboard: leaderboard.Object, city: "Минск");
+
+        profile.LeaderboardRank.Should().Be(rank);
+    }
+
+    private async Task<PublicUserProfileResponse> ProfileAsync(Guid ownerId, IWantToTryCountClient wantToTry, IStreakSnapshotClient? streaks = null,
+        IActivityLeaderboardReader? leaderboard = null, string? city = null)
+    {
+        _addresses.Setup(a => a.ResolveAsync("petr", _ct)).ReturnsAsync(Metadata(ownerId));
+        SetupProfile().ReturnsAsync(Response<PublicUserProfileResponse>.Success(new("Petr", DateTime.UtcNow, null, null, 2, 3) { City = city }));
+        var result = await new PublicUserAddressesController(_addresses.Object, _bus.Object, Mock.Of<IUserBlockStore>(),
+            streaks: streaks, wantToTry: wantToTry, leaderboard: leaderboard).GetBySlug("petr", _ct);
+        return result.Should().BeOfType<OkObjectResult>().Which.Value.As<PublicEntityEnvelope<PublicUserProfileResponse>>().Data;
+    }
+
+    [Fact]
     public async Task InternalLookup_RejectsUntrustedRequestsBeforeReadingAddresses()
     {
         var controller = new InternalPublicAddressesController(_addresses.Object,

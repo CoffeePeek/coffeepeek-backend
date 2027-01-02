@@ -12,6 +12,7 @@ using CoffeePeek.Account.Application.Features.User.DeleteUser;
 using CoffeePeek.Account.Application.Features.User.GetProfile;
 using CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateAbout;
 using CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateAvatar;
+using CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateDetails;
 using CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateEmail;
 using CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdatePhoneNumber;
 using CoffeePeek.Account.Application.Features.User.UpdateUserProfile.UpdateUsername;
@@ -151,6 +152,22 @@ public class UsersController(IMessageBus bus, IUserContext userContext) : Contro
         var response = await bus.InvokeAsync<UpdateEntityResponse<string>>(command, cancellationToken);
 
         return Accepted(response);
+    }
+
+    /// <summary>
+    /// Update the public city and social network names. An omitted or null field keeps its value; "" clears it.
+    /// </summary>
+    [HttpPatch("me/details")]
+    [Authorize]
+    [ProducesResponseType<UpdateEntityResponse<ProfileDetailsResponse>>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> UpdateDetails([FromBody] UpdateProfileDetailsCommand request,
+        CancellationToken cancellationToken)
+    {
+        var command = request with { UserId = userContext.GetUserIdOrThrow() };
+        return Accepted(await bus.InvokeAsync<UpdateEntityResponse<ProfileDetailsResponse>>(command, cancellationToken));
     }
 
     /// <summary>
