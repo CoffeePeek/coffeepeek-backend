@@ -28,6 +28,16 @@ public sealed class DiscoveryController(IDiscoveryQueryStore queries, IDiscovery
     [HttpPost("api/v1/coffee-shops/search")]
     public Task<IActionResult> Shops(CoffeeShopSearchRequest request, CancellationToken ct) =>
         Search(request, () => queries.SearchShopsAsync(request, user.GetUserId(), ct));
+    [HttpGet("api/v1/coffee-shops/{slug}/similar")]
+    [ProducesResponseType<Response<SimilarCoffeeShops>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SimilarShops(string slug, CancellationToken ct)
+    {
+        var similar = await queries.SimilarShopsAsync(slug, user.GetUserId(), ct);
+        return similar is null
+            ? NotFound(new ErrorResponse("Coffee shop not found.", "NOT_FOUND") { StatusCode = 404 })
+            : Ok(Response<SimilarCoffeeShops>.Success(similar));
+    }
     [HttpPost("api/v1/coffee-shops/map")]
     [ProducesResponseType(typeof(Response<PublicMapDto>), StatusCodes.Status200OK)]
     public Task<IActionResult> Map(CoffeeShopMapRequest request,
