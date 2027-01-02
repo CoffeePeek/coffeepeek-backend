@@ -182,4 +182,23 @@ public sealed class DiscoveryFuzzySearchLiveTests : IClassFixture<ShopsLiveDatab
         request.Filters.RadiusKm = 0.5m;
         Assert.Empty((await store.SearchShopsAsync(request, user, Ct)).Items);
     }
+
+    [Fact]
+    public async Task SharedTraitsRankNewShopsAndFindSimilarOnes()
+    {
+        await using var db = fixture.Context(false);
+        var city = City(db); var user = Guid.NewGuid();
+        var roaster = new Roaster(Key()); roaster.SetPublicSlug(Key()); db.Roasters.Add(roaster);
+        var source = Shop(db, city, "M source"); var alike = Shop(db, city, "Z alike"); var other = Shop(db, city, "A other");
+        foreach (var shop in new[] { source, alike }) { shop.SetRoasters([roaster]); shop.SetCoffeeWave(3); }
+        db.DiscoveryFavorites.Add(new(user, "coffee_shop", source.Id));
+        await db.SaveChangesAsync(Ct);
+        var store = Store(db);
+        var request = new CoffeeShopSearchRequest { Filters = new() { City = city.PublicSlug } };
+        Assert.Equal(alike.PublicSlug, (await store.SearchShopsAsync(request, user, Ct)).Items[0].Address.Slug);
+        Assert.NotEqual(alike.PublicSlug, (await store.SearchShopsAsync(request, null, Ct)).Items[0].Address.Slug);
+        var similar = Assert.Single((await store.SimilarShopsAsync(source.PublicSlug!, user, Ct))!.Items);
+        Assert.Equal(alike.PublicSlug, similar.Address.Slug);
+        Assert.Equal(0, similar.DistanceMeters);
+    }
 }

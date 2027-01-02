@@ -5,6 +5,7 @@ using CoffeePeek.Shops.Domain.Aggregates.CheckInAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.CoffeeShopAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.DiscoveryAggregate;
 using CoffeePeek.Shops.Domain.Aggregates.MenuAggregate;
+using CoffeePeek.Shops.Domain.Aggregates.ShopTagAggregate;
 using CoffeePeek.Shops.Domain.Entities;
 using CoffeePeek.Shops.Persistance.Configuration;
 using CoffeePeek.Shops.Persistance.Discovery;
@@ -31,6 +32,13 @@ public sealed class DiscoveryShopRankingTests
         db.Shops.Add(shop);
         return shop;
     }
+    /// <summary>A shop that shares a rare roaster with <paramref name="liked"/>.</summary>
+    private static CoffeeShop Alike(ShopsDbContext db, CoffeeShop liked, string name)
+    {
+        var roaster = new Roaster("Shared"); db.Roasters.Add(roaster); liked.SetRoasters([roaster]);
+        var shop = Shop(db, name); shop.SetRoasters([roaster]);
+        return shop;
+    }
     private static CheckIn Rate(ShopsDbContext db, CoffeeShop shop, Guid user, int score, int daysAgo = 1)
     {
         var time = DateTime.UtcNow.AddDays(-daysAgo);
@@ -48,7 +56,12 @@ public sealed class DiscoveryShopRankingTests
     {
         await using var db = Database();
         var baseline = Shop(db, "A-baseline"); var preferred = Shop(db, "Z-preferred");
-        var owner = Guid.NewGuid(); var entityId = preferred.Id;
+        var owner = Guid.NewGuid(); var entityId = Guid.Empty;
+        if (kind == "coffee_shop")
+        {
+            var saved = Shop(db, "Y-saved"); entityId = saved.Id;
+            preferred = Alike(db, saved, "Zz-alike");
+        }
         if (kind == "roaster")
         {
             var roaster = new Roaster("Collected"); roaster.SetPublicSlug("collected");
@@ -94,7 +107,12 @@ public sealed class DiscoveryShopRankingTests
     {
         await using var db = Database();
         var first = Shop(db, "A-first"); var preferred = Shop(db, "Z-preferred");
-        var user = Guid.NewGuid(); var entityId = preferred.Id;
+        var user = Guid.NewGuid(); var entityId = Guid.Empty;
+        if (kind == "coffee_shop")
+        {
+            var saved = Shop(db, "Y-saved"); entityId = saved.Id;
+            preferred = Alike(db, saved, "Zz-alike");
+        }
         CoffeeDrinkDefinition? drink = null; ShopMenu? menu = null;
         if (kind == "roaster")
         {
@@ -125,27 +143,63 @@ public sealed class DiscoveryShopRankingTests
             Assert.Equal(first.PublicSlug, (await store.SearchShopsAsync(new(), user, Ct)).Items[0].Address.Slug);
         }
         preferred.SetHidden(true); await db.SaveChangesAsync(Ct);
-        Assert.Equal(first.PublicSlug, Assert.Single((await store.SearchShopsAsync(new(), user, Ct)).Items).Address.Slug);
+        var left = (await store.SearchShopsAsync(new(), user, Ct)).Items.Select(s => s.Address.Slug).ToArray();
+        Assert.Equal(first.PublicSlug, left[0]);
+        Assert.DoesNotContain(preferred.PublicSlug, left);
     }
 
     [Fact]
-    public async Task LatestPositiveRatingPersonalizes_ButLaterLowRatingAndUnratedVisitsDoNot()
+    public async Task LatestPositiveRatingPersonalizes_ButLaterLowRatingDoesNot()
     {
         await using var db = Database();
-        var first = Shop(db, "A-first"); var liked = Shop(db, "Z-liked");
+        var first = Shop(db, "A-first"); var liked = Shop(db, "Y-liked"); var alike = Alike(db, liked, "Z-alike");
         var user = Guid.NewGuid(); var other = Guid.NewGuid();
-        Rate(db, first, other, 4, 3); Rate(db, liked, user, 4, 3);
+        Rate(db, liked, user, 4, 3);
+        Rate(db, first, other, 4, 3); Rate(db, alike, other, 4, 3);
         await db.SaveChangesAsync(Ct);
         var store = Store(db);
-        Assert.Equal(liked.PublicSlug, (await store.SearchShopsAsync(new(), user, Ct)).Items[0].Address.Slug);
+        Assert.Equal(alike.PublicSlug, (await store.SearchShopsAsync(new(), user, Ct)).Items[0].Address.Slug);
         Assert.Equal(first.PublicSlug, (await store.SearchShopsAsync(new(), null, Ct)).Items[0].Address.Slug);
-        Rate(db, first, other, 1, 2); Rate(db, liked, user, 1, 2);
+        Rate(db, liked, user, 1, 2);
         db.CheckIns.Add(CheckIn.CreateUnified(user, liked.Id, "author", null, null, DateTime.UtcNow.AddDays(-1)));
         await db.SaveChangesAsync(Ct);
         var result = await store.SearchShopsAsync(new(), user, Ct);
-        Assert.Equal(first.PublicSlug, result.Items[0].Address.Slug);
-        Assert.True(result.Items[1].IsVisited);
-        Assert.Equal(1m, result.Items[1].Rating);
+        Assert.Equal(new[] { first.PublicSlug, alike.PublicSlug, liked.PublicSlug }, result.Items.Select(s => s.Address.Slug));
+        Assert.True(result.Items[2].IsVisited);
+        Assert.Equal(1m, result.Items[2].Rating);
+    }
+
+    [Fact]
+    public async Task SavedAndVisitedShopsGetNoBonus_EvenWhenTheyMatchTheTaste()
+    {
+        await using var db = Database();
+        var visited = Shop(db, "A-visited"); var saved = Shop(db, "B-saved"); var fresh = Shop(db, "Z-fresh");
+        Shop(db, "Zz-other");
+        var roaster = new Roaster("Shared"); db.Roasters.Add(roaster);
+        foreach (var shop in new[] { visited, saved, fresh }) shop.SetRoasters([roaster]);
+        var user = Guid.NewGuid();
+        db.DiscoveryFavorites.Add(new(user, "coffee_shop", saved.Id));
+        db.CheckIns.Add(CheckIn.CreateUnified(user, visited.Id, "author", null, null, DateTime.UtcNow.AddDays(-1)));
+        await db.SaveChangesAsync(Ct);
+        var result = await Store(db).SearchShopsAsync(new(), user, Ct);
+        Assert.Equal(new[] { fresh.PublicSlug, visited.PublicSlug, saved.PublicSlug }, result.Items.Take(3).Select(s => s.Address.Slug));
+    }
+
+    [Fact]
+    public async Task RareSharedTraitsOutweighCommonOnes()
+    {
+        await using var db = Database();
+        var common = ShopTag.Create("pet-friendly", "Pet"); var rare = ShopTag.Create("laptop-friendly", "Laptop");
+        db.ShopTags.AddRange(common, rare);
+        var liked = Shop(db, "M-liked"); liked.SetTags([common.Id, rare.Id], null);
+        var sharesCommon = Shop(db, "A-common"); sharesCommon.SetTags([common.Id], null);
+        var sharesRare = Shop(db, "Z-rare"); sharesRare.SetTags([rare.Id], null);
+        for (var i = 0; i < 6; i++) Shop(db, $"Tagged-{i}").SetTags([common.Id], null);
+        var user = Guid.NewGuid(); db.DiscoveryFavorites.Add(new(user, "coffee_shop", liked.Id));
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(sharesRare.PublicSlug, (await Store(db).SearchShopsAsync(new(), user, Ct)).Items[0].Address.Slug);
+        rare.Deactivate(); await db.SaveChangesAsync(Ct);
+        Assert.NotEqual(sharesRare.PublicSlug, (await Store(db).SearchShopsAsync(new(), user, Ct)).Items[0].Address.Slug);
     }
 
     [Theory]
@@ -156,7 +210,7 @@ public sealed class DiscoveryShopRankingTests
     public async Task IneligibleRatingsDoNotAffectQualityOrPersonalization(string state)
     {
         await using var db = Database();
-        var first = Shop(db, "A-first"); var preferred = Shop(db, "Z-preferred");
+        var first = Shop(db, "A-first"); var preferred = Shop(db, "Y-preferred"); Alike(db, preferred, "Z-alike");
         var user = Guid.NewGuid(); var rating = Rate(db, preferred, user, 5);
         switch (state)
         {
@@ -172,12 +226,13 @@ public sealed class DiscoveryShopRankingTests
     }
 
     [Fact]
-    public async Task NearbyRecommendationsCanPreferAFavorite_WhileExplicitSortsAndRadiusWin()
+    public async Task NearbyRecommendationsCanPreferAMatch_WhileExplicitSortsAndRadiusWin()
     {
         await using var db = Database();
         var nearest = Shop(db, "A-nearest"); var preferred = Shop(db, "Z-preferred");
         preferred.SetLocation(nearest.Location.CityId, "Nearby", 53.901m, 27.56m);
-        var user = Guid.NewGuid(); db.DiscoveryFavorites.Add(new(user, "coffee_shop", preferred.Id));
+        var roaster = new Roaster("Favorite"); db.Roasters.Add(roaster); preferred.SetRoasters([roaster]);
+        var user = Guid.NewGuid(); db.DiscoveryFavorites.Add(new(user, "roaster", roaster.Id));
         await db.SaveChangesAsync(Ct);
         var store = Store(db);
         var request = new CoffeeShopSearchRequest { Filters = new() { Origin = new() { Latitude = 53.9m, Longitude = 27.56m } } };
@@ -227,7 +282,8 @@ public sealed class DiscoveryShopRankingTests
         Shop(db, "Кофеек hidden", "hidden").SetHidden(true);
         Shop(db, "Кофеек closed", "closed").SetStatus(CoffeeShopStatus.PermanentlyClosed);
         Shop(db, "Unrelated");
-        var user = Guid.NewGuid(); db.DiscoveryFavorites.Add(new(user, "coffee_shop", address.Id));
+        var roaster = new Roaster("Favorite"); db.Roasters.Add(roaster); address.SetRoasters([roaster]);
+        var user = Guid.NewGuid(); db.DiscoveryFavorites.Add(new(user, "roaster", roaster.Id));
         await db.SaveChangesAsync(Ct);
         var store = Store(db); var slugs = new List<string>();
         for (var page = 1; page <= 5; page++)

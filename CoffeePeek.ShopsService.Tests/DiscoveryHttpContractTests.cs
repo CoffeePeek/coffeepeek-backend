@@ -338,6 +338,24 @@ public sealed partial class DiscoveryHttpContractTests : IAsyncLifetime
         queries.Verify(q => q.SearchShopsAsync(It.Is<CoffeeShopSearchRequest>(r => r.Sort == sort), userId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SimilarShops_AcceptGuests_UseTheAuthenticatedIdentity_AndHideUnknownShops(bool authenticated)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        Guid? userId = authenticated ? Guid.NewGuid() : null;
+        if (userId.HasValue) Authenticate(userId.Value, RoleConsts.User);
+        queries.Setup(q => q.SimilarShopsAsync("sample-shop", userId, It.IsAny<CancellationToken>())).ReturnsAsync(new SimilarCoffeeShops());
+        using var response = await client.GetAsync("/api/v1/coffee-shops/sample-shop/similar", ct);
+        using var missing = await client.GetAsync("/api/v1/coffee-shops/missing/similar", ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        Assert.Equal(JsonValueKind.Array, body.RootElement.GetProperty("data").GetProperty("items").ValueKind);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
     [Fact]
     public async Task ValidPriceSearchAcceptsIntegerWeightAndDecimalPrice()
     {

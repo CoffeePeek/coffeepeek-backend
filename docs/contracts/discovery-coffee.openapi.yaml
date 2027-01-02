@@ -472,6 +472,57 @@ paths:
               sort: name_asc
               page: 1
               pageSize: 20
+  /api/v1/coffee-shops/{slug}/similar:
+    get:
+      operationId: getSimilarCoffeeShopsV1
+      summary: Похожие кофейни того же города
+      description: До шести кофеен с общими тегами, типом, волной, способами заваривания и обжарщиками; редкий
+        общий признак весит больше. Другие точки той же сети не возвращаются, каждая сеть представлена одной
+        карточкой. При недостатке данных список пуст. distanceMeters — расстояние от исходной кофейни,
+        а не от пользователя.
+      tags:
+      - Discovery
+      security:
+      - {}
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Успешный ответ в стандартном Response<T> проекта.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  isSuccess:
+                    type: boolean
+                    const: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/SimilarCoffeeShops'
+                required:
+                - isSuccess
+                - message
+                - data
+        '404':
+          description: Кофейня не найдена или не опубликована.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис данных временно недоступен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PublicSlug'
   /api/v1/coffees/search:
     post:
       operationId: searchCoffees
@@ -2995,6 +3046,17 @@ components:
       - totalPages
       - currentPage
       - pageSize
+    SimilarCoffeeShops:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/CoffeeShopCard'
+      required:
+      - items
     SharedBrewMethod:
       type: string
       enum:

@@ -467,7 +467,16 @@ public sealed class DiscoveryQueryLiveTests : IClassFixture<ShopsLiveDatabase>
         }
         for (var i = 1; i <= 3; i++) Rate(single, repeatVisitor, 5, i);
         for (var i = 0; i < 8; i++) Rate(reliable, Guid.NewGuid(), 4, 1);
-        var entityId = single.Id;
+        var entityId = Guid.Empty;
+        if (kind == "coffee_shop")
+        {
+            // The saved shop is in another city: it teaches the taste without competing for a place.
+            var elsewhere = new City(Key()); elsewhere.SetPublicSlug(Key()); db.Cities.Add(elsewhere);
+            var saved = ShopsLiveDatabase.NewShop("Saved", elsewhere.Id); saved.SetPublicSlug(Key());
+            var shared = AddRoaster(db, Key()); saved.SetRoasters([shared]); single.SetRoasters([shared]);
+            reliable.SetRoasters([AddRoaster(db, Key())]);
+            db.Shops.Add(saved); entityId = saved.Id;
+        }
         if (kind == "roaster")
         {
             var roaster = AddRoaster(db, Key());
